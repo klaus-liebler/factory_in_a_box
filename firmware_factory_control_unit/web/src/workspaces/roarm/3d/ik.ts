@@ -152,8 +152,10 @@ function withinLimits(c: Candidate): boolean {
 // visible really close to the joint limit.
 const LIMIT_WARNING_ZONE = 0.12 // Fraction of the joint range at which the warning starts
 
-export function limitProximity(angles: JointAngles): number {
-  let maxProximity = 0
+// Per joint (chain segment name -> 0..1), same scale as limitProximity() - for colouring the link of each joint
+// that comes close to its own limit (roarm-3d-view.ts).
+export function jointLimitProximities(angles: JointAngles): Record<string, number> {
+  const result: Record<string, number> = {}
   for (const [name, [min, max]] of EFFECTIVE_LIMITS) {
     const v = angles[name] ?? 0
     const range = max - min
@@ -161,10 +163,13 @@ export function limitProximity(angles: JointAngles): number {
     const distToNearestLimit = Math.min(v - min, max - v)
     const warningZoneWidth = range * LIMIT_WARNING_ZONE
     const linear = 1 - Math.max(0, Math.min(1, distToNearestLimit / warningZoneWidth))
-    const proximity = linear * linear
-    maxProximity = Math.max(maxProximity, proximity)
+    result[name] = linear * linear
   }
-  return maxProximity
+  return result
+}
+
+export function limitProximity(angles: JointAngles): number {
+  return Math.max(0, ...Object.values(jointLimitProximities(angles)))
 }
 
 export interface IKResult {

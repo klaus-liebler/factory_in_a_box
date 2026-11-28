@@ -20,7 +20,7 @@ import type { Vec3, Pose, Quat } from './3d/math.ts'
 import { add, clamp, quatFromAxisAngle, quatLookAt, quatMultiply, rotateVec3, sub, transformPoint } from './3d/math.ts'
 import { CHAIN, MESHES } from './3d/robot-data.ts'
 import { defaultAngles, forwardKinematics, type JointAngles } from './3d/kinematics.ts'
-import { solveIK, tiltSum, limitProximity } from './3d/ik.ts'
+import { solveIK, tiltSum, limitProximity, jointLimitProximities } from './3d/ik.ts'
 import { Renderer as Overlay2D, makeGrid, type Camera as AppCamera } from './3d/renderer.ts'
 import { OglRenderer, type PartHandle } from './3d/oglRenderer.ts'
 import { Gizmo } from './3d/gizmo.ts'
@@ -124,10 +124,25 @@ const COLLISION_WARN_COLOR: [number, number, number] = [240, 200, 40]
 const COLLISION_STOP_COLOR: [number, number, number] = [225, 60, 50]
 const COLLISION_HIGHLIGHT_OPACITY = 0.45
 const COLLISION_MATERIAL = { metallic: 0, roughness: 0.9 }
+// Soft zones (belt top, chute end - where the suction cup may touch down): always shown with the factory.
+const SOFT_ZONE_COLOR: [number, number, number] = [60, 185, 95]
+const SOFT_ZONE_OPACITY = 0.25
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t
 }
+
+// The same yellow -> red scale for an arm link, starting from the arm's own colour: the link of a joint close to
+// its limit (jointLimitProximities()) or the link whose capsule is closest to the structure (0.5 = yellow below
+// D_SLOW_M, 1 = red below D_STOP_M) - whichever warning is stronger.
+function armWarningColor(proximity: number, base: [number, number, number] = ARM_COLOR): [number, number, number] {
+  const p = Math.max(0, Math.min(1, proximity))
+  const [from, to, t] = p < 0.5 ? [base, GRID_COLOR_WARN, p * 2] : [GRID_COLOR_WARN, GRID_COLOR_LIMIT, (p - 0.5) * 2]
+  return [Math.round(lerp(from[0], to[0], t)), Math.round(lerp(from[1], to[1], t)), Math.round(lerp(from[2], to[2], t))]
+}
+
+// Capsule (collision.ts) -> chain segment whose link mesh it wraps; cup and cube colour the suction cup.
+const CAPSULE_LINK: Record<string, string> = { base: 'link1', link2: 'link2', link3: 'link3', wrist: 'link4', cup: 'cup', cube: 'cup' }
 
 function gridWarningColor(proximity: number): [number, number, number] {
   const p = Math.max(0, Math.min(1, proximity))
@@ -263,6 +278,15 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     return { capsule: c, plain, hot }
   })
   let collisionBodiesVisible = false
+  // Soft zones as their own green see-through boxes, shown together with the factory (not with the hull switch).
+  const softZoneParts = COLLISION_BOXES.filter((b) => b.soft).map((b) => {
+    const part = glRenderer.createPart(makeBox(b.size[0], b.size[1], b.size[2]), SOFT_ZONE_COLOR, SOFT_ZONE_OPACITY, COLLISION_MATERIAL)
+    glRenderer.setPose(part, { pos: b.center, quat: [0, 0, 0, 1] })
+    return part
+  })
+  for (const h of softZoneParts) glRenderer.setVisible(h, factoryVisible)
+  // Warning level per link from the collision check (0 / 0.5 yellow / 1 red), see updateCollisionDisplay().
+  let collisionLinkProximity: Record<string, number> = {}
   let lastClearance: ClearanceResult | null = null
 
   // Distance readout (bottom left): nearest capsule-box pair and its clearance in mm.
@@ -361,6 +385,7 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     const factoryToggle = createToggleSwitch(['Fabrik', 'Aus'], 0, (i) => {
       factoryVisible = i === 0
       for (const h of factoryParts) glRenderer.setVisible(h, factoryVisible)
+      for (const h of softZoneParts) glRenderer.setVisible(h, factoryVisible)
       const f = factoryVisible ? frameCameraToFactory(bounds) : frameCameraToChain()
       orbitCenter = f.center
       orbitDistance = f.distance
@@ -371,10 +396,12 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
 
   // Show/hide all collision bodies (default: hidden; the nearest box/capsule is highlighted regardless).
   if (COLLISION_BOXES.length > 0) {
-    const collisionToggle = createToggleSwitch(['Kollision', 'Aus'], 1, (i) => {
+    // Display only - the collision protection itself is always active (the earlier label "Kollision/Aus" read
+    // like switching the protection off).
+    const collisionToggle = createToggleSwitch(['Hüllen', 'Aus'], 1, (i) => {
       collisionBodiesVisible = i === 0
     })
-    collisionToggle.el.title = 'Kollisionskörper anzeigen'
+    collisionToggle.el.title = 'Kollisionskörper (Hüllen) ein-/ausblenden - der Kollisionsschutz bleibt immer aktiv'
     toggleStack.appendChild(collisionToggle.el)
   }
 
@@ -539,6 +566,11 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     // limit (limitProximity()), AND was the last requested gizmo target unreachable (dragUnreachable, see
     // onPointerMove) - the higher, the redder.
     glRenderer.setColor(gridHandle, gridWarningColor(Math.max(limitProximity(angles), dragUnreachable ? 1 : 0)))
+    // Each link in the same colour scale: its own joint's limit proximity or its collision warning, the stronger.
+    const jointProx = jointLimitProximities(angles)
+    for (const part of liveParts.parts)
+      glRenderer.setColor(part.handle, armWarningColor(Math.max(jointProx[part.name] ?? 0, collisionLinkProximity[part.name] ?? 0)))
+    glRenderer.setColor(liveParts.cup, armWarningColor(Math.max(jointProx.link5 ?? 0, collisionLinkProximity.cup ?? 0), CUP_COLOR))
     viewCube.updatePoses(cam) // SVG widget - only updates polygon points, no WebGL render pass needed any more
     glRenderer.render(cam)
 
@@ -654,9 +686,10 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     for (const body of boxBodies) {
       const hot = level !== 'ok' && body.box === shown.box
       glRenderer.setVisible(body.hot, hot)
-      glRenderer.setVisible(body.plain, collisionBodiesVisible && !hot)
+      glRenderer.setVisible(body.plain, collisionBodiesVisible && !hot && !body.box.soft)
       if (hot) glRenderer.setColor(body.hot, color)
     }
+    collisionLinkProximity = level === 'ok' || !shown.capsule ? {} : { [CAPSULE_LINK[shown.capsule]]: level === 'stop' ? 1 : 0.5 }
     const mm = Math.round(shown.distanceM * 1000)
     const what = shown.box ? `${shown.capsule} ↔ ${shown.box.part}${shown.soft ? ' (weich)' : ''}` : ''
     distanceLabel.textContent = level === 'stop' ? `Kollision: ${mm} mm · ${what}` : `Abstand ${mm} mm · ${what}`

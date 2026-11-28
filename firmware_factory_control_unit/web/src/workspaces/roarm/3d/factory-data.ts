@@ -62,3 +62,58 @@ export const FACTORY_BOX_PARTS: FactoryBoxPart[] = [
     { center: [0.43513,0.08531,0.2268], size: [0.02,0.02,0.55] },
   ] },
 ]
+
+/** Collision model of the static structure: AABBs in the view frame (the frame profiles plus a few boxes per
+ *  mesh part). soft = the suction cup is meant to touch it (belt top, chute end): only slow down, never stop
+ *  (see collision.ts). */
+export interface CollisionBox {
+  name: string
+  part: string
+  center: Vec3
+  size: Vec3
+  soft: boolean
+}
+
+export const COLLISION_BOXES: CollisionBox[] = [
+  { name: "itemGestell#0", part: "itemGestell", center: [0.07013,-0.08469,-0.0382], size: [0.71,0.02,0.02], soft: false },
+  { name: "itemGestell#1", part: "itemGestell", center: [0.07013,0.08531,-0.0382], size: [0.71,0.02,0.02], soft: false },
+  { name: "itemGestell#2", part: "itemGestell", center: [0.07013,-0.08469,0.4918], size: [0.71,0.02,0.02], soft: false },
+  { name: "itemGestell#3", part: "itemGestell", center: [0.07013,0.08531,0.4918], size: [0.71,0.02,0.02], soft: false },
+  { name: "itemGestell#4", part: "itemGestell", center: [-0.29487,0.00031,-0.0382], size: [0.02,0.15,0.02], soft: false },
+  { name: "itemGestell#5", part: "itemGestell", center: [0.43513,0.00031,-0.0382], size: [0.02,0.15,0.02], soft: false },
+  { name: "itemGestell#6", part: "itemGestell", center: [-0.29487,0.00031,0.4918], size: [0.02,0.15,0.02], soft: false },
+  { name: "itemGestell#7", part: "itemGestell", center: [0.43513,0.00031,0.4918], size: [0.02,0.15,0.02], soft: false },
+  { name: "itemGestell#8", part: "itemGestell", center: [-0.29487,-0.08469,0.2268], size: [0.02,0.02,0.55], soft: false },
+  { name: "itemGestell#9", part: "itemGestell", center: [0.43513,-0.08469,0.2268], size: [0.02,0.02,0.55], soft: false },
+  { name: "itemGestell#10", part: "itemGestell", center: [-0.29487,0.08531,0.2268], size: [0.02,0.02,0.55], soft: false },
+  { name: "itemGestell#11", part: "itemGestell", center: [0.43513,0.08531,0.2268], size: [0.02,0.02,0.55], soft: false },
+  { name: "sortierMechanismus#0", part: "sortierMechanismus", center: [0.32841,-0.07679,0.4473], size: [0.03,0.0317,0.105], soft: false },
+  { name: "sortierMechanismus#1", part: "sortierMechanismus", center: [0.32841,0.00629,0.4473], size: [0.03,0.17414,0.105], soft: false },
+  { name: "sortierMechanismus#2", part: "sortierMechanismus", center: [0.20265,-0.02813,0.42926], size: [0.16545,0.02565,0.02492], soft: false },
+  { name: "sortierMechanismus#3", part: "sortierMechanismus", center: [0.27032,0.0062,0.4483], size: [0.03012,0.047,0.063], soft: false },
+  { name: "sortierMechanismus#4", part: "sortierMechanismus", center: [0.02614,-0.06154,0.4263], size: [0.21767,0.04117,0.011], soft: false },
+  { name: "sortierMechanismus#5", part: "sortierMechanismus", center: [0.0858,0.05202,0.4273], size: [0.33864,0.06093,0.011], soft: false },
+  { name: "universalBridge#0", part: "universalBridge", center: [-0.07159,-0.07679,0.4433], size: [0.03,0.0317,0.105], soft: false },
+  { name: "universalBridge#1", part: "universalBridge", center: [-0.07159,0.00629,0.4433], size: [0.03,0.17414,0.105], soft: false },
+  { name: "fahrstuhl#0", part: "fahrstuhl", center: [-0.16487,0.07196,0.00779], size: [0.03999,0.00581,0.101], soft: false },
+  { name: "fahrstuhl#1", part: "fahrstuhl", center: [-0.24065,0.04859,0.04229], size: [0.11967,0.05256,0.032], soft: false },
+  { name: "fahrstuhl#2", part: "fahrstuhl", center: [-0.19988,0.03405,0.2543], size: [0.02997,0.02989,0.445], soft: false },
+  { name: "fahrstuhl#3", part: "fahrstuhl", center: [-0.20232,0.01011,0.39172], size: [0.0659,0.022,0.065], soft: false },
+  { name: "fahrstuhl#4", part: "fahrstuhl", center: [-0.20332,-0.00895,0.44661], size: [0.0679,0.03989,0.0925], soft: false },
+  { name: "fahrstuhl#5", part: "fahrstuhl", center: [-0.20254,0.06306,0.4638], size: [0.064,0.02744,0.074], soft: false },
+  { name: "conveyor#0", part: "conveyor", center: [-0.14647,0.00013,0.36128], size: [0.02807,0.14,0.00097], soft: false },
+  { name: "conveyor#1", part: "conveyor", center: [-0.1397,0.00013,0.36904], size: [0.04159,0.14,0.01448], soft: false },
+  { name: "conveyor#2", part: "conveyor", center: [0.115,0.00013,0.39631], size: [0.551,0.158,0.03999], soft: true },
+  { name: "doppelzylinder#0", part: "doppelzylinder", center: [-0.27905,-0.04739,0.4543], size: [0.00824,0.0875,0.053], soft: false },
+  { name: "doppelzylinder#1", part: "doppelzylinder", center: [-0.24241,-0.01114,0.4303], size: [0.06447,0.015,0.005], soft: false },
+  { name: "doppelzylinder#2", part: "doppelzylinder", center: [-0.18689,-0.08064,0.47], size: [0.16802,0.022,0.0616], soft: false },
+  { name: "separator#0", part: "separator", center: [0.31716,0.00026,0.26752], size: [0.08407,0.19,0.04851], soft: false },
+  { name: "separator#1", part: "separator", center: [0.32369,0.00026,0.33533], size: [0.18277,0.033,0.16694], soft: false },
+  { name: "separator#2", part: "separator", center: [0.3298,0.06667,0.33081], size: [0.19615,0.05718,0.13799], soft: false },
+  { name: "separator#3", part: "separator", center: [0.3298,-0.0662,0.33081], size: [0.19615,0.05708,0.13799], soft: false },
+  { name: "separator#4", part: "separator", center: [0.40526,0.00026,0.36857], size: [0.04025,0.19,0.10047], soft: false },
+  { name: "separator#5", part: "separator", center: [0.23403,0.00026,0.23279], size: [0.08217,0.19,0.05783], soft: true },
+  { name: "ventilhalter#0", part: "ventilhalter", center: [0.19836,-0.08224,-0.01718], size: [0.0975,0.021,0.028], soft: false },
+  { name: "roarmPlatte#0", part: "roarmPlatte", center: [0.01869,0.00026,-0.0172], size: [0.12014,0.18608,0.028], soft: false },
+  { name: "roarmPlatte#1", part: "roarmPlatte", center: [0.07195,0.01119,-0.0157], size: [0.01359,0.16424,0.025], soft: false },
+]

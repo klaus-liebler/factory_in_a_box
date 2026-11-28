@@ -419,3 +419,23 @@ roarm-teach-app {
 
 /* the 3D view shows real colours: keep them under the dark theme's inversion */
 html[data-theme="dark"] .roarm-3d-container { filter: invert(1) hue-rotate(180deg); }
+
+/* Collision check of mission steps (missionCollisionChecks() in roarm-teach-app.ts) */
+.roarm-step-collision {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 0 6px;
+	border-radius: 4px;
+	font-size: 11px;
+	line-height: 16px;
+}
+
+.roarm-step-collision.is-slow {
+	background: #f0c828;
+	color: #33363c;
+}
+
+.roarm-step-collision.is-stop {
+	background: #e13c32;
+	color: #fff;
+}

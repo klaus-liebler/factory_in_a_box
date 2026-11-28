@@ -363,28 +363,147 @@ function profileBoxes(tri) {
   return { boxes: kept, solidCm3: (solid * R ** 3) / 1000, uncoveredCm3: (uncovered * R ** 3) / 1000 }
 }
 
+// --- collision boxes of mesh parts ------------------------------------------------------------------------------
+// Surface sampling -> occupied cells (cellMm) -> greedy meshing into boxes of whole cells -> every box shrunk to
+// the real sample points inside it -> agglomerative merging (the pair that adds the least empty volume first)
+// until at most maxBoxes are left. Sample points inside a soft zone build their own box (soft=true). The frame
+// does not go through this: its profile boxes are already exact.
+function samplePoints(tri, stepMm) {
+  const pts = []
+  for (let o = 0; o < tri.length; o += 9) {
+    const a = [tri[o], tri[o + 1], tri[o + 2]]
+    const b = [tri[o + 3], tri[o + 4], tri[o + 5]]
+    const c = [tri[o + 6], tri[o + 7], tri[o + 8]]
+    const edge = Math.max(
+      Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+      Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]),
+      Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]),
+    )
+    const n = Math.max(1, Math.ceil(edge / stepMm))
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j <= n - i; j++) {
+        const u = i / n
+        const v = j / n
+        const w = 1 - u - v
+        pts.push([a[0] * w + b[0] * u + c[0] * v, a[1] * w + b[1] * u + c[1] * v, a[2] * w + b[2] * u + c[2] * v])
+      }
+  }
+  return pts
+}
+
+const inZone = (p, z) => p.every((v, j) => v >= z.min[j] && v <= z.max[j])
+const boxVolume = (b) => b.max.reduce((acc, v, j) => acc * Math.max(v - b.min[j], 1), 1) // at least 1 mm per side
+const unionBox = (a, b) => ({ min: a.min.map((v, j) => Math.min(v, b.min[j])), max: a.max.map((v, j) => Math.max(v, b.max[j])) })
+
+function boxesFromPoints(pts, cellMm, maxBoxes) {
+  if (pts.length === 0) return []
+  const cells = new Map()
+  for (const p of pts) {
+    const k = p.map((v) => Math.floor(v / cellMm))
+    const key = k.join(',')
+    let c = cells.get(key)
+    if (!c) cells.set(key, (c = { k, min: [...p], max: [...p], used: false }))
+    for (let j = 0; j < 3; j++) {
+      c.min[j] = Math.min(c.min[j], p[j])
+      c.max[j] = Math.max(c.max[j], p[j])
+    }
+  }
+  const free = (x, y, z) => {
+    const c = cells.get(`${x},${y},${z}`)
+    return c && !c.used ? c : null
+  }
+  const sorted = [...cells.values()].sort((p, q) => p.k[2] - q.k[2] || p.k[1] - q.k[1] || p.k[0] - q.k[0])
+  let boxes = []
+  for (const start of sorted) {
+    if (start.used) continue
+    const [x0, y0, z0] = start.k
+    let x1 = x0
+    while (free(x1 + 1, y0, z0)) x1++
+    let y1 = y0
+    for (;;) {
+      let ok = true
+      for (let x = x0; x <= x1 && ok; x++) ok = !!free(x, y1 + 1, z0)
+      if (!ok) break
+      y1++
+    }
+    let z1 = z0
+    for (;;) {
+      let ok = true
+      for (let y = y0; y <= y1 && ok; y++) for (let x = x0; x <= x1 && ok; x++) ok = !!free(x, y, z1 + 1)
+      if (!ok) break
+      z1++
+    }
+    const box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }
+    for (let z = z0; z <= z1; z++)
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const c = cells.get(`${x},${y},${z}`)
+          c.used = true
+          for (let j = 0; j < 3; j++) {
+            box.min[j] = Math.min(box.min[j], c.min[j])
+            box.max[j] = Math.max(box.max[j], c.max[j])
+          }
+        }
+    boxes.push(box)
+  }
+  while (boxes.length > maxBoxes) {
+    let best = null
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++) {
+        const u = unionBox(boxes[i], boxes[j])
+        const cost = boxVolume(u) - boxVolume(boxes[i]) - boxVolume(boxes[j])
+        if (!best || cost < best.cost) best = { i, j, u, cost }
+      }
+    boxes = boxes.filter((_, k) => k !== best.i && k !== best.j)
+    boxes.push(best.u)
+  }
+  // drop boxes that lie completely inside another one (flat leftovers of the merge)
+  const contains = (a, b) => a.min.every((v, j) => v <= b.min[j] + 1e-6) && a.max.every((v, j) => v >= b.max[j] - 1e-6)
+  boxes = boxes.filter((b, i) => !boxes.some((a, k) => k !== i && contains(a, b) && (!contains(b, a) || k < i)))
+  return boxes.sort((p, q) => p.min[2] - q.min[2] || p.min[0] - q.min[0])
+}
+
+function collisionBoxes(tri, collision) {
+  const cellMm = collision.cellMm ?? 10
+  const zones = collision.softZonesMm ?? []
+  const hardPts = []
+  const softPts = zones.map(() => [])
+  for (const p of samplePoints(tri, cellMm / 2)) {
+    const zi = zones.findIndex((z) => inZone(p, z))
+    if (zi >= 0) softPts[zi].push(p)
+    else hardPts.push(p)
+  }
+  return [
+    ...boxesFromPoints(hardPts, cellMm, collision.maxBoxes ?? 4).map((b) => ({ ...b, soft: false })),
+    ...softPts.flatMap((sp) => boxesFromPoints(sp, cellMm, 1).map((b) => ({ ...b, soft: true }))),
+  ]
+}
+
 // --- process parts -------------------------------------------------------------------------------------------
 const round = (v, digits) => Math.round(v * 10 ** digits) / 10 ** digits
+function toViewBox(b) {
+  const p0 = toView(...b.min)
+  const p1 = toView(...b.max)
+  return {
+    center: p0.map((v, j) => round((v + p1[j]) / 2, 5)),
+    size: p0.map((v, j) => round(Math.abs(p1[j] - v), 5)),
+  }
+}
 const meshes = []
 const profileParts = []
+const collision = [] // { name, part, center, size, soft }
 let totalTris = 0
 for (const part of scene.parts) {
   if (!part.enabled) {
-    console.log(`${part.name}: disabled`)
+    console.log(`${part.name}: disabled (also no collision boxes)`)
     continue
   }
   const tri = readStl(part.file)
   if (part.mode === 'profiles') {
     const { boxes, solidCm3, uncoveredCm3 } = profileBoxes(tri)
-    const viewBoxes = boxes.map((b) => {
-      const p0 = toView(...b.min)
-      const p1 = toView(...b.max)
-      return {
-        center: p0.map((v, j) => round((v + p1[j]) / 2, 5)),
-        size: p0.map((v, j) => round(Math.abs(p1[j] - v), 5)),
-      }
-    })
+    const viewBoxes = boxes.map(toViewBox)
     profileParts.push({ part, boxes: viewBoxes })
+    viewBoxes.forEach((b, i) => collision.push({ name: `${part.name}#${i}`, part: part.name, ...b, soft: false }))
     totalTris += viewBoxes.length * 12
     console.log(
       `${part.name}: ${tri.length / 9} tris -> ${viewBoxes.length} boxes (${viewBoxes.length * 12} tris); ` +
@@ -406,7 +525,14 @@ for (const part of scene.parts) {
       (method !== 'none' ? `, error ${error.toFixed(4)}` : '') +
       ')',
   )
+  if (part.collision) {
+    const cb = collisionBoxes(tri, part.collision)
+    cb.forEach((b, i) => collision.push({ name: `${part.name}#${i}`, part: part.name, ...toViewBox(b), soft: b.soft }))
+    for (const b of cb)
+      console.log(`   collision ${b.soft ? 'soft' : 'hard'}  min ${b.min.map((v) => v.toFixed(1)).join('/')}  max ${b.max.map((v) => v.toFixed(1)).join('/')}  mm`)
+  }
 }
+console.log(`collision boxes: ${collision.length} (${collision.filter((b) => b.soft).length} soft)`)
 console.log(`total: ${totalTris} triangles, ROBOT_SEAT_Z_M = ${ROBOT_SEAT_Z_M}`)
 
 // --- emit ------------------------------------------------------------------------------------------------------
@@ -462,6 +588,21 @@ export const FACTORY_BOX_PARTS: FactoryBoxPart[] = [
 ${profileParts
   .map((p) => `  { ${meta(p.part)}, boxes: [\n${p.boxes.map((b) => `    { center: ${JSON.stringify(b.center)}, size: ${JSON.stringify(b.size)} },`).join('\n')}\n  ] },`)
   .join('\n')}
+]
+
+/** Collision model of the static structure: AABBs in the view frame (the frame profiles plus a few boxes per
+ *  mesh part). soft = the suction cup is meant to touch it (belt top, chute end): only slow down, never stop
+ *  (see collision.ts). */
+export interface CollisionBox {
+  name: string
+  part: string
+  center: Vec3
+  size: Vec3
+  soft: boolean
+}
+
+export const COLLISION_BOXES: CollisionBox[] = [
+${collision.map((b) => `  { name: ${JSON.stringify(b.name)}, part: ${JSON.stringify(b.part)}, center: ${JSON.stringify(b.center)}, size: ${JSON.stringify(b.size)}, soft: ${b.soft} },`).join('\n')}
 ]
 `
 writeFileSync(OUT_FILE, out)

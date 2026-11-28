@@ -12,6 +12,7 @@ import { roarm } from "../../../generated/ws-protocol.ts";
 import { createRoArm3DView, type RoArm3DHandles } from "./roarm-3d-view.ts";
 import { MockRoArmBackend, type RoArmBackend, type MissionStep, VACUUM_GPIO_ID, FOLDED_REST_POSE_CENTIDEG } from "./roarm-backend.ts";
 import { WsRoArmBackend } from "./roarm-ws-backend.ts";
+import { checkJointPath, type PathCheck } from "./3d/collision.ts";
 import { JOINT_NAMES, JOINT_COUNT, JOINT_LIMITS_RAD, centiDegToRad, radToCentiDeg } from "./roarm-kinematics.ts";
 import { kindOf, setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
@@ -51,6 +52,28 @@ function lastJointMoveStepAngles(steps: readonly MissionStep[], fromIndex: numbe
 	return null;
 }
 
+// Collision check of the mission (collision.ts): every JointMoveStep's path from the previous pose (straight in
+// joint space, sampled in 2 degree steps) - null for steps without a movement. The first movement is checked
+// at its own pose only (where the arm comes from before the mission is not known here). Note: the real
+// trackers move every joint with the same maximum speed, so joints arrive at different times - the straight
+// joint-space line is the planned path, not exactly the driven one.
+function missionCollisionChecks(steps: readonly MissionStep[]): (PathCheck | null)[] {
+	let previous: number[] | null = null;
+	return steps.map((step) => {
+		if (step.classId !== roarm.JointMoveStep.CLASS_ID) return null;
+		const to = step.jointAnglesCentiDeg.map(centiDegToRad);
+		const result = checkJointPath(previous ?? to, to);
+		previous = to;
+		return result;
+	});
+}
+
+function collisionHint(check: PathCheck): string {
+	const mm = Math.round(check.minDistanceM * 1000);
+	const what = `${check.capsule ?? "?"} ↔ ${check.box ?? "?"}`;
+	return check.level === "stop" ? `Kollision auf dem Weg (${mm} mm, ${what})` : `Knapp: ${mm} mm (${what}) - wird verlangsamt`;
+}
+
 function stepSummary(step: MissionStep, gpioNames: readonly string[]): string {
 	switch (step.classId) {
 		case roarm.JointMoveStep.CLASS_ID: {
@@ -70,7 +93,8 @@ function stepSummary(step: MissionStep, gpioNames: readonly string[]): string {
 @customElement("roarm-teach-app")
 export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 	/** The state goes to the application's status bar (shell/status-bar.ts), not into the page. */
-	protected willUpdate(): void {
+	protected willUpdate(changed: Map<string, unknown>): void {
+		if (changed.has("steps")) this.stepChecks = missionCollisionChecks(this.steps);
 		setAppStatus(this, { text: this.statusMessage, kind: kindOf(this.statusVariant) });
 		const playing = this.isPlaying;
 		setAppRibbon(this, [
@@ -110,6 +134,7 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 	@state() private jointAnglesCentiDeg: number[] = [...FOLDED_REST_POSE_CENTIDEG];
 	@state() private pose: roarm.PoseFeedback.Payload = this.backend.getLastPoseFeedback();
 	@state() private steps: MissionStep[] = [];
+	private stepChecks: (PathCheck | null)[] = [];
 	// New steps are inserted AFTER this index (-1 = at the very beginning) - movable by clicking a mission step
 	// (see selectInsertPoint()), not necessarily the end of the list. Default: append at the end (kept up to
 	// date on every change of `steps`, see insertStep()/removeStep()/moveStep()).
@@ -277,7 +302,9 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 		if (result.success) {
 			this.missionIndex = missionIndex;
 			this.missionName = name;
-			this.setStatus(`Mission ${missionIndex} gespeichert`, "success");
+			const colliding = missionCollisionChecks(this.steps).filter((c) => c?.level === "stop").length;
+			if (colliding > 0) this.setStatus(`Mission ${missionIndex} gespeichert - ${colliding} Schritt(e) kollidieren mit der Anlage (rot markiert)`, "warning");
+			else this.setStatus(`Mission ${missionIndex} gespeichert`, "success");
 			void this.refreshMissionList();
 		} else {
 			this.setStatus(`Speichern fehlgeschlagen (Fehlercode ${result.errorCode})`, "error");
@@ -384,6 +411,12 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 		});
 	}
 
+	private renderCollisionBadge(index: number) {
+		const check = this.stepChecks[index];
+		if (!check || check.level === "ok") return "";
+		return html` <span class="roarm-step-collision is-${check.level}" title=${collisionHint(check)}>${check.level === "stop" ? "Kollision" : "knapp"}</span>`;
+	}
+
 	render() {
 		return html`
 			<div class="container roarm-container">
@@ -485,7 +518,7 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 												${this.steps.map(
 													(step, i) => html`
 														<li class="roarm-mission-step ${this.insertAfterIndex === i ? "is-cursor" : ""}" @click=${() => this.selectInsertPoint(i)}>
-															<span>${stepSummary(step, this.gpioNames)}</span>
+															<span>${stepSummary(step, this.gpioNames)}${this.renderCollisionBadge(i)}</span>
 															<span class="roarm-step-row-actions">
 																<button @click=${(e: Event) => { e.stopPropagation(); this.moveStep(i, -1); }}>↑</button>
 																<button @click=${(e: Event) => { e.stopPropagation(); this.moveStep(i, 1); }}>↓</button>

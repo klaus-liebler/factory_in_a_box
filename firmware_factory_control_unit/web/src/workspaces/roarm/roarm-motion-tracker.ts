@@ -30,6 +30,22 @@ export class JointTracker {
 		this.velocity = 0;
 	}
 
+	// Complete state (for undoing a tick, see MultiJointTracker.saveState()).
+	getState(): { current: number; velocity: number; target: number } {
+		return { current: this.current, velocity: this.velocity, target: this.target };
+	}
+
+	setState(state: { current: number; velocity: number; target: number }): void {
+		this.current = state.current;
+		this.velocity = state.velocity;
+		this.target = state.target;
+	}
+
+	// Hard stop where it stands (collision): velocity 0, target kept - the next tick tries again.
+	halt(): void {
+		this.velocity = 0;
+	}
+
 	// dtSeconds: time elapsed since the last tick. The braking distance is derived from the current velocity
 	// (v^2 / 2a), so that braking starts in time before the target instead of overshooting it.
 	tick(dtSeconds: number): number {
@@ -101,6 +117,21 @@ export class MultiJointTracker {
 
 	get isMoving(): boolean {
 		return this.trackers.some((t) => t.isMoving);
+	}
+
+	// Snapshot/restore around a tentative tick - the collision speed scaling (MockRoArmBackend) ticks once,
+	// checks the resulting pose and, if it comes too close to the structure, undoes the tick and repeats it with
+	// a scaled time step (speed override) or halts.
+	saveState(): { current: number; velocity: number; target: number }[] {
+		return this.trackers.map((t) => t.getState());
+	}
+
+	restoreState(state: readonly { current: number; velocity: number; target: number }[]): void {
+		state.forEach((s, i) => this.trackers[i].setState(s));
+	}
+
+	halt(): void {
+		for (const t of this.trackers) t.halt();
 	}
 
 	tick(dtSeconds: number): number[] {

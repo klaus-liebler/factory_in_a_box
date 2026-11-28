@@ -175,8 +175,11 @@ export class OglRenderer {
     // absolutely positioned boxes). Since resize() below deliberately NEVER touches style.width/height again
     // (the CSS box must come entirely from flexbox/inset:0, see the comment there), this one-time constructor
     // side effect has to be removed here once, otherwise the canvas stays stuck at 300x150 for good.
-    canvas.style.removeProperty('width')
-    canvas.style.removeProperty('height')
+    // Not just removed but set to 100 %: a canvas is a replaced element, without a CSS width/height it is laid
+    // out at its bitmap size (= container size x devicePixelRatio, see resize()) - dpr times too large on HiDPI
+    // displays, see roarm-3d-view.ts.
+    canvas.style.width = '100%'
+    canvas.style.height = '100%'
     this.renderer.gl.clearColor(0, 0, 0, 0)
     this.camera = new GLCamera(this.renderer.gl, { near: 0.01, far: 50, fov: 50 })
     this.scene = new Transform()

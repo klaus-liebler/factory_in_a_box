@@ -24,7 +24,9 @@ import { solveIK, tiltSum, limitProximity } from './3d/ik.ts'
 import { Renderer as Overlay2D, makeGrid, type Camera as AppCamera } from './3d/renderer.ts'
 import { OglRenderer, type PartHandle } from './3d/oglRenderer.ts'
 import { Gizmo } from './3d/gizmo.ts'
-import { makeVacuumCup, VACUUM_CUP_TIP_OFFSET_M, makeBox, makeBoxes, TRANSPORTED_CUBE_SIZE_M } from './3d/primitives.ts'
+import { makeVacuumCup, VACUUM_CUP_TIP_OFFSET_M, makeBox, makeBoxes, makeCapsule, TRANSPORTED_CUBE_SIZE_M } from './3d/primitives.ts'
+import { CAPSULES, D_SLOW_M, D_STOP_M, clearance, warningLevel, type ClearanceResult } from './3d/collision.ts'
+import { COLLISION_BOXES } from './3d/factory-data.ts'
 import { FACTORY_BOX_PARTS, FACTORY_MESH_PARTS } from './3d/factory-data.ts'
 import { createViewCube, type ViewCubeHandle } from './3d/view-cube.ts'
 import { createToggleSwitch } from './3d/toggle-switch.ts'
@@ -113,6 +115,16 @@ const GRID_COLOR_NORMAL: [number, number, number] = [90, 92, 98]
 const GRID_COLOR_WARN: [number, number, number] = [235, 190, 40]
 const GRID_COLOR_LIMIT: [number, number, number] = [220, 60, 50]
 
+// Collision bodies (collision.ts): neutral and see-through when shown via the "Kollision" switch; the nearest
+// box and the capsule closest to it turn yellow below D_SLOW_M and red below D_STOP_M (shown even with the
+// switch off, so the warning is always visible).
+const COLLISION_BODY_COLOR: [number, number, number] = [120, 170, 230]
+const COLLISION_BODY_OPACITY = 0.18
+const COLLISION_WARN_COLOR: [number, number, number] = [240, 200, 40]
+const COLLISION_STOP_COLOR: [number, number, number] = [225, 60, 50]
+const COLLISION_HIGHLIGHT_OPACITY = 0.45
+const COLLISION_MATERIAL = { metallic: 0, roughness: 0.9 }
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t
 }
@@ -182,10 +194,18 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
   const canvasGl = document.createElement('canvas')
   canvasGl.style.position = 'absolute'
   canvasGl.style.inset = '0'
+  // Both canvases get width/height 100 %: a canvas is a replaced element - with only inset:0 and no CSS
+  // width/height it is laid out at its INTRINSIC size, i.e. its bitmap size (container size x devicePixelRatio,
+  // see resize()). At devicePixelRatio 1 the two agree by chance; on a HiDPI display (dpr 2, Windows scaling
+  // 150 %, ...) the canvas became dpr times larger than the container and only its top-left part was visible.
+  // Percentages keep the CSS box from CSS alone. (For canvasGl OglRenderer sets it, its constructor rewrites
+  // the canvas style - see there.)
   canvasGl.style.pointerEvents = 'none'
   const canvas2d = document.createElement('canvas')
   canvas2d.style.position = 'absolute'
   canvas2d.style.inset = '0'
+  canvas2d.style.width = '100%'
+  canvas2d.style.height = '100%'
   canvas2d.style.touchAction = 'none'
   container.appendChild(canvasGl)
   container.appendChild(canvas2d)
@@ -219,6 +239,38 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
   let factoryVisible = factoryParts.length > 0
 
   const liveParts = buildLinkedPartSet(glRenderer, vacuumCupMesh, cargoCubeMesh, 1)
+
+  // Collision bodies: one see-through part per box (static) and per capsule (posed with its link every frame).
+  // Two parts per body - a neutral one for the "show all" switch and a highlighted one for the warning -
+  // because a part's opacity is fixed at creation (see OglRenderer.createPart()).
+  const boxBodies = COLLISION_BOXES.map((b) => {
+    const mesh = makeBox(b.size[0], b.size[1], b.size[2])
+    const pose = { pos: b.center, quat: [0, 0, 0, 1] as Quat }
+    const plain = glRenderer.createPart(mesh, COLLISION_BODY_COLOR, COLLISION_BODY_OPACITY, COLLISION_MATERIAL)
+    const hot = glRenderer.createPart(mesh, COLLISION_WARN_COLOR, COLLISION_HIGHLIGHT_OPACITY, COLLISION_MATERIAL)
+    glRenderer.setPose(plain, pose)
+    glRenderer.setPose(hot, pose)
+    glRenderer.setVisible(plain, false)
+    glRenderer.setVisible(hot, false)
+    return { box: b, plain, hot }
+  })
+  const capsuleBodies = CAPSULES.map((c) => {
+    const mesh = makeCapsule(c.a, c.b, c.radius)
+    const plain = glRenderer.createPart(mesh, COLLISION_BODY_COLOR, COLLISION_BODY_OPACITY, COLLISION_MATERIAL)
+    const hot = glRenderer.createPart(mesh, COLLISION_WARN_COLOR, COLLISION_HIGHLIGHT_OPACITY, COLLISION_MATERIAL)
+    glRenderer.setVisible(plain, false)
+    glRenderer.setVisible(hot, false)
+    return { capsule: c, plain, hot }
+  })
+  let collisionBodiesVisible = false
+  let lastClearance: ClearanceResult | null = null
+
+  // Distance readout (bottom left): nearest capsule-box pair and its clearance in mm.
+  const distanceLabel = document.createElement('div')
+  distanceLabel.style.cssText =
+    'position:absolute;left:8px;bottom:8px;z-index:1;padding:3px 8px;border-radius:6px;font-size:12px;' +
+    'background:rgba(255,255,255,0.85);border:1px solid rgba(0,0,0,0.15);color:#33363c;pointer-events:none;'
+  container.appendChild(distanceLabel)
   const ghostParts = buildLinkedPartSet(glRenderer, vacuumCupMesh, cargoCubeMesh, GHOST_OPACITY, GHOST_COLOR)
   setPartSetVisible(ghostParts, false)
 
@@ -317,6 +369,15 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     toggleStack.appendChild(factoryToggle.el)
   }
 
+  // Show/hide all collision bodies (default: hidden; the nearest box/capsule is highlighted regardless).
+  if (COLLISION_BOXES.length > 0) {
+    const collisionToggle = createToggleSwitch(['Kollision', 'Aus'], 1, (i) => {
+      collisionBodiesVisible = i === 0
+    })
+    collisionToggle.el.title = 'Kollisionskörper anzeigen'
+    toggleStack.appendChild(collisionToggle.el)
+  }
+
   // --- ViewCube (top right) - an SVG widget of its own (see view-cube.ts), handles positioning AND
   // click/drag detection completely by itself (real DOM hit tests instead of hand-written
   // projection/point-in-polygon math). Calls onViewPreset on a click on a face, onOrbitDrag on dragging - the
@@ -398,8 +459,17 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
         const tipAnchor = rotateDragAnchorPos ?? target.pos
         const link5OriginTarget = tipTargetToLink5Origin(tipAnchor, target.quat)
         const solved = solveIK(angles, link5OriginTarget, targetTiltSum)
-        angles = solved.angles
-        dragUnreachable = !solved.reachable
+        // Collision: an IK solution that brings the arm closer than D_STOP_M to a hard box is not taken over
+        // (treated like an unreachable target: the arm stays, the grid turns red). Moving AWAY from a box is
+        // always allowed, so an arm that is already too close can be dragged out again.
+        const before = lastClearance ?? clearance(angles)
+        const after = clearance(solved.angles)
+        const blocked = after.hard.distanceM < D_STOP_M && after.hard.distanceM < before.hard.distanceM
+        if (!blocked) {
+          angles = solved.angles
+          lastClearance = after
+        }
+        dragUnreachable = !solved.reachable || blocked
         const trueWrist = forwardKinematics(angles).poses[CHAIN.length - 1]
         target = { pos: transformPoint(trueWrist, TIP_OFFSET_LOCAL), quat: trueWrist.quat }
         callbacks.onJointAnglesPreview?.(chainAnglesToArmAngles(angles))
@@ -464,6 +534,7 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     const cam = camera()
 
     posePartSet(liveParts, angles)
+    updateCollisionDisplay()
     // Floor grid as a warning when approaching the motion limit: how close is the current pose to any joint
     // limit (limitProximity()), AND was the last requested gizmo target unreachable (dragUnreachable, see
     // onPointerMove) - the higher, the redder.
@@ -533,6 +604,7 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
       canvas2d.removeEventListener('pointerup', endDrag)
       canvas2d.removeEventListener('pointercancel', endDrag)
       viewCube.dispose()
+      container.removeChild(distanceLabel)
       container.removeChild(toggleStack)
       container.removeChild(canvasGl)
       container.removeChild(canvas2d)
@@ -555,6 +627,43 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     const cup = gl.createPart(cupMesh, tint ?? CUP_COLOR, opacity, isGhost ? GHOST_MATERIAL : CUP_MATERIAL)
     const cargo = gl.createPart(cargoMesh, tint ?? CARGO_COLOR, opacity, isGhost ? GHOST_MATERIAL : CARGO_MATERIAL)
     return { parts, cup, cargo }
+  }
+
+  // Collision display, every frame: clearance of the current pose, highlight of the nearest pair, readout.
+  function updateCollisionDisplay(): void {
+    if (COLLISION_BOXES.length === 0) {
+      distanceLabel.style.display = 'none'
+      return
+    }
+    const r = clearance(angles)
+    lastClearance = r
+    // what to show: the hard pair if it is critical, otherwise the nearest pair overall
+    const shown = warningLevel(r.hard) === 'stop' || r.hard.distanceM <= r.nearest.distanceM ? r.hard : r.nearest
+    const level = warningLevel(shown)
+    const color = level === 'stop' ? COLLISION_STOP_COLOR : COLLISION_WARN_COLOR
+    const { poses } = forwardKinematics(angles)
+    for (const body of capsuleBodies) {
+      const pose = poses[CHAIN.findIndex((seg) => seg.name === body.capsule.frame)]
+      glRenderer.setPose(body.plain, pose)
+      glRenderer.setPose(body.hot, pose)
+      const hot = level !== 'ok' && body.capsule.name === shown.capsule
+      glRenderer.setVisible(body.hot, hot)
+      glRenderer.setVisible(body.plain, collisionBodiesVisible && !hot)
+      if (hot) glRenderer.setColor(body.hot, color)
+    }
+    for (const body of boxBodies) {
+      const hot = level !== 'ok' && body.box === shown.box
+      glRenderer.setVisible(body.hot, hot)
+      glRenderer.setVisible(body.plain, collisionBodiesVisible && !hot)
+      if (hot) glRenderer.setColor(body.hot, color)
+    }
+    const mm = Math.round(shown.distanceM * 1000)
+    const what = shown.box ? `${shown.capsule} ↔ ${shown.box.part}${shown.soft ? ' (weich)' : ''}` : ''
+    distanceLabel.textContent = level === 'stop' ? `Kollision: ${mm} mm · ${what}` : `Abstand ${mm} mm · ${what}`
+    distanceLabel.style.background =
+      level === 'stop' ? 'rgba(225,60,50,0.9)' : level === 'slow' ? 'rgba(240,200,40,0.9)' : 'rgba(255,255,255,0.85)'
+    distanceLabel.style.color = level === 'stop' ? '#fff' : '#33363c'
+    distanceLabel.title = `Verlangsamen unter ${D_SLOW_M * 1000} mm, Stopp unter ${D_STOP_M * 1000} mm`
   }
 
   function posePartSet(set: PartSet, forAngles: JointAngles): void {

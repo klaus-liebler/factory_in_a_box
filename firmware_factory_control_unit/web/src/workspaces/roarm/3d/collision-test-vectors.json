@@ -1,0 +1,887 @@
+{
+ "_comment": [
+  "Test vectors of the collision warning (web/src/workspaces/roarm/3d/collision.ts). Used by collision.test.ts and meant to be reused 1:1 by the C++ host tests of phase 3.",
+  "Units: m and rad. Boxes are axis-aligned: center + full size.",
+  "segmentBox and speedScale are hand-derived (exact). poses are reference values of the TS implementation against the generated factory-data.ts: regenerate them whenever factory-data.ts or CAPSULES change (tolerance 1e-6 m)."
+ ],
+ "constants": {
+  "dSlowM": 0.06,
+  "dStopM": 0.01,
+  "sMin": 0.1,
+  "capsuleMarginM": 0.005
+ },
+ "segmentBox": [
+  {
+   "comment": "along +X, in front of the face",
+   "a": [
+    3,
+    0,
+    0
+   ],
+   "b": [
+    5,
+    0,
+    0
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2,
+    2,
+    2
+   ],
+   "distance": 2
+  },
+  {
+   "comment": "parallel to a face",
+   "a": [
+    2,
+    2,
+    0
+   ],
+   "b": [
+    2,
+    -2,
+    0
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2,
+    2,
+    2
+   ],
+   "distance": 1
+  },
+  {
+   "comment": "through the box",
+   "a": [
+    -5,
+    0,
+    0
+   ],
+   "b": [
+    5,
+    0,
+    0
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2,
+    2,
+    2
+   ],
+   "distance": 0
+  },
+  {
+   "comment": "towards a corner, nearest point is the endpoint",
+   "a": [
+    2,
+    2,
+    2
+   ],
+   "b": [
+    3,
+    3,
+    3
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2,
+    2,
+    2
+   ],
+   "distance": 1.7320508075688772
+  },
+  {
+   "comment": "skew to an edge",
+   "a": [
+    2,
+    -1,
+    3
+   ],
+   "b": [
+    2,
+    1,
+    3
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2,
+    2,
+    2
+   ],
+   "distance": 2.23606797749979
+  },
+  {
+   "comment": "degenerate segment (point)",
+   "a": [
+    0,
+    0,
+    3
+   ],
+   "b": [
+    0,
+    0,
+    3
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2,
+    2,
+    2
+   ],
+   "distance": 2
+  },
+  {
+   "comment": "passes a vertical edge diagonally, nearest at the segment interior",
+   "a": [
+    3,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    3,
+    0
+   ],
+   "center": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2,
+    2,
+    2
+   ],
+   "distance": 0.7071067811865476
+  },
+  {
+   "comment": "off-centre, unequal sizes",
+   "a": [
+    1,
+    2,
+    4
+   ],
+   "b": [
+    1,
+    2,
+    5
+   ],
+   "center": [
+    1,
+    2,
+    3
+   ],
+   "size": [
+    0.2,
+    0.4,
+    0.6
+   ],
+   "distance": 0.7
+  }
+ ],
+ "speedScale": [
+  {
+   "comment": "moving away",
+   "dNow": 0.1,
+   "dNext": 0.2,
+   "soft": false,
+   "scale": 1
+  },
+  {
+   "comment": "approaching, still in the free zone",
+   "dNow": 0.09,
+   "dNext": 0.07,
+   "soft": false,
+   "scale": 1
+  },
+  {
+   "comment": "exactly at d_slow",
+   "dNow": 0.07,
+   "dNext": 0.06,
+   "soft": false,
+   "scale": 1
+  },
+  {
+   "comment": "slowing zone",
+   "dNow": 0.1,
+   "dNext": 0.05,
+   "soft": false,
+   "scale": 0.82
+  },
+  {
+   "comment": "slowing zone",
+   "dNow": 0.05,
+   "dNext": 0.03,
+   "soft": false,
+   "scale": 0.46
+  },
+  {
+   "comment": "exactly at d_stop, hard",
+   "dNow": 0.02,
+   "dNext": 0.01,
+   "soft": false,
+   "scale": 0
+  },
+  {
+   "comment": "inside d_stop, hard",
+   "dNow": 0.02,
+   "dNext": 0.005,
+   "soft": false,
+   "scale": 0
+  },
+  {
+   "comment": "inside d_stop, soft: never 0",
+   "dNow": 0.02,
+   "dNext": 0.005,
+   "soft": true,
+   "scale": 0.1
+  },
+  {
+   "comment": "penetrating, moving out",
+   "dNow": -0.01,
+   "dNext": -0.005,
+   "soft": false,
+   "scale": 1
+  },
+  {
+   "comment": "standing still",
+   "dNow": 0.03,
+   "dNext": 0.03,
+   "soft": false,
+   "scale": 1
+  }
+ ],
+ "poses": [
+  {
+   "name": "rest",
+   "jointsRad": [
+    0,
+    0.600044,
+    1.499936,
+    1.000074,
+    0,
+    0
+   ],
+   "capsules": [
+    {
+     "name": "base",
+     "a": [
+      0,
+      0,
+      0.0015
+     ],
+     "b": [
+      0,
+      0,
+      0.06215
+     ]
+    },
+    {
+     "name": "link2",
+     "a": [
+      0.008904,
+      0,
+      0.100392
+     ],
+     "b": [
+      0.146103,
+      -1e-06,
+      0.238935
+     ]
+    },
+    {
+     "name": "link3",
+     "a": [
+      0.158485,
+      -1e-06,
+      0.230464
+     ],
+     "b": [
+      0.283294,
+      -1e-06,
+      0.157473
+     ]
+    },
+    {
+     "name": "wrist",
+     "a": [
+      0.283294,
+      -1e-06,
+      0.157473
+     ],
+     "b": [
+      0.285522,
+      -1e-06,
+      0.103866
+     ]
+    },
+    {
+     "name": "cup",
+     "a": [
+      0.270388,
+      -1e-06,
+      0.103237
+     ],
+     "b": [
+      0.271717,
+      -1e-06,
+      0.071265
+     ]
+    },
+    {
+     "name": "cube",
+     "a": [
+      0.272236,
+      -1e-06,
+      0.058776
+     ],
+     "b": [
+      0.272236,
+      -1e-06,
+      0.058776
+     ]
+    }
+   ],
+   "hard": {
+    "distanceM": -0.029,
+    "capsule": "link3",
+    "box": "separator#5"
+   },
+   "soft": {
+    "distanceM": 0.075638,
+    "capsule": "cup",
+    "box": "separator#5"
+   }
+  },
+  {
+   "name": "zero",
+   "jointsRad": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "capsules": [
+    {
+     "name": "base",
+     "a": [
+      0,
+      0,
+      0.0015
+     ],
+     "b": [
+      0,
+      0,
+      0.06215
+     ]
+    },
+    {
+     "name": "link2",
+     "a": [
+      -0.02,
+      0,
+      0.096959
+     ],
+     "b": [
+      0.014999,
+      0,
+      0.288774
+     ]
+    },
+    {
+     "name": "link3",
+     "a": [
+      0.030001,
+      0,
+      0.288774
+     ],
+     "b": [
+      0.030001,
+      0,
+      0.43336
+     ]
+    },
+    {
+     "name": "wrist",
+     "a": [
+      0.030001,
+      0,
+      0.43336
+     ],
+     "b": [
+      0.030001,
+      0,
+      0.487013
+     ]
+    },
+    {
+     "name": "cup",
+     "a": [
+      0.045148,
+      0,
+      0.487013
+     ],
+     "b": [
+      0.045148,
+      0,
+      0.519013
+     ]
+    },
+    {
+     "name": "cube",
+     "a": [
+      0.045148,
+      0,
+      0.531513
+     ],
+     "b": [
+      0.045148,
+      0,
+      0.531513
+     ]
+    }
+   ],
+   "hard": {
+    "distanceM": -0.029,
+    "capsule": "link3",
+    "box": "conveyor#2"
+   },
+   "soft": {
+    "distanceM": 0.045708,
+    "capsule": "cup",
+    "box": "conveyor#2"
+   }
+  },
+  {
+   "name": "down",
+   "jointsRad": [
+    0,
+    1.047198,
+    1.047198,
+    1.047198,
+    0,
+    0
+   ],
+   "capsules": [
+    {
+     "name": "base",
+     "a": [
+      0,
+      0,
+      0.0015
+     ],
+     "b": [
+      0,
+      0,
+      0.06215
+     ]
+    },
+    {
+     "name": "link2",
+     "a": [
+      0.028971,
+      0,
+      0.09178
+     ],
+     "b": [
+      0.212587,
+      -1e-06,
+      0.157377
+     ]
+    },
+    {
+     "name": "link3",
+     "a": [
+      0.220088,
+      -1e-06,
+      0.144385
+     ],
+     "b": [
+      0.345304,
+      -1e-06,
+      0.072092
+     ]
+    },
+    {
+     "name": "wrist",
+     "a": [
+      0.345304,
+      -1e-06,
+      0.072092
+     ],
+     "b": [
+      0.345303,
+      -1e-06,
+      0.018439
+     ]
+    },
+    {
+     "name": "cup",
+     "a": [
+      0.330156,
+      -1e-06,
+      0.018439
+     ],
+     "b": [
+      0.330157,
+      -1e-06,
+      -0.013561
+     ]
+    },
+    {
+     "name": "cube",
+     "a": [
+      0.330157,
+      -1e-06,
+      -0.026061
+     ],
+     "b": [
+      0.330157,
+      -1e-06,
+      -0.026061
+     ]
+    }
+   ],
+   "hard": {
+    "distanceM": 0.008498,
+    "capsule": "link2",
+    "box": "separator#5"
+   },
+   "soft": {
+    "distanceM": 0.168433,
+    "capsule": "cup",
+    "box": "separator#5"
+   }
+  },
+  {
+   "name": "left",
+   "jointsRad": [
+    1.570796,
+    0.593412,
+    1.500983,
+    0.994838,
+    0,
+    0
+   ],
+   "capsules": [
+    {
+     "name": "base",
+     "a": [
+      0,
+      0,
+      0.0015
+     ],
+     "b": [
+      0,
+      0,
+      0.06215
+     ]
+    },
+    {
+     "name": "link2",
+     "a": [
+      0,
+      0.008583,
+      0.10045
+     ],
+     "b": [
+      1e-06,
+      0.14486,
+      0.2399
+     ]
+    },
+    {
+     "name": "link3",
+     "a": [
+      1e-06,
+      0.157297,
+      0.231511
+     ],
+     "b": [
+      1e-06,
+      0.282512,
+      0.159218
+     ]
+    },
+    {
+     "name": "wrist",
+     "a": [
+      1e-06,
+      0.282512,
+      0.159218
+     ],
+     "b": [
+      1e-06,
+      0.28532,
+      0.105639
+     ]
+    },
+    {
+     "name": "cup",
+     "a": [
+      1e-06,
+      0.270194,
+      0.104846
+     ],
+     "b": [
+      1e-06,
+      0.271869,
+      0.07289
+     ]
+    },
+    {
+     "name": "cube",
+     "a": [
+      1e-06,
+      0.272523,
+      0.060407
+     ],
+     "b": [
+      1e-06,
+      0.272523,
+      0.060407
+     ]
+    }
+   ],
+   "hard": {
+    "distanceM": 0.06565,
+    "capsule": "link2",
+    "box": "roarmPlatte#0"
+   },
+   "soft": {
+    "distanceM": 0.253632,
+    "capsule": "cup",
+    "box": "separator#5"
+   }
+  },
+  {
+   "name": "back",
+   "jointsRad": [
+    3.141593,
+    0.593412,
+    1.500983,
+    0.994838,
+    0,
+    0
+   ],
+   "capsules": [
+    {
+     "name": "base",
+     "a": [
+      0,
+      0,
+      0.0015
+     ],
+     "b": [
+      0,
+      0,
+      0.06215
+     ]
+    },
+    {
+     "name": "link2",
+     "a": [
+      -0.008583,
+      0,
+      0.10045
+     ],
+     "b": [
+      -0.14486,
+      1e-06,
+      0.2399
+     ]
+    },
+    {
+     "name": "link3",
+     "a": [
+      -0.157297,
+      1e-06,
+      0.231511
+     ],
+     "b": [
+      -0.282512,
+      1e-06,
+      0.159218
+     ]
+    },
+    {
+     "name": "wrist",
+     "a": [
+      -0.282512,
+      1e-06,
+      0.159218
+     ],
+     "b": [
+      -0.28532,
+      1e-06,
+      0.105639
+     ]
+    },
+    {
+     "name": "cup",
+     "a": [
+      -0.270194,
+      1e-06,
+      0.104846
+     ],
+     "b": [
+      -0.271869,
+      1e-06,
+      0.07289
+     ]
+    },
+    {
+     "name": "cube",
+     "a": [
+      -0.272523,
+      1e-06,
+      0.060407
+     ],
+     "b": [
+      -0.272523,
+      1e-06,
+      0.060407
+     ]
+    }
+   ],
+   "hard": {
+    "distanceM": -0.009896,
+    "capsule": "link3",
+    "box": "fahrstuhl#2"
+   },
+   "soft": {
+    "distanceM": 0.267794,
+    "capsule": "cup",
+    "box": "conveyor#2"
+   }
+  },
+  {
+   "name": "right_low",
+   "jointsRad": [
+    -1.047198,
+    1.22173,
+    0.698132,
+    1.22173,
+    0.523599,
+    0
+   ],
+   "capsules": [
+    {
+     "name": "base",
+     "a": [
+      0,
+      0,
+      0.0015
+     ],
+     "b": [
+      0,
+      0,
+      0.06215
+     ]
+    },
+    {
+     "name": "link2",
+     "a": [
+      0.017723,
+      -0.030697,
+      0.086144
+     ],
+     "b": [
+      0.113831,
+      -0.197163,
+      0.11886
+     ]
+    },
+    {
+     "name": "link3",
+     "a": [
+      0.116396,
+      -0.201606,
+      0.104763
+     ],
+     "b": [
+      0.184329,
+      -0.31927,
+      0.055312
+     ]
+    },
+    {
+     "name": "wrist",
+     "a": [
+      0.184329,
+      -0.31927,
+      0.055312
+     ],
+     "b": [
+      0.184329,
+      -0.31927,
+      0.001659
+     ]
+    },
+    {
+     "name": "cup",
+     "a": [
+      0.176756,
+      -0.306153,
+      0.001659
+     ],
+     "b": [
+      0.176756,
+      -0.306153,
+      -0.030341
+     ]
+    },
+    {
+     "name": "cube",
+     "a": [
+      0.176756,
+      -0.306153,
+      -0.042841
+     ],
+     "b": [
+      0.176756,
+      -0.306153,
+      -0.042841
+     ]
+    }
+   ],
+   "hard": {
+    "distanceM": 0.051344,
+    "capsule": "link2",
+    "box": "roarmPlatte#0"
+   },
+   "soft": {
+    "distanceM": 0.268,
+    "capsule": "cup",
+    "box": "separator#5"
+   }
+  }
+ ]
+}

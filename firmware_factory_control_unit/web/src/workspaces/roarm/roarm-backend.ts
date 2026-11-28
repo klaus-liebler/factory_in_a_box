@@ -8,6 +8,7 @@
 import { roarm } from "../../../generated/ws-protocol.ts";
 import { JOINT_COUNT, forwardKinematics, inverseKinematics, radToCentiDeg, centiDegToRad, type CartesianPose } from "./roarm-kinematics.ts";
 import { MultiJointTracker } from "./roarm-motion-tracker.ts";
+import { clearance, stepSpeedScale, wireAnglesToChain, D_STOP_M, type ClearanceResult } from "./3d/collision.ts";
 
 export type MissionStep = roarm.SaveMissionRequest.Payload["steps"][number];
 
@@ -66,6 +67,10 @@ export const FOLDED_REST_POSE_CENTIDEG: readonly number[] = [0, 3438, 8594, 5730
 const MOCK_MAX_VELOCITY_RAD_PER_SEC = (90 * Math.PI) / 180;
 const MOCK_MAX_ACCEL_RAD_PER_SEC2 = (180 * Math.PI) / 180;
 
+function clearanceOfJoints(jointsRad: readonly number[]): ClearanceResult {
+	return clearance(wireAnglesToChain(jointsRad));
+}
+
 export class MockRoArmBackend implements RoArmBackend {
 	private readonly tracker: MultiJointTracker;
 	private readonly missions = new Map<number, StoredMission>();
@@ -73,6 +78,8 @@ export class MockRoArmBackend implements RoArmBackend {
 	private lastPose: roarm.PoseFeedback.Payload;
 	private teachModeActive = false;
 	private lastTickAtMs = performance.now();
+	/* Collision speed factor of the last tick (1 = free, 0 = stopped in front of the structure) - see tickWithCollision(). */
+	collisionSpeedScale = 1;
 	private rafHandle = 0;
 
 	constructor(initialJointsRad: readonly number[] = FOLDED_REST_POSE_CENTIDEG.map(centiDegToRad)) {
@@ -101,7 +108,7 @@ export class MockRoArmBackend implements RoArmBackend {
 			const now = performance.now();
 			const dt = (now - this.lastTickAtMs) / 1000;
 			this.lastTickAtMs = now;
-			this.tracker.tick(dt);
+			this.tickWithCollision(dt);
 			this.lastPose = this.computeFeedback();
 			if (this.teachModeActive) {
 				for (const cb of this.poseListeners) cb(this.lastPose);
@@ -109,6 +116,33 @@ export class MockRoArmBackend implements RoArmBackend {
 			this.rafHandle = requestAnimationFrame(step);
 		};
 		this.rafHandle = requestAnimationFrame(step);
+	}
+
+	// One tracker step with the collision warning applied (collision.ts): tick tentatively, compare the clearance
+	// before and after; when approaching the structure, undo the tick and repeat it with dt scaled by
+	// stepSpeedScale() (speed override), or halt in front of a hard box (scale 0). Moving away is never slowed.
+	private tickWithCollision(dt: number): void {
+		if (!this.tracker.isMoving) {
+			this.collisionSpeedScale = 1;
+			return;
+		}
+		const now = clearanceOfJoints(this.tracker.currentRad);
+		const saved = this.tracker.saveState();
+		this.tracker.tick(dt);
+		const scale = stepSpeedScale(now, clearanceOfJoints(this.tracker.currentRad));
+		this.collisionSpeedScale = scale;
+		if (scale >= 1) return;
+		this.tracker.restoreState(saved);
+		if (scale > 0) this.tracker.tick(dt * scale);
+		else this.tracker.halt();
+	}
+
+	// Jogging snaps straight to the target (no ramp), so the speed scaling cannot act there - instead a jog target
+	// closer than D_STOP_M to a hard box is refused (unless it moves away from the box).
+	private jogAllowed(targetRad: readonly number[]): boolean {
+		const next = clearanceOfJoints(targetRad).hard.distanceM;
+		if (next >= D_STOP_M) return true;
+		return next >= clearanceOfJoints(this.tracker.currentRad).hard.distanceM;
 	}
 
 	dispose(): void {
@@ -144,12 +178,13 @@ export class MockRoArmBackend implements RoArmBackend {
 	// "smoothing"/lagging of the movement. The tracker stays usable for a later mission playback simulation
 	// (there via setTargets() + tick()).
 	setJointJogTargetCentiDeg(jointAnglesCentiDeg: readonly number[]): void {
-		this.tracker.snapTo(jointAnglesCentiDeg.map(centiDegToRad));
+		const targetRad = jointAnglesCentiDeg.map(centiDegToRad);
+		if (this.jogAllowed(targetRad)) this.tracker.snapTo(targetRad);
 	}
 
 	setCartesianJogTarget(pose: CartesianPose): void {
 		const { jointsRad, isReachable } = inverseKinematics(pose);
-		if (isReachable) this.tracker.snapTo(jointsRad);
+		if (isReachable && this.jogAllowed(jointsRad)) this.tracker.snapTo(jointsRad);
 	}
 
 	setJointMoveTargetCentiDeg(jointAnglesCentiDeg: readonly number[], maxSpeedDegPerSec: number): void {

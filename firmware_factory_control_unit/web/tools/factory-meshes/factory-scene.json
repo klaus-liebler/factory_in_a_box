@@ -7,7 +7,8 @@
     "Fusion-Z; 0 = Basis 0 Grad zeigt in Fusion +X (Richtung Separator, durch dessen Lage bestaetigt).",
     "Nur Vielfache von 90 Grad sind erlaubt, weil die Gestell-Quader achsparallel bleiben muessen.",
     "Teile: mode 'mesh' = dezimiertes Mesh mit triangleBudget; mode 'profiles' = Item-Profile als Quader",
-    "(Kollisionsmodell-tauglich). enabled=false laesst ein Teil komplett weg."
+    "(Kollisionsmodell-tauglich). enabled=false laesst ein Teil komplett weg.",
+    "collision: Kollisionsboxen (AABB im Roboter-Frame) je Teil. maxBoxes begrenzt die Anzahl (Zellen von cellMm werden zusammengefasst, bis die Anzahl passt, mit moeglichst wenig zusaetzlichem Leerraum). softZonesMm: Bereiche (Fusion-mm), in denen der Saugnapf gewollt aufsetzt - Geometrie darin wird zu eigenen Boxen mit soft=true (nur verlangsamen, nie Stopp). itemGestell nutzt die Profil-Quader direkt."
   ],
   "robotBase": {
     "posMm": [284.874, 80.942, 29.7],
@@ -19,7 +20,10 @@
       "file": "ItemGestell.stl",
       "mode": "profiles",
       "color": [192, 195, 200],
-      "material": { "metallic": 0.55, "roughness": 0.42 },
+      "material": {
+        "metallic": 0.55,
+        "roughness": 0.42
+      },
       "enabled": true
     },
     {
@@ -28,8 +32,15 @@
       "mode": "mesh",
       "triangleBudget": 3500,
       "color": [112, 128, 150],
-      "material": { "metallic": 0.1, "roughness": 0.6 },
-      "enabled": true
+      "material": {
+        "metallic": 0.1,
+        "roughness": 0.6
+      },
+      "enabled": true,
+      "collision": {
+        "cellMm": 10,
+        "maxBoxes": 6
+      }
     },
     {
       "name": "universalBridge",
@@ -37,8 +48,15 @@
       "mode": "mesh",
       "triangleBudget": 2000,
       "color": [150, 140, 118],
-      "material": { "metallic": 0.05, "roughness": 0.65 },
-      "enabled": true
+      "material": {
+        "metallic": 0.05,
+        "roughness": 0.65
+      },
+      "enabled": true,
+      "collision": {
+        "cellMm": 10,
+        "maxBoxes": 2
+      }
     },
     {
       "name": "fahrstuhl",
@@ -46,8 +64,15 @@
       "mode": "mesh",
       "triangleBudget": 3500,
       "color": [118, 140, 120],
-      "material": { "metallic": 0.1, "roughness": 0.6 },
-      "enabled": true
+      "material": {
+        "metallic": 0.1,
+        "roughness": 0.6
+      },
+      "enabled": true,
+      "collision": {
+        "cellMm": 10,
+        "maxBoxes": 6
+      }
     },
     {
       "name": "conveyor",
@@ -55,8 +80,22 @@
       "mode": "mesh",
       "triangleBudget": 500,
       "color": [96, 102, 108],
-      "material": { "metallic": 0.05, "roughness": 0.75 },
-      "enabled": true
+      "material": {
+        "metallic": 0.05,
+        "roughness": 0.75
+      },
+      "enabled": true,
+      "collision": {
+        "cellMm": 10,
+        "maxBoxes": 2,
+        "softZonesMm": [
+          {
+            "_comment": "Bandoberseite (obere 40 mm: getragener Wuerfel liegt beim Aufsetzen darin)",
+            "min": [120, 0, 404.5],
+            "max": [680, 162, 445]
+          }
+        ]
+      }
     },
     {
       "name": "doppelzylinder",
@@ -64,8 +103,15 @@
       "mode": "mesh",
       "triangleBudget": 2000,
       "color": [168, 170, 176],
-      "material": { "metallic": 0.6, "roughness": 0.35 },
-      "enabled": true
+      "material": {
+        "metallic": 0.6,
+        "roughness": 0.35
+      },
+      "enabled": true,
+      "collision": {
+        "cellMm": 10,
+        "maxBoxes": 3
+      }
     },
     {
       "name": "separator",
@@ -73,8 +119,22 @@
       "mode": "mesh",
       "triangleBudget": 1500,
       "color": [165, 125, 95],
-      "material": { "metallic": 0, "roughness": 0.7 },
-      "enabled": true
+      "material": {
+        "metallic": 0,
+        "roughness": 0.7
+      },
+      "enabled": true,
+      "collision": {
+        "cellMm": 10,
+        "maxBoxes": 5,
+        "softZonesMm": [
+          {
+            "_comment": "unteres Rutschenende zum Roboter hin (Annahme, pruefen)",
+            "min": [470, -15, 220],
+            "max": [560, 178, 290]
+          }
+        ]
+      }
     },
     {
       "name": "ventilhalter",
@@ -82,8 +142,15 @@
       "mode": "mesh",
       "triangleBudget": 400,
       "color": [150, 112, 112],
-      "material": { "metallic": 0, "roughness": 0.7 },
-      "enabled": true
+      "material": {
+        "metallic": 0,
+        "roughness": 0.7
+      },
+      "enabled": true,
+      "collision": {
+        "cellMm": 10,
+        "maxBoxes": 1
+      }
     },
     {
       "name": "roarmPlatte",
@@ -91,8 +158,15 @@
       "mode": "mesh",
       "triangleBudget": 600,
       "color": [176, 180, 186],
-      "material": { "metallic": 0.5, "roughness": 0.45 },
-      "enabled": true
+      "material": {
+        "metallic": 0.5,
+        "roughness": 0.45
+      },
+      "enabled": true,
+      "collision": {
+        "cellMm": 10,
+        "maxBoxes": 2
+      }
     }
   ]
 }

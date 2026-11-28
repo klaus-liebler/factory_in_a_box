@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
 import { MockRoArmBackend } from './roarm-backend.ts'
-import { clearance, wireAnglesToChain, D_STOP_M } from './3d/collision.ts'
+import { clearance, wireAnglesToChain, setCollisionProtection, D_STOP_M } from './3d/collision.ts'
 
 // The mock backend applies the collision speed scaling to its trackers (collision.ts): moving towards the
 // structure it slows down and halts in front of a hard box instead of driving into it.
@@ -11,7 +11,10 @@ const toCentiDeg = (d: number[]) => d.map((v) => Math.round(v * 100))
 
 describe('MockRoArmBackend collision', () => {
   let backend: MockRoArmBackend | null = null
-  afterEach(() => backend?.dispose())
+  afterEach(() => {
+    backend?.dispose()
+    setCollisionProtection(true)
+  })
 
   function tick(b: MockRoArmBackend, seconds: number): void {
     const step = (b as unknown as { tickWithCollision(dt: number): void }).tickWithCollision.bind(b)
@@ -51,5 +54,23 @@ describe('MockRoArmBackend collision', () => {
     backend = new MockRoArmBackend(start)
     backend.setJointJogTargetCentiDeg(toCentiDeg([180, 34, 86, 57, 0, 0]))
     expect(current(backend)[0]).toBeCloseTo(Math.PI / 2, 6)
+  })
+
+  // "Schutz / Aus" switch: protection deliberately off -> no refusal, no slowing, no halt.
+  it('accepts a jog target inside the structure with protection off', () => {
+    backend = new MockRoArmBackend(deg([90, 34, 86, 57, 0, 0]))
+    setCollisionProtection(false)
+    backend.setJointJogTargetCentiDeg(toCentiDeg([180, 34, 86, 57, 0, 0]))
+    expect(current(backend)[0]).toBeCloseTo(Math.PI, 6)
+  })
+
+  it('drives through the structure with protection off', () => {
+    backend = new MockRoArmBackend(deg([90, 34, 86, 57, 0, 0]))
+    setCollisionProtection(false)
+    backend.setJointMoveTargetCentiDeg(toCentiDeg([180, 34, 86, 57, 0, 0]), 60)
+    tick(backend, 5)
+    expect(current(backend)[0]).toBeCloseTo(Math.PI, 3)
+    expect(backend.collisionSpeedScale).toBe(1)
+    expect(hardDistance(current(backend))).toBeLessThan(0) // really inside - only the warning shows it
   })
 })

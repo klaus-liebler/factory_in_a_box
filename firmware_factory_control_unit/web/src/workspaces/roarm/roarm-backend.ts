@@ -8,7 +8,7 @@
 import { roarm } from "../../../generated/ws-protocol.ts";
 import { JOINT_COUNT, forwardKinematics, inverseKinematics, radToCentiDeg, centiDegToRad, type CartesianPose } from "./roarm-kinematics.ts";
 import { MultiJointTracker } from "./roarm-motion-tracker.ts";
-import { clearance, stepSpeedScale, wireAnglesToChain, D_STOP_M, type ClearanceResult } from "./3d/collision.ts";
+import { clearance, stepSpeedScale, wireAnglesToChain, isCollisionProtectionEnabled, D_STOP_M, type ClearanceResult } from "./3d/collision.ts";
 
 export type MissionStep = roarm.SaveMissionRequest.Payload["steps"][number];
 
@@ -122,8 +122,9 @@ export class MockRoArmBackend implements RoArmBackend {
 	// before and after; when approaching the structure, undo the tick and repeat it with dt scaled by
 	// stepSpeedScale() (speed override), or halt in front of a hard box (scale 0). Moving away is never slowed.
 	private tickWithCollision(dt: number): void {
-		if (!this.tracker.isMoving) {
+		if (!this.tracker.isMoving || !isCollisionProtectionEnabled()) {
 			this.collisionSpeedScale = 1;
+			if (this.tracker.isMoving) this.tracker.tick(dt); // protection off: plain tracker step
 			return;
 		}
 		const now = clearanceOfJoints(this.tracker.currentRad);
@@ -140,6 +141,7 @@ export class MockRoArmBackend implements RoArmBackend {
 	// Jogging snaps straight to the target (no ramp), so the speed scaling cannot act there - instead a jog target
 	// closer than D_STOP_M to a hard box is refused (unless it moves away from the box).
 	private jogAllowed(targetRad: readonly number[]): boolean {
+		if (!isCollisionProtectionEnabled()) return true;
 		const next = clearanceOfJoints(targetRad).hard.distanceM;
 		if (next >= D_STOP_M) return true;
 		return next >= clearanceOfJoints(this.tracker.currentRad).hard.distanceM;

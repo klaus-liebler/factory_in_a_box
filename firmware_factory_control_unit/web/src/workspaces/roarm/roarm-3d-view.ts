@@ -25,7 +25,7 @@ import { Renderer as Overlay2D, makeGrid, type Camera as AppCamera } from './3d/
 import { OglRenderer, type PartHandle } from './3d/oglRenderer.ts'
 import { Gizmo } from './3d/gizmo.ts'
 import { makeVacuumCup, VACUUM_CUP_TIP_OFFSET_M, makeBox, makeBoxes, makeCapsule, TRANSPORTED_CUBE_SIZE_M } from './3d/primitives.ts'
-import { CAPSULES, D_SLOW_M, D_STOP_M, clearance, warningLevel, type ClearanceResult } from './3d/collision.ts'
+import { CAPSULES, D_SLOW_M, D_STOP_M, clearance, warningLevel, setCollisionProtection, isCollisionProtectionEnabled, type ClearanceResult } from './3d/collision.ts'
 import { COLLISION_BOXES } from './3d/factory-data.ts'
 import { FACTORY_BOX_PARTS, FACTORY_MESH_PARTS } from './3d/factory-data.ts'
 import { createViewCube, type ViewCubeHandle } from './3d/view-cube.ts'
@@ -295,6 +295,18 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     'position:absolute;left:8px;bottom:8px;z-index:1;padding:3px 8px;border-radius:6px;font-size:12px;' +
     'background:rgba(255,255,255,0.85);border:1px solid rgba(0,0,0,0.15);color:#33363c;pointer-events:none;'
   container.appendChild(distanceLabel)
+
+  // Shown while the collision protection is switched off (see the "Schutz / Aus" switch).
+  const protectionFrame = document.createElement('div')
+  protectionFrame.style.cssText =
+    'position:absolute;inset:0;z-index:1;border:3px solid rgba(225,60,50,0.9);pointer-events:none;display:none;'
+  container.appendChild(protectionFrame)
+  const protectionBanner = document.createElement('div')
+  protectionBanner.textContent = 'Kollisionsschutz AUS'
+  protectionBanner.style.cssText =
+    'position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1;padding:4px 12px;border-radius:6px;' +
+    'background:rgba(225,60,50,0.95);color:#fff;font-size:13px;font-weight:600;pointer-events:none;display:none;'
+  container.appendChild(protectionBanner)
   const ghostParts = buildLinkedPartSet(glRenderer, vacuumCupMesh, cargoCubeMesh, GHOST_OPACITY, GHOST_COLOR)
   setPartSetVisible(ghostParts, false)
 
@@ -403,6 +415,18 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
     })
     collisionToggle.el.title = 'Kollisionskörper (Hüllen) ein-/ausblenden - der Kollisionsschutz bleibt immer aktiv'
     toggleStack.appendChild(collisionToggle.el)
+
+    // Collision protection itself (default on, on again after every page load - deliberately not remembered).
+    // Off: gizmo/IK targets, jog targets and the mock backend no longer stop or slow down because of the
+    // structure; colours and the distance readout stay as information. A red frame + banner shows the state.
+    setCollisionProtection(true)
+    const protectionToggle = createToggleSwitch(['Schutz', 'Aus'], 0, (i) => {
+      setCollisionProtection(i === 0)
+      protectionBanner.style.display = i === 0 ? 'none' : 'block'
+      protectionFrame.style.display = i === 0 ? 'none' : 'block'
+    })
+    protectionToggle.el.title = 'Kollisionsschutz ein-/ausschalten (Gelenkgrenzen bleiben aktiv)'
+    toggleStack.appendChild(protectionToggle.el)
   }
 
   // --- ViewCube (top right) - an SVG widget of its own (see view-cube.ts), handles positioning AND
@@ -491,7 +515,7 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
         // always allowed, so an arm that is already too close can be dragged out again.
         const before = lastClearance ?? clearance(angles)
         const after = clearance(solved.angles)
-        const blocked = after.hard.distanceM < D_STOP_M && after.hard.distanceM < before.hard.distanceM
+        const blocked = isCollisionProtectionEnabled() && after.hard.distanceM < D_STOP_M && after.hard.distanceM < before.hard.distanceM
         if (!blocked) {
           angles = solved.angles
           lastClearance = after
@@ -637,6 +661,9 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
       canvas2d.removeEventListener('pointercancel', endDrag)
       viewCube.dispose()
       container.removeChild(distanceLabel)
+      container.removeChild(protectionFrame)
+      container.removeChild(protectionBanner)
+      setCollisionProtection(true)
       container.removeChild(toggleStack)
       container.removeChild(canvasGl)
       container.removeChild(canvas2d)

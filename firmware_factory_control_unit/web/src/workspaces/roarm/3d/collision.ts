@@ -28,6 +28,19 @@ export const S_MIN = 0.1
 /** Safety margin added to every capsule radius (m). */
 export const CAPSULE_MARGIN_M = 0.005
 
+// Collision protection on/off (the "Schutz / Aus" switch of the 3D view). Off: nothing is refused, slowed or
+// stopped because of the structure any more - warning colours and the distance readout keep working (information
+// only). Joint limits are not affected. Deliberately not persisted: every page load starts with protection on.
+let protectionEnabled = true
+
+export function setCollisionProtection(enabled: boolean): void {
+  protectionEnabled = enabled
+}
+
+export function isCollisionProtectionEnabled(): boolean {
+  return protectionEnabled
+}
+
 export interface Capsule {
   name: string
   /** Chain segment whose pose (after its own joint rotation) carries the capsule, see forwardKinematics(). */

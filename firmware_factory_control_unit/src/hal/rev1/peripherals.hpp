@@ -73,6 +73,8 @@ inline void close_analog_switches() noexcept {}
 // ---- USB Power Delivery: the MCU's UCPD1 sink (power_delivery.cpp) ------------------------------
 inline constexpr bool mcu_power_delivery = true;
 inline constexpr std::string_view pd_controller = "UCPD1";
+/// The PD controller reports its state over I2C (revision 3: CH224Q); here the MCU is the sink itself.
+inline constexpr bool pd_status_over_i2c = false;
 using PdClock = chip::MicrosecondTimer<chip::TimerId::Tim5, clocks.timer1_hz()>;
 using Ucpd = chip::Ucpd<{.kernel_hz = clocks.ucpd_hz()}>;  // GPDMA channels 0 (RX), 1 (TX)
 

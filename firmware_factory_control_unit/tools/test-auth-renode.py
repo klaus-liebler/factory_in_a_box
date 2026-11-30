@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end test of the web UI login (src/auth.hpp, docs/security.md) against the FCU firmware in
-Renode on the TAP adapter "rtoos-tap" (rtoos/emulation/renode/setup-tap.ps1), like pentest-renode.py:
+Renode on the TAP adapter "rto5s-tap" (rto5s/emulation/renode/setup-tap.ps1), like pentest-renode.py:
 
   static app      GET / needs no login; GET /api/session without a cookie: 401
   one-time pw     the label password (board archive) logs in, but only for the password change:
@@ -21,6 +21,8 @@ Renode on the TAP adapter "rtoos-tap" (rtoos/emulation/renode/setup-tap.ps1), li
 per interface"). Then: /api/session without a cookie is an open programmer session, the WebSocket opens
 without login, registers are read and written, a PLC download still needs presence (0x103), user
 management still needs a login (401), the label password still logs in, and the console audits it.
+--presence-via-ethernet in addition (WebAuth:PresenceViaEthernet, the lab/demo setting): the session reports
+the relaxed settings, and the PLC download and the password recovery over the LAN are allowed.
 
 Run it unsandboxed (TAP). Exit code 0 = pass.
 """
@@ -43,9 +45,10 @@ ap.add_argument("--revision", type=int, choices=[1, 3], default=3)
 ap.add_argument("--elf", type=Path)
 ap.add_argument("--renode", default="C:/opt/renode/renode.exe")
 ap.add_argument("--open-ethernet", action="store_true", help="firmware built with WebAuth:Modes:Ethernet = Open")
+ap.add_argument("--presence-via-ethernet", action="store_true", help="... and WebAuth:PresenceViaEthernet = true")
 args = ap.parse_args()
-rtoos = ROOT / "rtoos"
-sys.path.insert(0, str(rtoos / "emulation"))
+rto5s = ROOT / "rto5s"
+sys.path.insert(0, str(rto5s / "emulation"))
 import net_test  # noqa: E402
 
 DEV = net_test.DEVICE_IP
@@ -60,7 +63,7 @@ with socket.socket() as s:
     port = s.getsockname()[1]
 cmds = "; ".join([
     f"$bin=@{elf.as_posix()}",
-    f"include @{(rtoos / 'emulation/renode' / resc).as_posix()}",
+    f"include @{(rto5s / 'emulation/renode' / resc).as_posix()}",
     *[f"sysbus WriteDoubleWord {uid_at + 4 * i:#x} {uid[i]:#x}" for i in range(3)],
     f'emulation CreateServerSocketTerminal {port} "console" false',
     "connector Connect sysbus.usart3 console",
@@ -78,6 +81,8 @@ def pump(sock: socket.socket) -> None:
     while True:
         try:
             d = sock.recv(4096)
+        except TimeoutError:
+            continue  # the connect timeout stays on the socket: a quiet console is no end
         except OSError:
             return
         if not d:
@@ -259,16 +264,26 @@ def open_scenario() -> None:
     a = fa.ws_request(ws, MODBUS, WRITE_HOLDING, 2, struct.pack("<HH", 0, 0))
     check("writes registers without login", fa.ws_error_code(a) is None)
     a = fa.ws_request(ws, PLC, UPLOAD, 3, struct.pack("<IIH", 0, 0, 0))
-    check("PLC download over the open LAN still needs presence (0x103)", fa.ws_error_code(a) == E_PRESENCE, str(fa.ws_error_code(a)))
+    if args.presence_via_ethernet:
+        check("session: the relaxed settings for the web UI's warning",
+              j.get("relaxed", {}).get("ethernetOpen") is True and j.get("relaxed", {}).get("ethernetPresence") is True, str(j.get("relaxed")))
+        check("PLC download over the LAN passes the presence rule (PresenceViaEthernet)", fa.ws_error_code(a) != E_PRESENCE, str(fa.ws_error_code(a)))
+    else:
+        check("PLC download over the open LAN still needs presence (0x103)", fa.ws_error_code(a) == E_PRESENCE, str(fa.ws_error_code(a)))
     ws.close()
     check("user management without login: 401", fa.request(DEV, "GET", "/api/users").status == 401)
-    check("password recovery over the LAN still refused (403)", fa.request(DEV, "POST", "/api/recover", {}).status == 403)
+    if args.presence_via_ethernet:
+        check("password recovery over the LAN allowed (PresenceViaEthernet)", fa.request(DEV, "POST", "/api/recover", {}).status == 200)
+    else:
+        check("password recovery over the LAN still refused (403)", fa.request(DEV, "POST", "/api/recover", {}).status == 403)
     r = fa.login(DEV, "admin", fa.label_password())
     check("the label password still logs in (admin)", r.status == 200 and r.json().get("mustChangePassword") is True,
           f"{r.status} {r.body[:80]!r}")
     print("-- audit")
     time.sleep(1)
-    for text in ("auth: Ethernet is OPEN", "without login: open interface", "refused: physical presence required"):
+    expected = ("auth: Ethernet is OPEN", "without login: open interface",
+                "auth: Ethernet counts as PRESENCE" if args.presence_via_ethernet else "refused: physical presence required")
+    for text in expected:
         check(f"console: {text!r}", any(text in line for line in log))
 
 

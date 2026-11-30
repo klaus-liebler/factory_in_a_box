@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // IEC 61131-3 compiler: declarations, types, layout, type checking and code generation to the
-// PLC bytecode (rtoos/docs/plc.md). check*() turns expressions into a typed tree with the implicit
+// PLC bytecode (rto5s/docs/plc.md). check*() turns expressions into a typed tree with the implicit
 // conversions made explicit; emit*() writes bytecode. DOM-free.
 import { Native, Op } from "../generated/isa.ts";
 import { IoArea, IoKind, writeImage, type ImageContents, type IoBinding, type TaskInfo } from "../image.ts";
@@ -32,7 +32,7 @@ export interface TaskDef {
 	programs: string[];
 }
 
-/** A global variable bound to a register of the device (rtoos/docs/plc.md "I/O binding"). */
+/** A global variable bound to a register of the device (rto5s/docs/plc.md "I/O binding"). */
 export interface IoBindingDef {
 	/** Name of the global variable (case-insensitive). */
 	name: string;
@@ -1853,7 +1853,7 @@ class Compiler {
 		}
 	}
 
-	/** Converts the slot on the stack from `from` to `to` (rtoos/docs/plc.md "Values and types"). */
+	/** Converts the slot on the stack from `from` to `to` (rto5s/docs/plc.md "Values and types"). */
 	private emitConv(from: ElemName, to: ElemName, checked: boolean, trunc: boolean): void {
 		if (from === to) return;
 		const em = this.emitter;

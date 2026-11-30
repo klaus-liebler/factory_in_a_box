@@ -1,0 +1,62 @@
+{
+ "format": 1,
+ "name": "Blinki",
+ "objects": [
+  {
+   "id": "plc_prg",
+   "name": "PLC_PRG",
+   "kind": "PRG",
+   "lang": "SFC",
+   "body": "",
+   "decl": "PROGRAM PLC_PRG\nVAR\nEND_VAR",
+   "chart": [
+    {
+     "kind": "step",
+     "id": "s48d86i",
+     "name": "Aus",
+     "actions": [
+      {
+       "qualifier": "N",
+       "body": "Ws2812Ch1Pattern := 0"
+      }
+     ]
+    },
+    {
+     "kind": "trans",
+     "id": "s4978iy",
+     "condition": "Aus.T >= T#1s"
+    },
+    {
+     "kind": "step",
+     "id": "s50e2az",
+     "name": "An",
+     "actions": [
+      {
+       "qualifier": "N",
+       "body": "Ws2812Ch1Pattern := 3"
+      }
+     ]
+    },
+    {
+     "kind": "trans",
+     "id": "s517379",
+     "condition": "An.T >= T#1s"
+    },
+    {
+     "kind": "jump",
+     "id": "s52jk9u",
+     "target": "Aus"
+    }
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "name": "MainTask",
+   "intervalCycles": 1,
+   "programs": [
+    "PLC_PRG"
+   ]
+  }
+ ]
+}

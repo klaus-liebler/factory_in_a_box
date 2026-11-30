@@ -26,6 +26,25 @@ std::array<std::uint32_t, 3> chip_uid() noexcept {
 // ---- supply gate ----------------------------------------------------------------------------------
 constexpr std::int32_t supply_min_mv = 18'000;
 constexpr int pd_request_mv = 20'000;  // revisions 2/3: the CH224K's/CH224Q's request (CFG1)
+constexpr std::uint16_t pd_protocol_bit = 1u << 3;  // PWR_PD_PROTOCOL: PD handshaken (CH224Q register 0x09 layout)
+bool usb_pd_found = false;                          // the CH224Q answered on the supply bus (revision 3)
+
+/// Revision 3: finds the CH224Q on the supply bus and logs what it handshook.
+void probe_usb_pd() noexcept {
+    if constexpr (hw::pd_status_over_i2c) {
+        usb_pd_found = hw::UsbPd::probe();
+        if (!usb_pd_found) {
+            RTOS_LOG_WARN("supply: %.*s (I2C%u, 0x22/0x23) does not answer - USB-PD status unknown", RTOS_SV(hw::pd_controller),
+                          hw::i2c_supply_bus);
+            return;
+        }
+        const auto st = hw::UsbPd::status();
+        const auto ma = st && st->pd() ? hw::UsbPd::max_current_ma() : std::nullopt;
+        RTOS_LOG_INFO("supply: %.*s at 0x%02X: %s%s%s%s%s, %lu mA", RTOS_SV(hw::pd_controller), hw::UsbPd::address(),
+                      st && st->pd() ? "PD" : "no PD", st && st->epr() ? " EPR" : "", st && st->qc3() ? " QC3" : "",
+                      st && st->qc2() ? " QC2" : "", st && st->bc() ? " BC" : "", static_cast<unsigned long>(ma.value_or(0)));
+    }
+}
 
 }  // namespace
 
@@ -55,7 +74,7 @@ void announce() noexcept {
     const auto uid = chip_uid();
     {
         auto b = RTOS_LOG_BLOCK(Info);
-        b.add("=== FactoryInABox Control Unit (rtoos) ===");
+        b.add("=== FactoryInABox Control Unit (rto5s) ===");
         b.add(" board     %.*s, hardware revision %u", RTOS_SV(BOARD_NAME),
                board::revision);
         b.add(" hostname  %s.local", DEVICE_HOSTNAME);
@@ -79,15 +98,31 @@ void update_pd_registers() noexcept {
         register_map::set_pwr_pd_voltage_mv(registers, static_cast<std::uint16_t>(s->active_mv));
         register_map::set_pwr_pd_current_ma(registers, static_cast<std::uint16_t>(s->active_ma));
         register_map::set_pwr_pd_status(registers, status);
+        register_map::set_pwr_pd_protocol(registers, s->connected && s->active_mv > 0 ? pd_protocol_bit : 0);
         return;
     }
-    // A CH224K/CH224Q reports nothing the firmware reads: the measured bus voltage is all there
-    // is. At 18 V or more the 20 V contract (or another supply) holds.
     const auto m = hw::Supply::read();
     const bool up = m && m->bus_mv >= supply_min_mv;
+    if constexpr (hw::pd_status_over_i2c) {
+        // the CH224Q (revision 3): the handshaken protocol and the PD contract's current; the voltage of
+        // the contract is the measured one (its voltage register is write-only)
+        if (usb_pd_found) {
+            const auto st = hw::UsbPd::status();
+            const bool pd = st && st->pd();
+            const auto ma = pd ? hw::UsbPd::max_current_ma() : std::nullopt;
+            register_map::set_pwr_pd_voltage_mv(registers, pd && m ? static_cast<std::uint16_t>(m->bus_mv) : 0);
+            register_map::set_pwr_pd_current_ma(registers, static_cast<std::uint16_t>(ma.value_or(0)));
+            register_map::set_pwr_pd_status(registers, !pd ? 2 : (up ? 0 : 1));
+            register_map::set_pwr_pd_protocol(registers, st ? st->raw : 0);
+            return;
+        }
+    }
+    // a CH224K (revision 2), or a CH224Q that does not answer: the measured bus voltage is all there
+    // is. At 18 V or more the 20 V contract (or another supply) holds.
     register_map::set_pwr_pd_voltage_mv(registers, up ? static_cast<std::uint16_t>(m->bus_mv) : 0);
     register_map::set_pwr_pd_current_ma(registers, 0);
     register_map::set_pwr_pd_status(registers, up ? 0 : 2);
+    register_map::set_pwr_pd_protocol(registers, 0);
 }
 
 void poll_pd_events() noexcept {
@@ -103,6 +138,7 @@ bool wait_for_supply() noexcept {
         RTOS_LOG_ERROR("supply: INA226 (I2C%u, 0x40) not found, supply voltage unknown", hw::i2c_supply_bus);
         return false;
     }
+    probe_usb_pd();
     kernel.sleep(40);  // first measurement: 16 x (1.1 ms + 1.1 ms) = 35.2 ms (hw::Supply)
     auto bus_mv = [] {
         for (int attempt = 0; attempt < 5; ++attempt) {

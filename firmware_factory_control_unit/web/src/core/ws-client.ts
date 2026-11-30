@@ -1,4 +1,4 @@
-// Bidirectional binary WebSocket connection to the server (see docs/websocket-protocol.md, rtoos
+// Bidirectional binary WebSocket connection to the server (see docs/websocket-protocol.md, rto5s
 // rtos/net/https_server.hpp) - the only channel for ongoing data exchange between browser and firmware; HTTP
 // GET only loads this page once. Every binary frame carries exactly one message with an 8-byte header
 // (namespaceId, messageTypeId, correlationId, flags; see schema/best_binary_buffers/*.cs); decode() of the

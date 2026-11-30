@@ -100,7 +100,7 @@ dotnet run --project builder -- BuildWebApp
 dotnet run --project builder -- BuildFirmware -- --preset rev1
 ```
 
-**Nur den C++-Code neu übersetzen** (nach einer Änderung in `src/` oder `rtoos/`; Web-App und
+**Nur den C++-Code neu übersetzen** (nach einer Änderung in `src/` oder `rto5s/`; Web-App und
 erzeugte Dateien bleiben, wie sie sind):
 
 ```
@@ -164,12 +164,12 @@ cd web && npm run plc:corpus       # Testkorpus und Renode-Testimage der SPS neu
 cd web_sim && npm run dev          # Web-App ohne Hardware (SPS-Entwicklung + HMI im Simulator)
 ```
 
-### 5.2 rtoos auf dem PC (Host-Tests, etwa eine halbe Minute)
+### 5.2 rto5s auf dem PC (Host-Tests, etwa eine halbe Minute)
 
 Treiber, Netzwerk-Stack, OPC UA, SPS-VM, Stepper-Rampen - auf dem PC übersetzt, ohne Emulator.
 
 ```
-cd rtoos
+cd rto5s
 cmake --preset host                         # einmalig
 cmake --build --preset host
 ctest --preset host                         # alle (über 800)
@@ -177,19 +177,19 @@ ctest --preset host -R "Stepper|Tmc"        # nur Tests, deren Name passt (regul
 ctest --preset host -R OpcUa --output-on-failure
 ```
 
-### 5.3 rtoos im Emulator (Minuten)
+### 5.3 rto5s im Emulator (Minuten)
 
-Die rtoos-Testprogramme laufen in QEMU und Renode auf dem emulierten Chip.
+Die rto5s-Testprogramme laufen in QEMU und Renode auf dem emulierten Chip.
 
 ```
-cd rtoos
+cd rto5s
 cmake --preset arm       && cmake --build --preset arm       && ctest --preset arm        # STM32H563 (Revision 1)
 cmake --preset arm-h743  && cmake --build --preset arm-h743  && ctest --preset arm-h743   # STM32H743 (Revision 3)
 ctest --preset arm -R stepper_renode        # ein einzelner Test
 ```
 
-Die Netzwerk-Tests brauchen den TAP-Adapter `rtoos-tap` (einmalig, als Administrator:
-`rtoos/emulation/renode/setup-tap.ps1`).
+Die Netzwerk-Tests brauchen den TAP-Adapter `rto5s-tap` (einmalig, als Administrator:
+`rto5s/emulation/renode/setup-tap.ps1`).
 
 ### 5.4 Die FCU-Firmware im Emulator (Ende-zu-Ende, einige Minuten)
 
@@ -203,7 +203,13 @@ python tools/test-plc-renode.py --revision 3     # dasselbe auf dem H743 (ohne F
 python tools/test-missions-sd-renode.py          # RoArm-Missionen auf der SD-Karte (Revision 3)
 python tools/test-usb-renode.py                  # USB (Revision 3)
 python tools/pentest-renode.py                   # Black-Box-Pentest: Ports, TLS, HTTP, WebSocket, Modbus, OPC UA, mDNS, ICMP (--revision 1|3)
+python tools/test-plant-renode.py                # Anlagen-UI (Revision 3): Sensoren -> Register, Aktoren -> Seite, Homing beim Start
+python tools/test-auth-renode.py --open-ethernet --presence-via-ethernet   # Anmeldung, passend zur Einstellung WebAuth der Firmware
 ```
+
+`test-plc-renode.py` und `test-missions-sd-renode.py` melden sich als admin an (Einmalpasswort aus dem
+Board-Archiv, dann das Testpasswort). Der SPS-Test lädt Programme über das TAP-Netz und braucht deshalb
+eine Firmware mit `WebAuth:PresenceViaEthernet`; ohne sie bricht er mit einem Hinweis ab.
 
 | Parameter | Bedeutung |
 |---|---|
@@ -220,7 +226,26 @@ Am Ende steht `RESULT: PASS` oder `RESULT: FAIL (n)`; jede Prüfung ist eine Zei
 python tools/run-renode-fcu.py --revision 3
 python tools/run-renode-fcu.py --revision 1 --quiet        # ohne das Firmware-Log
 python tools/run-renode-fcu.py --revision 3 --seconds 300  # endet nach 5 Minuten von selbst
+python tools/run-renode-fcu.py --new-card                  # SD-Karte neu, nur mit den Beispielprojekten
+python tools/run-renode-fcu.py --plant                     # dazu die Anlagen-UI im Browser (http://127.0.0.1:8090/)
 ```
+
+Die emulierte FCU hat eine SD-Karte (`build/renode-sd/rev<N>.img`). Der erste Lauf legt sie mit den
+Beispielprojekten aus `tools/demo-sd/` an (Sortieranlage, Blinki, Building: auf der SPS-Seite unter
+„Öffnen“). Was man speichert, bleibt auf der Karte für den nächsten Lauf. Das Skript zeigt die
+Anmeldedaten (Etikett-Passwort aus dem Board-Archiv). Laden der SPS über das TAP-Netz braucht eine
+Firmware mit `WebAuth:PresenceViaEthernet` (security.md). Die Beispieldateien nach einer Änderung an
+`web_packages/plc/src/ide/examples.ts` neu erzeugen: `cd web && npm run plc:demo` (ein Test prüft, dass
+sie zu den Beispielen passen).
+
+**Anlagen-UI** (`--plant`, nur Revision 3, `tools/plant_panel.py` + `tools/plant/index.html`): öffnet im
+Browser eine Seite der simulierten Anlage. Aktoren zeigen, was die Firmware an der emulierten Hardware
+ansteuert: Ventile und Vakuumpumpe (GPIO), Förderband und Kompressor (PWM von TIM4), die beiden Achsen mit
+dem Homing beim Start (rto5s-Modell TMC2209), die WS2812-LEDs (aus den DMA-Puffern). Sensoren stellt man
+dort ein: Lichtschranken, GPIO 1/2, Druck, CPU-Temperatur, Waage, Abstände, Farbe, Versorgung, das
+USB-Netzteil am CH224Q. Keine Physik: Der Druck folgt nicht dem Kompressor. `--plant 8091` wählt einen
+anderen Port, `--no-browser` öffnet keinen Browser, `--stop-on-eof` beendet alles, wenn stdin schließt
+(für Skripte, siehe `test-plant-renode.py`).
 
 ### 5.5 Gegen ein laufendes Gerät (echte Platine oder `run-renode-fcu.py`)
 
@@ -255,7 +280,7 @@ Danach liegt die Test-Identität in `tools/.opcua-test-client/` (nicht in Git) u
 
 ```
 cd web && npm test && npm run typecheck && cd ..
-cd rtoos && cmake --build --preset host && ctest --preset host && cd ..
+cd rto5s && cmake --build --preset host && ctest --preset host && cd ..
 cmake --build --preset rev1 && cmake --build --preset rev3
 python tools/test-plc-renode.py --revision 1
 python tools/test-plc-renode.py --revision 3

@@ -1,4 +1,4 @@
-// MCU of FCU revision 2: STM32H563VIT6 (Cortex-M33, 250 MHz). The rtoos port headers of the
+// MCU of FCU revision 2: STM32H563VIT6 (Cortex-M33, 250 MHz). The rto5s port headers of the
 // peripherals the firmware uses, and the chip facts it reads directly (RM0481, SVD v1.8).
 #pragma once
 

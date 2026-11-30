@@ -96,7 +96,7 @@ export class HmiRuntimeApp extends LitElement implements WorkspaceApp {
 		} else if (this.dev.loadProject) {
 			this.loading = true;
 			try {
-				const text = await this.dev.loadProject();
+				const text = await this.dev.loadProject("");  // the source of the program on the device
 				if (text) p = parseProject(text);
 				else this.flash("Kein Projekt auf dem Gerät (SD-Karte) - siehe Geräteprotokoll der IDE");
 			} catch (e) {

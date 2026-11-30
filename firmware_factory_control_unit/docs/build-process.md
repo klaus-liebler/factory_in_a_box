@@ -22,7 +22,7 @@ betroffene Phase mit einer Fehlermeldung ab (`cmake`/`ninja`/`arm-none-eabi-gcc`
 | Node.js (inkl. npm) | `BuildWebApp` (vite) | `winget install OpenJS.NodeJS` |
 | CMake | `BuildFirmware` (Configure) | `winget install Kitware.CMake` |
 | Ninja | `BuildFirmware` (Generator, s. `CMakePresets.json`) | `winget install Ninja-build.Ninja` |
-| GCC 16 fuer arm-none-eabi (MSYS2 UCRT64, `C:/opt/msys64/ucrt64`) | `BuildFirmware` (Cross-Compiler, s. `rtoos/cmake/arm-none-eabi.cmake`; `CMakePresets.json` setzt `RTOS_GCC_ROOT` und den PATH) | MSYS2: `pacman -S mingw-w64-ucrt-x86_64-arm-none-eabi-gcc` (GCC >= 16; rtoos bricht mit jedem anderen Compiler ab) |
+| GCC 16 fuer arm-none-eabi (MSYS2 UCRT64, `C:/opt/msys64/ucrt64`) | `BuildFirmware` (Cross-Compiler, s. `rto5s/cmake/arm-none-eabi.cmake`; `CMakePresets.json` setzt `RTOS_GCC_ROOT` und den PATH) | MSYS2: `pacman -S mingw-w64-ucrt-x86_64-arm-none-eabi-gcc` (GCC >= 16; rto5s bricht mit jedem anderen Compiler ab) |
 | STM32CubeProgrammer | `FlashFirmware`/`PipelineFlash` (nicht fuer reine Board-Builds noetig) | Kein Winget-Paket -- Installer von [st.com/stm32cubeprog](https://www.st.com/en/development-tools/stm32cubeprog.html) (ST-Account noetig); Standardpfad passt zu `appsettings.json.template`, s. Abschnitt 8 |
 
 `arm-none-eabi-gcc`/`STM32_Programmer_CLI.exe` haben keinen projektinternen Pfad-Override
@@ -409,7 +409,7 @@ ohne Nachbearbeitungsschritt.
 
 ## 8. Bekannte Annahmen / Hinweise
 
-- **LAN8742-PHY-Adresse `0`** (rtoos `boards/fcu`, `board::phy_address`; PHYAD0 offen = interner
+- **LAN8742-PHY-Adresse `0`** (rto5s `boards/fcu`, `board::phy_address`; PHYAD0 offen = interner
   Pull-down). Liest das System-Info-Panel "PHY nicht erreichbar", stimmt die Adresse nicht.
 
 - **`builder/appsettings.json`** enthält persönliche Maschinenpfade (STM32CubeProgrammer-Pfad,

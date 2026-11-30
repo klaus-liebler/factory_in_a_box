@@ -74,6 +74,8 @@ inline void close_analog_switches() noexcept {}
 /// The CH224K negotiates alone; the firmware sees the result on the INA226 only.
 inline constexpr bool mcu_power_delivery = false;
 inline constexpr std::string_view pd_controller = "CH224K";
+/// The CH224K has no I2C: the firmware sees the result on the INA226 only.
+inline constexpr bool pd_status_over_i2c = false;
 
 // ---- what only this revision adds to the resource checks (hardware.hpp) ----------------------------
 inline constexpr std::array<std::uintptr_t, 0> revision_timers{};

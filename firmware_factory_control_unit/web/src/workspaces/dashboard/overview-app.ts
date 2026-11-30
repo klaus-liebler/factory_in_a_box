@@ -20,6 +20,7 @@ import * as buildInfo from "../../../generated/build-info.ts";
 import { i2cBusSections } from "../../core/i2c-scan.ts";
 import { ring, sparkline } from "@klaus-liebler/ui-shell/ui/charts.ts";
 import { COLORS } from "@klaus-liebler/ui-shell/ui/colors.ts";
+import { chargeProtocolText } from "./usb-charge.ts";
 import "./overview.css";
 
 const HISTORY = 120;
@@ -259,7 +260,8 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 				<div><span>Leistung</span><b>${p === undefined ? "–" : (p / 1000).toFixed(2)}</b><small>W</small></div>
 			</div>
 			${sparkline(this.hist.power, { color: COLORS.ledAmber, capacity: HISTORY })}
-			${this.kv("USB-PD", pdText)}`, { link: "/power" });
+			${this.kv("USB-PD", pdText)}
+			${this.kv("Ladeprotokoll", chargeProtocolText(v("PWR_PD_PROTOCOL")))}`, { link: "/power" });
 	}
 
 	private renderNetwork(v: (n: string) => number | undefined) {

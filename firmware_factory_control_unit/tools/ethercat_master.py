@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A minimal EtherCAT master for the FCU's EtherCAT slave (src/ethercat.cpp, rtoos rtos::ethercat).
+"""A minimal EtherCAT master for the FCU's EtherCAT slave (src/ethercat.cpp, rto5s rtos::ethercat).
 
 Not a full master: it does on the wire what TwinCAT or SOEM do, datagram by datagram, and prints every
 step - so a problem shows where it is:
@@ -172,7 +172,7 @@ def list_ifaces() -> None:
 class SimEsc:
     """A simulated LAN9253 with a slave behind it: EEPROM emulation from an SII image, AL state
     requests acknowledged without checks (BOOT refused), no mailbox. Checks the master's scan, SII and
-    state sequences without hardware (the firmware's stack itself: rtoos tests/ethercat_test.cpp).
+    state sequences without hardware (the firmware's stack itself: rto5s tests/ethercat_test.cpp).
     Like the real one, AL control (0x0120) is a mailbox (ESC configuration 0x0141 bit 0 = 0,
     DS00003421 note 8): after a write the master cannot write it again (working counter 0) until the
     firmware has read it."""

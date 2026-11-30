@@ -6,7 +6,7 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "toolchainFile": "${sourceDir}/rtoos/cmake/arm-none-eabi.cmake",
+      "toolchainFile": "${sourceDir}/rto5s/cmake/arm-none-eabi.cmake",
       "cacheVariables": {
         "RTOS_GCC_ROOT": "C:/opt/msys64/ucrt64",
         "RTOS_CONTRACT_SEMANTIC": "quick_enforce"

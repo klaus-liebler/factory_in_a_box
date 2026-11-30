@@ -226,7 +226,7 @@ void apply_forces() noexcept {
     }
 }
 
-// ---- breakpoints and single step (docs/plc-iec61131.md 10.3, rtoos docs/plc.md "Debugging") -----------
+// ---- breakpoints and single step (docs/plc-iec61131.md 10.3, rto5s docs/plc.md "Debugging") -----------
 std::array<std::uint32_t, 64> breakpoints{};  // sorted; the PLC thread only
 std::size_t breakpoint_count = 0;
 vm::StepKind step = vm::StepKind::none;

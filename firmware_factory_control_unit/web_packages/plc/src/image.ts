@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The PLC image (rtoos/docs/plc.md "Image format"): constants, CRC-32 and the writer the compiler
-// uses. The C++ counterpart is rtoos/include/rtos/plc/image.hpp. DOM-free.
+// The PLC image (rto5s/docs/plc.md "Image format"): constants, CRC-32 and the writer the compiler
+// uses. The C++ counterpart is rto5s/include/rtos/plc/image.hpp. DOM-free.
 import { ISA_HASH, ISA_VERSION, NATIVES, type Native } from "./generated/isa.ts";
 
 export const IMAGE_MAGIC = [0x46, 0x43, 0x55, 0x50, 0x4c, 0x43, 0, 1] as const; // "FCUPLC\0\1"

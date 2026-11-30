@@ -20,8 +20,14 @@ using rtos::auth::Subject;
 using rtos::auth::decide;
 using rtos::auth::effective_subject;
 
-/// The subject of a request without login, as auth.cpp forms it (presence: the USB interface).
-Subject anonymous(const InterfaceModes& m, bool usb) { return effective_subject(std::nullopt, m.of(usb), open_role, usb); }
+/// The subject of a request without login, as auth.cpp forms it (presence: the USB interface, or Ethernet
+/// with ethernet_presence).
+Subject anonymous(const InterfaceModes& m, bool usb) { return effective_subject(std::nullopt, m.of(usb), open_role, m.presence(usb)); }
+
+/// A logged-in subject of `role`, as auth.cpp forms it.
+Subject logged_in(const InterfaceModes& m, Role role, bool usb) {
+    return effective_subject(Subject{.role = role, .present = m.presence(usb)}, m.of(usb), open_role, m.presence(usb));
+}
 
 const auto read = ws_permission(w::modbus::NAMESPACE_ID, w::modbus::GetRegistersRequest::TYPE_ID);
 const auto write = ws_permission(w::modbus::NAMESPACE_ID, w::modbus::WriteHoldingRequest::TYPE_ID);
@@ -52,6 +58,24 @@ TEST(AuthMode, OpenEthernetCannotDownloadWithoutPresence) {
     // an admin who logs in on the open interface gets the admin role
     const Subject admin{.role = Role::Admin};
     EXPECT_EQ(decide(effective_subject(admin, m.of(false), open_role, false), terminal), Decision::Allowed);
+}
+
+TEST(AuthMode, EthernetIsNoPresenceByDefault) {
+    constexpr InterfaceModes m{};
+    EXPECT_FALSE(m.presence(false));
+    EXPECT_TRUE(m.presence(true));
+    EXPECT_EQ(decide(logged_in(m, Role::Admin, false), download), Decision::PresenceRequired);
+    EXPECT_EQ(decide(logged_in(m, Role::Programmer, true), download), Decision::Allowed);
+}
+
+// WebAuth:PresenceViaEthernet (lab, demo, Renode): a logged-in programmer downloads over Ethernet; the role
+// rules stay (an operator still cannot), and the login stays required.
+TEST(AuthMode, PresenceViaEthernetAllowsTheDownloadOverTheNetwork) {
+    constexpr InterfaceModes m{.ethernet_presence = true};
+    EXPECT_TRUE(m.presence(false));
+    EXPECT_EQ(decide(logged_in(m, Role::Programmer, false), download), Decision::Allowed);
+    EXPECT_EQ(decide(logged_in(m, Role::Operator, false), download), Decision::RoleTooLow);
+    EXPECT_EQ(decide(anonymous(m, false), download), Decision::NotAuthenticated);
 }
 
 }  // namespace

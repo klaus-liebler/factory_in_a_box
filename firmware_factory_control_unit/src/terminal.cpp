@@ -1,4 +1,4 @@
-// Browser terminal (see terminal.hpp): the FCU's commands on rtoos' terminal (rtos/terminal).
+// Browser terminal (see terminal.hpp): the FCU's commands on rto5s' terminal (rtos/terminal).
 #include "terminal.hpp"
 
 #include <array>
@@ -368,7 +368,7 @@ rtos::MessageQueue<Kernel, Request, 4> requests{kernel};
 void run(const Request& r) {
     Out out;
     std::array<std::uint8_t, max_message> buf{};
-    // request_id of the rtoos request: the correlation of the request's frame header
+    // request_id of the rto5s request: the correlation of the request's frame header
     const WsProtocol::FrameHeader request{.namespaceId = ws::NAMESPACE_ID,
                                           .messageTypeId = r.lookup ? ws::LookupRequest::TYPE_ID : ws::CommandRequest::TYPE_ID,
                                           .correlationId = r.request_id, .flags = 0};

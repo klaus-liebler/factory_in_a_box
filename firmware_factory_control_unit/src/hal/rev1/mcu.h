@@ -1,4 +1,4 @@
-// MCU of FCU revision 1 (first boards): STM32H563VIT6 (Cortex-M33, 250 MHz). The rtoos port
+// MCU of FCU revision 1 (first boards): STM32H563VIT6 (Cortex-M33, 250 MHz). The rto5s port
 // headers of the peripherals the firmware uses - with the UCPD, revision 1's USB-PD sink - and
 // the chip facts it reads directly (RM0481, SVD v1.8).
 #pragma once

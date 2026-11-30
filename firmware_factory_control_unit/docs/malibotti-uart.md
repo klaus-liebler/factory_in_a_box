@@ -35,9 +35,9 @@ COBS( Nachricht | CRC-16 ) 0x00
   mitten in einem Rahmen anfängt oder ein Byte verliert, ist am nächsten 0x00 wieder im Takt. Ein
   verfälschter Rahmen fällt an der CRC heraus.
 
-Implementierung: `rtoos/include/rtos/serial/frame.hpp` (`encode_frame`, `FrameDecoder`,
+Implementierung: `rto5s/include/rtos/serial/frame.hpp` (`encode_frame`, `FrameDecoder`,
 header-only und ohne Allokation, also auch auf dem ESP32 verwendbar). Tests:
-`rtoos/tests/serial_frame_test.cpp`.
+`rto5s/tests/serial_frame_test.cpp`.
 
 ## Nachrichten
 

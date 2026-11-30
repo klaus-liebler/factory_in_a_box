@@ -1,6 +1,6 @@
 # Host tests of the application code
 
-GoogleTest tests of the Factory Control Unit's own code (`src/`), on the PC with GCC 16. rtoos is
+GoogleTest tests of the Factory Control Unit's own code (`src/`), on the PC with GCC 16. rto5s is
 built as a subproject for its host libraries; hardware is replaced by simulations in `sim/`:
 
 | Simulation | Replaces | What it is |

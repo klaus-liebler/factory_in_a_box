@@ -120,7 +120,12 @@ def admin_session(dev: str) -> str:
     c = request(dev, "POST", "/api/password", {"current": label_password(), "new": TEST_PASSWORD}, cookie=cookie)
     if c.status != 200:
         raise OSError(f"password change: {c.status} {c.body!r}")
-    return cookie or ""
+    # the change may renew the session's token: log in with the new password (on an open interface a
+    # stale cookie would not be refused but fall back to the open programmer role)
+    r = login(dev, "admin", TEST_PASSWORD)
+    if r.status != 200:
+        raise OSError(f"login with the new password: {r.status} {r.body!r}")
+    return r.cookie() or ""
 
 
 def ws_open(dev: str, cookie: str | None, origin: str | None = "https://fcu.local", timeout: float = 20) -> ssl.SSLSocket:

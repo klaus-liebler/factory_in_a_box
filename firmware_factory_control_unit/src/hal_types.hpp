@@ -2,12 +2,12 @@
 // describes the same way. A revision's HAL (selected by the CMake preset, its name = the
 // directory name) consists of
 //
-//   mcu.h            the MCU's peripheral headers (rtoos port) and the chip facts read directly
+//   mcu.h            the MCU's peripheral headers (rto5s port) and the chip facts read directly
 //   pins.hpp         the I/O pins of the revision (fcu::pins)
 //   peripherals.hpp  buses, U(S)ARTs, DMA channels, ADC, the USB-PD controller, the interrupt
 //                    vector names of the firmware's handlers (fcu::hw)
 //   *.cpp            what only that revision has (USB-PD by the MCU's UCPD on revision 1)
-//   hal.cmake        chip, revision number for rtoos's board package, the revision's sources
+//   hal.cmake        chip, revision number for rto5s's board package, the revision's sources
 //
 // Common code includes "hardware.hpp" (which includes the three headers) and asks the HAL what is
 // there (std::optional pins, constexpr flags) - no preprocessor switch on the revision.

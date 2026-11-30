@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The IEC 61131-3 PLC of the FCU firmware, end to end in Renode (no hardware): the firmware of
-hardware revision 3 (STM32H743, rtoos' fcu_rev3-net.resc) or 2 (STM32H563, fcu-net.resc) runs on the
-TAP adapter "rtoos-tap" (rtoos/emulation/renode/setup-tap.ps1); over wss:// (WsProtocol namespace
+hardware revision 3 (STM32H743, rto5s' fcu_rev3-net.resc) or 2 (STM32H563, fcu-net.resc) runs on the
+TAP adapter "rto5s-tap" (rto5s/emulation/renode/setup-tap.ps1); over wss:// (WsProtocol namespace
 "plc") and Modbus TCP:
 
   - fieldbus mode: Modbus writes the outputs as before
@@ -10,7 +10,8 @@ TAP adapter "rtoos-tap" (rtoos/emulation/renode/setup-tap.ps1); over wss:// (WsP
   - control source IEC: the outputs go to the safe state, Modbus writes to them and to the command
     registers are refused with exception 0x02 (Modbus) and to the terminal
   - a command register (Stepper1StartHoming) through the FCU library block FCU_StepperHome: the
-    start reaches the firmware's homing, its answer the block (the emulator has no TMC2209: 3)
+    start reaches the firmware's homing, its answer the block (revision 3: the TMC2209 model homes the
+    axis, 0; revision 1: no TMC2209 in the emulator, 3)
   - RUN: the program writes its outputs into the holding registers (32-bit value high word first),
     reads inputs, its variables are readable online
   - autostart: after a software reset the program runs again by itself - no browser, no download
@@ -50,9 +51,11 @@ args = ap.parse_args()
 elf = args.elf or ROOT / f"build/rev{args.revision}/firmware_factory_control_unit.elf"
 resc = "fcu_rev3-net.resc" if args.revision == 3 else "fcu-net.resc"
 uid_at = 0x1FF1E800 if args.revision == 3 else 0x08FFF800  # STM32H743 / STM32H563 unique ID
-rtoos = ROOT / "rtoos"
-sys.path.insert(0, str(rtoos / "emulation"))
+TMC = args.revision == 3  # fcu_rev3.repl has the TMC2209 model on UART5 (rto5s TMC2209.cs), fcu.repl none
+rto5s = ROOT / "rto5s"
+sys.path.insert(0, str(rto5s / "emulation"))
 import net_test  # noqa: E402  (DHCP/DNS/SNTP servers on the TAP side, WebSocket frames, Modbus TCP)
+import fcu_auth  # noqa: E402  (tools/fcu_auth.py: login with the board archive's one-time password)
 
 image = (ROOT / "tools/plc-renode/test.img").read_bytes()
 meta = json.loads((ROOT / "tools/plc-renode/test.json").read_text(encoding="utf-8"))
@@ -96,7 +99,7 @@ with socket.socket() as s:
     port = s.getsockname()[1]
 cmds = "; ".join([
     f"$bin=@{elf.as_posix()}",
-    f"include @{(rtoos / 'emulation/renode' / resc).as_posix()}",
+    f"include @{(rto5s / 'emulation/renode' / resc).as_posix()}",
     f"sysbus WriteDoubleWord {uid_at:#x} {uid[0]:#x}",
     f"sysbus WriteDoubleWord {uid_at + 4:#x} {uid[1]:#x}",
     f"sysbus WriteDoubleWord {uid_at + 8:#x} {uid[2]:#x}",
@@ -117,6 +120,8 @@ def pump(sock):
     while True:
         try:
             d = sock.recv(4096)
+        except TimeoutError:
+            continue  # the connect timeout stays on the socket: a quiet console is no end
         except OSError:
             return
         if not d:
@@ -171,22 +176,53 @@ class WsError(Exception):
         self.code = code
 
 
+_cookie = None
+
+
+def session_cookie():
+    """An admin login (docs/security.md): the WebSocket opens for a logged-in session only, and the
+    download needs presence - over the TAP network only with a firmware built with
+    WebAuth:PresenceViaEthernet (dotnet run --project builder -- GenerateWebCredentials -- --presence-via-ethernet)."""
+    global _cookie
+    if _cookie is not None:
+        # a reset of the device ends the session (RAM); on an open interface the WebSocket would still open,
+        # as the open programmer instead of the admin
+        s = fcu_auth.request(net_test.DEVICE_IP, "GET", "/api/session", cookie=_cookie)
+        if s.status != 200 or json.loads(s.body).get("open"):
+            _cookie = None
+    if _cookie is None:
+        _cookie = fcu_auth.admin_session(net_test.DEVICE_IP)
+        s = fcu_auth.request(net_test.DEVICE_IP, "GET", "/api/session", cookie=_cookie)
+        if not json.loads(s.body).get("present"):
+            sys.exit("the firmware does not count Ethernet as presence: build it with WebAuth:PresenceViaEthernet "
+                     "(dotnet run --project builder -- GenerateWebCredentials -- --presence-via-ethernet)")
+    return _cookie
+
+
 class Ws:
     """wss://device/ws with request/response matched by the correlation id of the frame header."""
 
-    def __init__(self):
+    def __init__(self, relogin=True):
+        global _cookie
+        cookie = session_cookie()
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         self.tls = ctx.wrap_socket(socket.create_connection((net_test.DEVICE_IP, 443), timeout=30), server_hostname="fcu.local")
         key = base64.b64encode(os.urandom(16)).decode()
         self.tls.sendall((f"GET /ws HTTP/1.1\r\nHost: fcu.local\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                          f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nOrigin: https://fcu.local\r\n\r\n").encode())
+                          f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nOrigin: https://fcu.local\r\n"
+                          f"Cookie: {fcu_auth.COOKIE}={cookie}\r\n\r\n").encode())
         head = b""
         while b"\r\n\r\n" not in head:
             head += self.tls.recv(1024)
         head, rest = head.split(b"\r\n\r\n", 1)
         if b" 101 " not in head.split(b"\r\n")[0]:
+            self.tls.close()
+            if relogin:  # a reset of the device ended the login session (sessions live in RAM): log in again
+                _cookie = None
+                self.__init__(relogin=False)
+                return
             raise ConnectionError("no WebSocket upgrade")
         self.reader = net_test.WsReader(self.tls)
         self.reader.buf = rest
@@ -298,22 +334,48 @@ def term(ws, line):
     return r[0] == 1, out
 
 
-def put_project(ws, data, chunks=None):
-    """PutProjectRequest 13 -> 14 in 1 KB chunks (or the given (offset, length) chunks); the last answer."""
+def put_project(ws, data, chunks=None, name=""):
+    """PutProjectRequest 13 -> 14 in 1 KB chunks (or the given (offset, length) chunks); the last answer.
+    name "": the source of the program, else a project of the device's list."""
     for offset, length in chunks or [(o, min(1024, len(data) - o)) for o in range(0, len(data), 1024)]:
         chunk = data[offset:offset + length]
-        ok, msg = ok_message(ws.call(PLC, 13, struct.pack("<IIH", len(data), offset, len(chunk)) + chunk, 14))
+        body = name.encode() + b"\0" + struct.pack("<IIH", len(data), offset, len(chunk)) + chunk
+        ok, msg = ok_message(ws.call(PLC, 13, body, 14))
         if not ok:
             return False, f"offset {offset}: {msg}"
     return True, ""
 
 
-def get_project(ws):
+def list_projects(ws):
+    """ListProjectsRequest 28 -> 29, all pages: ({name: bytes} or None, message)."""
+    found = {}
+    while True:
+        r = ws.call(PLC, 28, struct.pack("<H", len(found)), 29)
+        ok, total, count, _size = struct.unpack_from("<BHHI", r, 0)
+        pos = 9
+        for _ in range(count):
+            _cls, = struct.unpack_from("<H", r, pos)
+            name, pos = cstr(r, pos + 2)
+            found[name], = struct.unpack_from("<I", r, pos)
+            pos += 4
+        msg, _ = cstr(r, pos)
+        if not ok:
+            return None, msg
+        if count == 0 or len(found) >= total:
+            return found, ""
+
+
+def delete_project(ws, name):
+    """DeleteProjectRequest 30 -> 31."""
+    return ok_message(ws.call(PLC, 30, name.encode() + b"\0", 31))
+
+
+def get_project(ws, name=""):
     """GetProjectRequest 15 -> 16 until complete: (bytes or None, message)."""
     out = b""
     total = 1
     while len(out) < total:
-        r = ws.call(PLC, 15, struct.pack("<I", len(out)), 16)
+        r = ws.call(PLC, 15, name.encode() + b"\0" + struct.pack("<I", len(out)), 16)
         ok, total, offset, count = struct.unpack_from("<BIIH", r, 0)
         data = r[11:11 + count]
         msg, _ = cstr(r, 11 + count)
@@ -396,6 +458,12 @@ try:
     ws = Ws()
     mb = net_test.ModbusClient()
 
+    if TMC:  # revision 3: the CH224Q (rto5s CH224Q.cs: PD, 3 A) over I2C3, the INA226's 24 V
+        pd = mb.read(0x04, 114, 5)  # PWR_PD_VOLTAGE_MV, _CURRENT_MA, _STATUS, PWR_STATUS, PWR_PD_PROTOCOL
+        check("USB-PD over I2C (CH224Q): 24 V, 3000 mA, contract held, protocol PD",
+              pd == [24000, 3000, 0, 0, 0x08], str(pd))
+        check("log: the CH224Q found", any("CH224Q at 0x22: PD" in line for line in log))
+
     st = status(ws)
     check("status: NO_PROGRAM, fieldbus", st["state"] == "NO_PROGRAM" and not st["iec"], str(st))
     check("fieldbus mode: Modbus writes the conveyor", modbus_write(mb, CONVEYOR, 500) is None and holding(mb, CONVEYOR) == [500])
@@ -442,6 +510,25 @@ try:
     check("project: a chunk out of order is refused", not ok and "out of order" in msg, msg)
     data, msg = get_project(ws)
     check("project: the refused upload left the stored one", data == PROJECT, msg)
+
+    # the device's project list (/PLC/PROJECTS)
+    found, msg = list_projects(ws)
+    check("project list: empty on a new card (the program's source is not in it)", found == {}, msg or str(found))
+    second = PROJECT.replace(b'"Renode"', b'"Zweites Projekt"')
+    ok, msg = put_project(ws, PROJECT, name="Renode Demo")
+    ok2, msg2 = put_project(ws, second, name="Zweites Projekt")
+    check("project list: two projects stored under their names", ok and ok2, msg or msg2)
+    found, msg = list_projects(ws)
+    check("project list: both with their sizes", found == {"Renode Demo": len(PROJECT), "Zweites Projekt": len(second)}, msg or str(found))
+    data, msg = get_project(ws, "Zweites Projekt")
+    check("project list: read back a project by its name", data == second, msg)
+    ok, msg = put_project(ws, PROJECT, name="a/b")
+    check("project list: a name with a slash is refused", not ok and "project name" in msg, msg)
+    ok, msg = delete_project(ws, "Renode Demo")
+    found, msg2 = list_projects(ws)
+    check("project list: delete", ok and found == {"Zweites Projekt": len(second)}, msg or msg2 or str(found))
+    data, msg = get_project(ws)
+    check("project list: the program's source is untouched", data == PROJECT, msg)
 
     ok, msg = download(ws)
     check("download and commit into the flash slot", ok, msg)
@@ -520,20 +607,34 @@ try:
     check("the TON blinks Valve3", lamps == {0, 1}, str(lamps))
     # the program's homing start went to the register once (no stale answer: the firmware logs this start)
     check("command: the homing started by FCU_StepperHome reaches the firmware",
-          wait_log("stepper 1: homing", 20, run_mark))
+          wait_log("stepper 1: hom", 20, run_mark))
     until(lambda: read_var(ws, "PLC_PRG.home.Busy", "<B") == 0)
     done, error, error_id = (read_var(ws, f"PLC_PRG.home.{v}", f) for v, f in (("Done", "<B"), ("Error", "<B"), ("ErrorID", "<H")))
     answer = holding(mb, HOMING1)
-    check("command: the block has the firmware's answer (no TMC2209 in the emulator: Error 3)",
-          done == 0 and error == 1 and error_id == 3 and answer == [3], f"Done {done} Error {error} ErrorID {error_id}, register {answer}")
+    if TMC:
+        check("command: the block has the firmware's answer (the TMC2209 model homes the axis: Done)",
+              done == 1 and error == 0 and answer == [0], f"Done {done} Error {error} ErrorID {error_id}, register {answer}")
+    else:
+        check("command: the block has the firmware's answer (no TMC2209 in the emulator: Error 3)",
+              done == 0 and error == 1 and error_id == 3 and answer == [3], f"Done {done} Error {error} ErrorID {error_id}, register {answer}")
     time.sleep(1)
-    check("command: written only on the edge - the answer stays (no second start)", holding(mb, HOMING1) == [3]
-          and sum("stepper 1: homing" in line for line in log[run_mark:]) == 1)
-    # FCU_StepperMoveAbsolute on axis 2: the firmware's status says "not referenced" (no TMC2209, no homing)
-    until(lambda: read_var(ws, "PLC_PRG.move.Error", "<B") == 1)
-    move = [read_var(ws, f"PLC_PRG.move.{v}", f) for v, f in (("Busy", "<B"), ("Error", "<B"), ("ErrorID", "<H"))]
-    check("FCU_StepperMoveAbsolute: axis not referenced -> Error, ErrorID 1, the target untouched",
-          move == [0, 1, 1] and holding(mb, STEPPER2_TARGET, 2) == [0, 0], f"Busy/Error/ErrorID {move}, target {holding(mb, STEPPER2_TARGET, 2)}")
+    check("command: written only on the edge - the answer stays (no second start)", holding(mb, HOMING1) == answer
+          and sum("stepper 1: hom" in line for line in log[run_mark:]) == 1)
+    move_fields = (("Busy", "<B"), ("Error", "<B"), ("ErrorID", "<H"))
+    if TMC:
+        # FCU_StepperMoveAbsolute on axis 2: referenced (homed at the start) - the target goes to the register
+        until(lambda: holding(mb, STEPPER2_TARGET, 2) == [0, 1000] and read_var(ws, "PLC_PRG.move.Busy", "<B") == 0)
+        move = [read_var(ws, f"PLC_PRG.move.{v}", f) for v, f in move_fields]
+        check("FCU_StepperMoveAbsolute: referenced axis -> done without error, the target in the register",
+              move == [0, 0, 0] and holding(mb, STEPPER2_TARGET, 2) == [0, 1000],
+              f"Busy/Error/ErrorID {move}, target {holding(mb, STEPPER2_TARGET, 2)}")
+    else:
+        # FCU_StepperMoveAbsolute on axis 2: the firmware's status says "not referenced" (no TMC2209, no homing)
+        until(lambda: read_var(ws, "PLC_PRG.move.Error", "<B") == 1)
+        move = [read_var(ws, f"PLC_PRG.move.{v}", f) for v, f in move_fields]
+        check("FCU_StepperMoveAbsolute: axis not referenced -> Error, ErrorID 1, the target untouched",
+              move == [0, 1, 1] and holding(mb, STEPPER2_TARGET, 2) == [0, 0],
+              f"Busy/Error/ErrorID {move}, target {holding(mb, STEPPER2_TARGET, 2)}")
 
     # forcing (docs/plc-iec61131.md 10.3): an output beats the program, an input the input image
     ok, msg = force(ws, "ConveyorPwm", struct.pack("<H", 777))
@@ -674,24 +775,36 @@ try:
     def stp(type_id, body, answer):
         return ok_message(ws.call(STP, type_id, body, answer))
 
+    until(lambda: not stp_status(0)["homing"], 30)  # the program's FCU_StepperHome after the reset
+    if TMC:
+        # the program's Stepper1Target (70000) moves the referenced axis, and a new register target waits
+        # for the end of a move: stop it on the test bench (manual control, stop; manual off makes the
+        # position the target)
+        ok1, _ = stp(3, struct.pack("<BB", 0, 1), 4)
+        ok2 = ws.call(STP, 7, struct.pack("<B", 0), 8)[0] == 1
+        standing = until(lambda: not stp_status(0)["moving"], 30)
+        ok3, _ = stp(3, struct.pack("<BB", 0, 0), 4)
+        check("steppers: the program's move to 70000 stopped on the test bench", ok1 and ok2 and standing and ok3,
+              str(stp_status(0)))
     st0 = stp_status(0)
-    check("steppers: status answers; no TMC2209 in the emulator", not st0["tmc_ok"] and st0["has_diag"] == (args.revision != 1), str(st0))
+    if TMC:
+        check("steppers: status answers; the TMC2209 model answers, DIAG wired", st0["tmc_ok"] and st0["has_diag"], str(st0))
+    else:
+        check("steppers: status answers; no TMC2209 in the emulator", not st0["tmc_ok"] and st0["has_diag"] == (args.revision != 1), str(st0))
     ok, msg = stp(5, struct.pack("<Bi", 0, 100), 6)
     check("steppers: no move without manual control", not ok and "manual" in msg, msg)
     ok, msg = stp_settings(0, True, (0, 1000, 1800, 1))
     check("steppers: a profile the step timer cannot make is refused", not ok and "start rate" in msg, msg)
     ok, msg = stp(3, struct.pack("<BB", 0, 1), 4)
     check("steppers: manual control on (drivers enabled)", ok and stp_status(0)["manual"] and stp_status(0)["enabled"], msg)
-    # The moves: on the STM32H563 (revision 1) only - Renode has the timer-paced DMA there (rtoos'
-    # STM32H5_TIM/GPDMA models), not for the H743's DMA1 streams; the edge timing itself is tested
-    # tick-exactly on the host (rtoos timer_stepper_test).
-    moves = ((0, 1600), (1, -2400)) if args.revision != 3 else ()
-    if not moves:
-        print("  [--] steppers: moves not tested on revision 3 (no timer-paced DMA in Renode's STM32H743)")
+    # The moves: the timer-paced DMA of both chips is modelled (rto5s' STM32H5_TIM with the H5's GPDMA
+    # or the H7's DMA1/DMAMUX1); the edge timing itself is tested tick-exactly on the host (rto5s
+    # timer_stepper_test).
+    moves = ((0, 1600), (1, -2400))
     for shape, steps in moves:  # linear forward, sigmoid back
         ok, msg = stp_settings(0, True, (200, 4000, 20000, shape))
-        check(f"steppers: profile {'linear' if shape == 0 else 'sigmoid'} taken (the TMC2209 settings kept without the chip)",
-              ("does not answer" in msg) and not ok or ok, msg)
+        check(f"steppers: profile {'linear' if shape == 0 else 'sigmoid'} taken"
+              + ("" if TMC else " (the TMC2209 settings kept without the chip)"), ("does not answer" in msg) and not ok or ok, msg)
         p0 = stp_status(0)["position"]
         ok, msg = stp(5, struct.pack("<Bi", 0, steps), 6)
         check(f"steppers: move {steps} micro steps started", ok, msg)
@@ -715,7 +828,10 @@ try:
     ok, msg = stp(9, struct.pack("<BhBH", 0, -200, 100, 2000), 10)
     check("steppers: homing started", ok, msg)
     r = until(lambda: (lambda s: s["result"] if not s["homing"] else None)(stp_status(0)), 20)
-    check("steppers: homing without a TMC2209 fails (result 3: error), not homed", r == 3 and not stp_status(0)["homed"], str(r))
+    if TMC:
+        check("steppers: homing with the TMC2209 model reaches the end stop (result Done), homed", r == 1 and stp_status(0)["homed"], str(r))
+    else:
+        check("steppers: homing without a TMC2209 fails (result 3: error), not homed", r == 3 and not stp_status(0)["homed"], str(r))
     pos = stp_status(0)["position"]
     ok, msg = stp(3, struct.pack("<BB", 0, 0), 4)
     check("steppers: manual control off; the register target is the position (no jump)",

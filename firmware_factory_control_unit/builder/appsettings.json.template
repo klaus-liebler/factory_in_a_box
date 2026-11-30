@@ -34,7 +34,8 @@
     "Modes": {
       "Ethernet": "OneTimePassword",
       "UsbNcm": "OneTimePassword"
-    }
+    },
+    "PresenceViaEthernet": false
   },
   "LabelPrinter": {
     "Type": null,

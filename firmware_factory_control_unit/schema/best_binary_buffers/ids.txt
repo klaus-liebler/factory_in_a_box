@@ -93,3 +93,8 @@ namespace malibotti 9
 message ethercat.StatusRequest 1
 message ethercat.StatusResponse 2
 namespace ethercat 10
+class plc.ProjectEntry 5
+message plc.ListProjectsRequest 28
+message plc.ListProjectsResponse 29
+message plc.DeleteProjectRequest 30
+message plc.DeleteProjectResponse 31

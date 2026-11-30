@@ -36,4 +36,10 @@ public class Power
     /// fehlgeschlagen)</summary>
     [ModbusRegister(Access.ReadOnly, Display = "status", I2cBus = "I2C_4"), ModbusMapping(Address = 117)]
     public ushort PwrStatus;
+
+    /// <summary>USB-Ladeprotokoll (Bitfeld wie CH224Q-Register 0x09): Bit0 BC, Bit1 QC2, Bit2 QC3,
+    /// Bit3 PD, Bit4 EPR ausgehandelt; Bit5 Netzteil bietet EPR, Bit6 bietet AVS (Revision 3: CH224Q
+    /// ueber I2C; Revision 1: nur Bit3 vom eigenen USB-PD-Sink; Revision 2: 0)</summary>
+    [ModbusRegister(Access.ReadOnly, Display = "binary"), ModbusMapping(Address = 118)]
+    public ushort PwrPdProtocol;
 }

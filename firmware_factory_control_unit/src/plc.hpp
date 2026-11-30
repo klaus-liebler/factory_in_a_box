@@ -1,4 +1,4 @@
-// The IEC 61131-3 PLC runtime of the FCU (docs/plc-iec61131.md section 4): the bytecode VM of rtoos
+// The IEC 61131-3 PLC runtime of the FCU (docs/plc-iec61131.md section 4): the bytecode VM of rto5s
 // (rtos/plc/vm.hpp) in its own thread, coupled to the I/O cycle, the program and its configuration in
 // the A/B flash slots (rtos/plc/slot_store.hpp), the switch of the control source, and the WebSocket
 // namespace "plc" (schema/best_binary_buffers/plc.cs).

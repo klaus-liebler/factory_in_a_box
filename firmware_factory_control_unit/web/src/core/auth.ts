@@ -29,6 +29,22 @@ export interface Session {
 	idleTimeoutS: number;
 	/** no login: the interface is open (WebAuth:Modes), the device grants its role (programmer); an admin may still log in */
 	open?: boolean;
+	/** The device's relaxed security settings (WebAuth:Modes, WebAuth:PresenceViaEthernet). */
+	relaxed?: { ethernetOpen: boolean; usbOpen: boolean; ethernetPresence: boolean };
+}
+
+/** The status bar's warning about relaxed security settings of the device; null: none (the strict default). */
+export function relaxedWarning(s: Session): { text: string; title: string } | null {
+	const r = s.relaxed;
+	if (!r || (!r.ethernetOpen && !r.usbOpen && !r.ethernetPresence)) return null;
+	const open = r.ethernetOpen && r.usbOpen ? "Ethernet und USB" : r.ethernetOpen ? "Ethernet" : r.usbOpen ? "USB" : "";
+	const parts = [open ? `${open} offen` : "", r.ethernetPresence ? "SPS-Download übers Netz" : ""].filter(Boolean);
+	const title = [
+		open ? `${open}: jeder, der das Gerät erreicht, arbeitet ohne Anmeldung als Programmierer (Werte, Aktoren, SPS).` : "",
+		r.ethernetPresence ? "Ethernet zählt als Anwesenheit: SPS-Download und Forcen ohne USB-Kabel am Gerät." : "",
+		"Nur für Labor und Demo (builder/appsettings.json: WebAuth, docs/security.md).",
+	].filter(Boolean).join("\n");
+	return { text: `Unsicher: ${parts.join(", ")}`, title };
 }
 
 export class ApiError extends Error {
@@ -80,6 +96,13 @@ async function api<T>(method: "GET" | "POST", path: string, body?: unknown): Pro
 		throw new ApiError(r.status, String(json.error ?? r.statusText), Number.isFinite(retry) ? retry : 0);
 	}
 	return json as T;
+}
+
+/** Web UI without a device ("npm run dev:offline"): a simulated admin session, nothing goes to /api/. */
+export function startOfflineSession(): Session {
+	const s: Session = { user: "offline", role: "admin", mustChangePassword: false, present: true, via: "lan", idleTimeoutS: 0 };
+	set(s);
+	return s;
 }
 
 /** The current login (null: none). */

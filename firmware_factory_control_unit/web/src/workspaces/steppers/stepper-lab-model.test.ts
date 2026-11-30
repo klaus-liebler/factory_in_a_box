@@ -18,7 +18,7 @@ describe("stepper test bench: TMC2209 status", () => {
 	});
 });
 
-describe("stepper test bench: the move profile (rtoos ProfileStepper)", () => {
+describe("stepper test bench: the move profile (rto5s ProfileStepper)", () => {
 	const lin: MoveProfile = { startHz: 200, cruiseHz: 4000, accel: 20000, shape: "linear" };
 	const sig: MoveProfile = { ...lin, shape: "sigmoid" };
 

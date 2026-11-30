@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The PLC bytecode VM in TypeScript: the simulator of the IDE and the reference for the
-// differential tests. It is the exact counterpart of rtoos/src/plc/vm.cpp (rtoos/docs/plc.md):
+// differential tests. It is the exact counterpart of rto5s/src/plc/vm.cpp (rto5s/docs/plc.md):
 // same verifier, same traps, bit-identical results. DOM-free.
 //
 // Slots hold raw bits like the C++ VM: a 32-bit value (i32, f32 bits) is a number, zero-extended

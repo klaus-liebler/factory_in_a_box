@@ -1,6 +1,6 @@
 # Security of the web UI: login, roles, presence, audit
 
-The building blocks are rtoos' (`rtoos/include/rtos/auth/`, `rtoos/docs/security.md`); this document is the
+The building blocks are rto5s' (`rto5s/include/rtos/auth/`, `rto5s/docs/security.md`); this document is the
 policy of the Factory Control Unit (`src/auth.hpp`, `src/auth.cpp`, `src/ws_permissions.hpp`).
 
 ## Provisioning: one password per device
@@ -98,7 +98,15 @@ PLC download and commit, forcing, password reset of another user and recovery ne
 is at the machine: the session came in over the **USB CDC-NCM interface** (the TCP connection's arrival
 interface, not its address), or a presence button was pressed in the last two minutes. No FCU revision has a
 button for it yet (`src/hal/rev*/pins.hpp`), so today it is USB; `auth::presence_pressed()` is the hook for
-one. Firmware update and certificate changes have no web API yet; they will get `admin_critical`.
+one.
+
+`WebAuth:PresenceViaEthernet: true` (or, for one build, `dotnet run --project builder -- GenerateWebCredentials
+-- --presence-via-ethernet`) lets Ethernet count as presence too: PLC download, forcing and password
+resets over the network, without a USB cable. For a lab, a demo and the Renode emulation, where no USB
+reaches a PC. The login and the roles stay as they are. The builder warns at every build, the firmware
+at boot (`auth: Ethernet counts as PRESENCE`), and `/api/session` reports the relaxed settings
+(`"relaxed":{"ethernetOpen","usbOpen","ethernetPresence"}`), which the web UI shows as a red warning in
+the status bar ("Unsicher: ..."; its tooltip explains it). Firmware update and certificate changes have no web API yet; they will get `admin_critical`.
 
 ## Audit
 
@@ -108,9 +116,9 @@ interface (console, the Terminal page).
 
 ## Tests
 
-- rtoos host tests: `auth_test.cpp`, `Http.*Body*`, `HttpsApi.*` (see rtoos docs/security.md).
+- rto5s host tests: `auth_test.cpp`, `Http.*Body*`, `HttpsApi.*` (see rto5s docs/security.md).
 - `tests/host/ws_permissions_test.cpp`: the role table.
-- `tests/host/auth_mode_test.cpp`: open Ethernet/USB-NCM with the role table (rtoos: `Access.OpenPath...`);
+- `tests/host/auth_mode_test.cpp`: open Ethernet/USB-NCM with the role table (rto5s: `Access.OpenPath...`);
   `tests/builder/WebAuthModeTests.cs`: `WebAuth:Modes` parsing.
 - `web/src/core/auth.test.ts`: the UI's session mirror.
 - `tools/test-auth-renode.py`: end to end in Renode (label password, forced change, cookie flags, roles,

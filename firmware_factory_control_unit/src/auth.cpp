@@ -37,8 +37,10 @@ constexpr std::uint32_t iterations_per_step = 32;
 constexpr std::string_view cookie_name = "fcu_session";
 constexpr std::uint32_t check_period_ms = 1000;
 /// Login mode per interface (WebAuth:Modes of the builder, auth_mode.hpp): open = Programmer without login.
+/// WebAuth:PresenceViaEthernet: Ethernet counts as physical presence too.
 constexpr InterfaceModes modes{.ethernet = DEVICE_WEB_ETHERNET_OPEN ? LoginMode::Open : LoginMode::Login,
-                               .usb = DEVICE_WEB_USB_NCM_OPEN ? LoginMode::Open : LoginMode::Login};
+                               .usb = DEVICE_WEB_USB_NCM_OPEN ? LoginMode::Open : LoginMode::Login,
+                               .ethernet_presence = DEVICE_WEB_ETHERNET_PRESENCE};
 /// Name of the open interface's (login-less) subject in the audit and in /api/session.
 constexpr std::string_view open_user = "(open)";
 
@@ -104,7 +106,7 @@ std::uint32_t now_ms() noexcept { return kernel.now(); }
 
 bool present(bool local) noexcept {
     if (button_pressed.exchange(false)) button.pressed(button_pressed_ms);
-    return button.present(local, now_ms());
+    return button.present(modes.presence(local), now_ms());
 }
 
 /// A WebSocket's login: bound at the upgrade. open: no (usable) login, admitted by an open interface.
@@ -172,25 +174,38 @@ void json_error(ApiResponse& out, std::string_view status, std::string_view mess
     out.write("}");
 }
 
+/// The relaxed security settings of this build (WebAuth:Modes, WebAuth:PresenceViaEthernet), for the web UI's
+/// warning in the status bar: the end of every session object.
+const char* tf(bool b) noexcept { return b ? "true" : "false"; }
+
+void write_relaxed(ApiResponse& out) noexcept {
+    std::array<char, 96> j{};
+    const int k = std::snprintf(j.data(), j.size(), R"(,"relaxed":{"ethernetOpen":%s,"usbOpen":%s,"ethernetPresence":%s}})", tf(modes.open(false)),
+                                tf(modes.open(true)), tf(modes.ethernet_presence));
+    out.write({j.data(), static_cast<std::size_t>(std::max(k, 0))});
+}
+
 void json_session(ApiResponse& out, const ra::SessionInfo& s, bool local) noexcept {
     std::array<char, 200> j{};
     const int k = std::snprintf(j.data(), j.size(),
-                                R"({"user":"%.*s","role":"%.*s","mustChangePassword":%s,"present":%s,"via":"%s","idleTimeoutS":%lu,"open":false})",
+                                R"({"user":"%.*s","role":"%.*s","mustChangePassword":%s,"present":%s,"via":"%s","idleTimeoutS":%lu,"open":false)",
                                 static_cast<int>(users.users[s.user].user_name().size()), users.users[s.user].user_name().data(),
                                 static_cast<int>(ra::role_name(s.role).size()), ra::role_name(s.role).data(),
-                                s.must_change_password ? "true" : "false", present(local) ? "true" : "false", via(local),
+                                tf(s.must_change_password), tf(present(local)), via(local),
                                 static_cast<unsigned long>(sessions.policy().idle_ms / 1000));
     out.write({j.data(), static_cast<std::size_t>(std::max(k, 0))});
+    write_relaxed(out);
 }
 
 /// The login-less "session" of an open interface: its role, nothing to change, never expires.
 void json_open_session(ApiResponse& out, bool local) noexcept {
     std::array<char, 176> j{};
     const int k = std::snprintf(j.data(), j.size(),
-                                R"({"user":"%.*s","role":"%.*s","mustChangePassword":false,"present":%s,"via":"%s","idleTimeoutS":0,"open":true})",
+                                R"({"user":"%.*s","role":"%.*s","mustChangePassword":false,"present":%s,"via":"%s","idleTimeoutS":0,"open":true)",
                                 static_cast<int>(open_user.size()), open_user.data(), static_cast<int>(ra::role_name(open_role).size()),
-                                ra::role_name(open_role).data(), present(local) ? "true" : "false", via(local));
+                                ra::role_name(open_role).data(), tf(present(local)), via(local));
     out.write({j.data(), static_cast<std::size_t>(std::max(k, 0))});
+    write_relaxed(out);
 }
 
 // ---- the session of a request -----------------------------------------------------------------------------
@@ -651,6 +666,7 @@ void init() noexcept {
     }
     if (modes.open(false)) RTOS_LOG_WARN("auth: Ethernet is OPEN - programmer without login (WebAuth:Modes)");
     if (modes.open(true)) RTOS_LOG_WARN("auth: USB-NCM is OPEN - programmer without login (WebAuth:Modes)");
+    if (modes.ethernet_presence) RTOS_LOG_WARN("auth: Ethernet counts as PRESENCE - PLC download and forcing over the network (WebAuth:PresenceViaEthernet)");
 }
 
 const Server::ApiHandler& api_handler() noexcept { return handler; }

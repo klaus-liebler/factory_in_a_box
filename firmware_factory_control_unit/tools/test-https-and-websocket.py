@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HTTPS + WebSocket smoke test for the Control Unit's web server (rtoos rtos::net::HttpsServer,
+"""HTTPS + WebSocket smoke test for the Control Unit's web server (rto5s rtos::net::HttpsServer,
 wired up in src/network.cpp; the WebSocket messages are handled in src/web.cpp).
 
 Exercises:
@@ -9,7 +9,7 @@ Exercises:
   2. The WebSocket endpoint ("/ws") speaks the BestBinaryBuffer wire format (best_binary_buffers_
      schema/*.cs -> generated/ws_protocol.hh / web/generated/ws-protocol.ts) -- this test
      sends a real tasks.TaskManagerRequest and decodes the tasks.TaskListMessage response
-     (thread name/state/stack usage/CPU load per rtoos thread), the same round trip the
+     (thread name/state/stack usage/CPU load per rto5s thread), the same round trip the
      Task Manager web UI page performs.
 
 Needs 'cryptography' (reading the CA cert, same dependency as test_opcua.py) and 'websockets'

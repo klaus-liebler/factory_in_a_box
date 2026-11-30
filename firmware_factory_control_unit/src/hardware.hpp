@@ -1,5 +1,5 @@
 // The FCU's peripherals and external chips, every configuration a compile-time value
-// (rtoos: dividers, timings and calibrations are computed and checked by the compiler).
+// (rto5s: dividers, timings and calibrations are computed and checked by the compiler).
 //
 // What differs between the board revisions - the MCU, the pins, which I2C/U(S)ART/DMA instance
 // does what, the USB-PD controller, the interrupt vector names - is the revision's HAL
@@ -28,6 +28,7 @@
 #include "board/fcu.hpp"
 #include "hal_types.hpp"
 #include "peripherals.hpp"  // the revision's HAL: mcu.h, pins.hpp, peripherals.hpp
+#include "rtos/devices/ch224q.hpp"
 #include "rtos/devices/hx711.hpp"
 #include "rtos/devices/ina226.hpp"
 #include "rtos/devices/tcs34725.hpp"
@@ -61,6 +62,9 @@ using Supply = dev::Ina226<I2cSupply, {.shunt_micro_ohm = 10'000, .max_current_m
 using Tof1 = dev::Vl53l0x<I2c1, 0x30>;  ///< address changed from 0x29 (the colour sensor has it)
 using Tof2 = dev::Vl53l0x<I2cTof2>;
 using Tof3 = dev::Vl53l0x<I2cSupply>;
+/// The USB-PD sink controller with an I2C status (revision 3: CH224Q on the supply bus, at 0x22 or 0x23 -
+/// probe() finds it; hw::pd_status_over_i2c says whether a revision has one).
+using UsbPd = dev::Ch224q<I2cSupply>;
 /// The former firmware's setting: ATIME 0xC0 (153.6 ms), gain 4.
 using Color = dev::Tcs34725<I2c1, {.integration_ms = 154, .gain = dev::Tcs34725Gain::X4}>;
 inline bool scale_ready() noexcept { return !chip::gpio::read(pins::hx711_dout); }  // DOUT low: conversion ready
@@ -106,7 +110,7 @@ using LedTimer = chip::Timer<chip::TimerId::Tim15, {.kernel_hz = clocks.timer2_h
 inline constexpr dev::Ws2812Timing ws2812{LedTimer::period_ticks, static_cast<std::uint16_t>(LedTimer::period_ticks * 35 / 100),
                                           static_cast<std::uint16_t>(LedTimer::period_ticks * 70 / 100)};
 
-// ---- resources: nothing used twice (rtos/distinct.hpp, rtoos docs/integration.md) ----------------
+// ---- resources: nothing used twice (rtos/distinct.hpp, rto5s docs/integration.md) ----------------
 // Every pin, EXTI line, timer, DMA channel, U(S)ART, I2C bus and I2C address of the firmware, the
 // board package's and the revision's included; one owner each. What a revision does not have is
 // left out (Barrier3, DIAG: the optional pins).

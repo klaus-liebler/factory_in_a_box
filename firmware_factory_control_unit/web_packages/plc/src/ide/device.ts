@@ -71,9 +71,20 @@ export interface PlcDevice extends EventTarget {
 	continueRun(): void | Promise<void>;
 	/** HALTED: one statement (into calls, over them, out of the current POU). */
 	step(kind: StepKind): void | Promise<void>;
-	/** The project source on the device (the FCU: its SD card, docs/plc-iec61131.md 4.5); absent: the
-	 *  device keeps none. */
-	storeProject?(json: string): Promise<boolean>;
-	/** The stored project source; null: none (the log says why). */
-	loadProject?(): Promise<string | null>;
+	/** Project sources on the device (the FCU: its SD card, docs/plc-iec61131.md 4.5); absent: the device
+	 *  keeps none. `name` "": the source of the program on the device (the IDE stores it after every
+	 *  download); otherwise a project of the device's list. Returns null when stored, else why not. */
+	storeProject?(name: string, json: string): Promise<string | null>;
+	/** A stored project source; null: none (the log says why). */
+	loadProject?(name: string): Promise<string | null>;
+	/** The device's project list (without the program's source); a string: why there is none. */
+	listProjects?(): Promise<DeviceProjectFile[] | string>;
+	/** Deletes a project of the list; null when done, else why not. */
+	deleteProject?(name: string): Promise<string | null>;
+}
+
+/** A project file in the device's list. */
+export interface DeviceProjectFile {
+	name: string;
+	bytes: number;
 }

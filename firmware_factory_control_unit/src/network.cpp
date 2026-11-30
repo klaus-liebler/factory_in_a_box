@@ -119,8 +119,8 @@ rn::DnsResolver<Stack> dns{stack};
 constexpr std::string_view sntp_host = "pool.ntp.org";
 
 // ---- TLS + HTTPS ------------------------------------------------------------------------------
-// wolfSSL static pool of TLS and OPC UA: the rtoos fcu_net sizing (measured with 6 sessions,
-// 2 concurrent handshakes and the OPC UA RSA opens), see rtoos apps/net/main.cpp.
+// wolfSSL static pool of TLS and OPC UA: the rto5s fcu_net sizing (measured with 6 sessions,
+// 2 concurrent handshakes and the OPC UA RSA opens), see rto5s apps/net/main.cpp.
 constexpr std::array<std::uint32_t, 7> tls_bucket_sizes{64, 128, 256, 512, 1024, 2176, 5632};
 constexpr std::array<std::uint32_t, 7> tls_bucket_counts{64, 24, 36, 8, 6, 10, 3};
 alignas(16) std::array<std::byte, 72 * 1024> tls_memory;
@@ -160,7 +160,7 @@ rn::OpcUaServer<Stack, 2> opcua{stack, ua_space, std::string_view(opcua_endpoint
 rn::NetRuntime<Stack> runtime{stack};
 
 Kernel::Thread net_tcb;
-// Deepest path: an OPC UA OpenSecureChannel step with the RSA-2048 key, ~13.5 KB (rtoos fcu_net).
+// Deepest path: an OPC UA OpenSecureChannel step with the RSA-2048 key, ~13.5 KB (rto5s fcu_net).
 alignas(8) std::array<std::byte, 20 * 1024> net_stack;
 constexpr std::size_t slot_wake = 0;
 
@@ -240,7 +240,7 @@ struct LinkTasks {
     }
     [[nodiscard]] std::uint32_t next_deadline() const noexcept { return next_poll; }
 
-    /// USB_DRD_FS late buffer descriptor (erratum ES0565 2.20.1, rtoos usb_device.hpp): how often
+    /// USB_DRD_FS late buffer descriptor (erratum ES0565 2.20.1, rto5s usb_device.hpp): how often
     /// the interrupt found COUNT_RX not yet written and had to wait for it - every 10 s, if changed.
     rtos::Tick next_usb_log = 0;
     std::uint32_t usb_late_logged = 0, usb_lost_logged = 0;

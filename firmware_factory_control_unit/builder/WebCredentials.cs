@@ -20,6 +20,8 @@ namespace Builder;
 public static class WebCredentials
 {
     public const string ForceFlag = "--force-recreate-one-time-web-ui-password";
+    /// WebAuth:PresenceViaEthernet for this build only (a demo or Renode build without editing appsettings.json).
+    public const string PresenceFlag = "--presence-via-ethernet";
 
     // no 0/O, 1/l/I: read off a label
     private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
@@ -58,7 +60,7 @@ public static class WebCredentials
         var revision = $"{ctx.Preset} ({ctx.BoardTypeVersion})";
         var device = new Device(ctx.BoardUid, chipUid, hostname, ethMac, revision, password,
                                 DateTimeOffset.FromUnixTimeSeconds(board.FirstConnectedAtEpoch));
-        WriteHeader(ctx, settings, chipUid, password);
+        WriteHeader(ctx, settings, chipUid, password, settings.PresenceViaEthernet || Cli.HasFlag(ctx.Args, PresenceFlag));
         if (evt is not null)
         {
             AppendProvisioningRecord(ctx, device, evt);
@@ -85,7 +87,7 @@ public static class WebCredentials
     public static byte[] Hash(string password, byte[] salt, int iterations) =>
         Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, iterations, HashAlgorithmName.SHA256, 32);
 
-    private static void WriteHeader(IBuildContextStm32 ctx, WebAuthOptions settings, string chipUid, string password)
+    private static void WriteHeader(IBuildContextStm32 ctx, WebAuthOptions settings, string chipUid, string password, bool presenceViaEthernet)
     {
         var salt = Salt(chipUid, password);
         var hash = Hash(password, salt, settings.Pbkdf2Iterations);
@@ -99,6 +101,14 @@ public static class WebCredentials
         if (usbOpen)
         {
             WarnOpen("UsbNcm", "wer ein Kabel am Geraet hat, arbeitet ohne Anmeldung als Programmierer");
+        }
+        if (presenceViaEthernet)
+        {
+            var color = Console.ForegroundColor;
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine("WARNUNG: WebAuth:PresenceViaEthernet = true -- SPS-Download und Forcen auch ueber das Netzwerk, " +
+                              "ohne USB-Kabel am Geraet (nur Labor/Demo/Renode, docs/security.md).");
+            Console.ForegroundColor = color;
         }
         static string Cpp(bool b) => b ? "true" : "false";
         var text = $$"""
@@ -114,6 +124,8 @@ public static class WebCredentials
             // WebAuth:Modes: true = Open (Programmer without login, src/auth_mode.hpp), false = OneTimePassword
             inline constexpr bool DEVICE_WEB_ETHERNET_OPEN = {{Cpp(ethernetOpen)}};
             inline constexpr bool DEVICE_WEB_USB_NCM_OPEN = {{Cpp(usbOpen)}};
+            // WebAuth:PresenceViaEthernet: Ethernet counts as physical presence too (src/auth_mode.hpp)
+            inline constexpr bool DEVICE_WEB_ETHERNET_PRESENCE = {{Cpp(presenceViaEthernet)}};
 
             """;
         var file = Path.Combine(ctx.FirmwareGeneratedDir, "device_credentials.hh");

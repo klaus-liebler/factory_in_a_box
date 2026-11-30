@@ -49,7 +49,7 @@ public class Diagnostics
     [ModbusRegister(Access.ReadOnly, Unit = "ticks"), ModbusMapping(Address = 10)]
     public ushort TimerTick;
 
-    // Address 11 (FreeHeapKib) stays free: the firmware has no heap (rtoos).
+    // Address 11 (FreeHeapKib) stays free: the firmware has no heap (rto5s).
 
     /// <summary>Chip-Temperatur (interner DTS-Sensor, RM0481 Kap. 29, werksseitig je Chip
     /// kalibriert)</summary>

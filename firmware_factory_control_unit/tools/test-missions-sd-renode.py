@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RoArm missions on the SD card, end to end in Renode (no hardware): the FCU firmware of
-hardware revision 3 runs on rtoos' fcu_rev3-net.resc (STM32H743, TAP adapter "rtoos-tap",
-rtoos/emulation/renode/setup-tap.ps1) with a fresh FAT16 card image in SDMMC1; over wss:// it
+hardware revision 3 runs on rto5s' fcu_rev3-net.resc (STM32H743, TAP adapter "rto5s-tap",
+rto5s/emulation/renode/setup-tap.ps1) with a fresh FAT16 card image in SDMMC1; over wss:// it
 saves, lists, reads, overwrites and deletes missions (WsProtocol roarm namespace).
 
   cmake --build --preset rev3
@@ -29,35 +29,24 @@ ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDe
 ap.add_argument("--elf", type=Path, default=ROOT / "build/rev3/firmware_factory_control_unit.elf")
 ap.add_argument("--renode", default="C:/opt/renode/renode.exe")
 args = ap.parse_args()
-rtoos = ROOT / "rtoos"
-sys.path.insert(0, str(rtoos / "emulation"))
+rto5s = ROOT / "rto5s"
+sys.path.insert(0, str(rto5s / "emulation"))
 import net_test  # noqa: E402  (DHCP/DNS/SNTP servers on the TAP side, WebSocket frames)
+from sd_image import make_card  # noqa: E402  (tools/sd_image.py)
+import fcu_auth  # noqa: E402  (tools/fcu_auth.py: login with the board archive's one-time password)
 
 ids = (ROOT / "generated/device_ids.hh").read_text(encoding="utf-8")
 uid = [int(re.search(rf"DEVICE_CHIP_UID_W{i} = 0x([0-9A-Fa-f]+)", ids).group(1), 16) for i in range(3)]
 elf = args.elf
 image = Path(tempfile.mkdtemp()) / "card.img"
-SECTORS, SPC, RESERVED, FATS, ROOT_ENTRIES, FAT_SECTORS = 131072, 4, 4, 2, 512, 128
-boot = bytearray(512)
-boot[0:3] = b"\xEB\x3C\x90"
-boot[3:11] = b"MSDOS5.0"
-struct.pack_into("<HBHBHHBHHHII", boot, 11, 512, SPC, RESERVED, FATS, ROOT_ENTRIES, 0, 0xF8, FAT_SECTORS, 63, 255, 0,
-                 SECTORS)
-struct.pack_into("<BBBI11s8s", boot, 36, 0x80, 0, 0x29, 0x12345678, b"FCUTEST    ", b"FAT16   ")
-boot[510:512] = b"\x55\xAA"
-with open(image, "wb") as f:
-    f.truncate(SECTORS * 512)
-    f.write(boot)
-    for i in range(FATS):
-        f.seek((RESERVED + i * FAT_SECTORS) * 512)
-        f.write(b"\xF8\xFF\xFF\xFF")
+make_card(image)  # empty FAT16
 
 with socket.socket() as s:
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
 cmds = "; ".join([
     f"$bin=@{elf.as_posix()}",
-    f"include @{(rtoos / 'emulation/renode/fcu_rev3-net.resc').as_posix()}",
+    f"include @{(rto5s / 'emulation/renode/fcu_rev3-net.resc').as_posix()}",
     f"sysbus WriteDoubleWord 0x1FF1E800 {uid[0]:#x}",
     f"sysbus WriteDoubleWord 0x1FF1E804 {uid[1]:#x}",
     f"sysbus WriteDoubleWord 0x1FF1E808 {uid[2]:#x}",
@@ -78,6 +67,8 @@ def pump(sock):
     while True:
         try:
             d = sock.recv(4096)
+        except TimeoutError:
+            continue  # the connect timeout stays on the socket: a quiet console is no end
         except OSError:
             return
         if not d:
@@ -127,8 +118,10 @@ try:
     ctx.verify_mode = ssl.CERT_NONE
     tls = ctx.wrap_socket(socket.create_connection((net_test.DEVICE_IP, 443), timeout=30), server_hostname="fcu.local")
     key = base64.b64encode(os.urandom(16)).decode()
+    cookie = fcu_auth.admin_session(net_test.DEVICE_IP)  # the WebSocket opens for a logged-in session only
     tls.sendall((f"GET /ws HTTP/1.1\r\nHost: fcu.local\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                 f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nOrigin: https://fcu.local\r\n\r\n").encode())
+                 f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nOrigin: https://fcu.local\r\n"
+                 f"Cookie: {fcu_auth.COOKIE}={cookie}\r\n\r\n").encode())
     head = b""
     while b"\r\n\r\n" not in head:
         head += tls.recv(1024)

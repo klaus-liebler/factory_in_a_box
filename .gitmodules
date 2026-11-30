@@ -3,5 +3,5 @@
 	url = https://github.com/klaus-liebler/stm32_libs.git
 	branch = master
 [submodule "firmware_factory_control_unit/rtoos"]
-	path = firmware_factory_control_unit/rtoos
-	url = https://github.com/klaus-liebler/rtoos.git
+	path = firmware_factory_control_unit/rto5s
+	url = https://github.com/klaus-liebler/rto5s.git

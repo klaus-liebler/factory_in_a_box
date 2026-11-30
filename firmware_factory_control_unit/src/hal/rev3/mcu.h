@@ -1,4 +1,4 @@
-// MCU of FCU revision 3: STM32H743VIT6 (Cortex-M7, 400 MHz). The rtoos port headers of the
+// MCU of FCU revision 3: STM32H743VIT6 (Cortex-M7, 400 MHz). The rto5s port headers of the
 // peripherals the firmware uses, and the chip facts it reads directly (stm32h743xx.h, RM0433).
 #pragma once
 

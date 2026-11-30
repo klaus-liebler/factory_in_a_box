@@ -1,0 +1,736 @@
+{
+ "format": 1,
+ "name": "Sortieranlage",
+ "objects": [
+  {
+   "id": "gvl",
+   "name": "GVL",
+   "kind": "GVL",
+   "lang": "ST",
+   "decl": "VAR_GLOBAL\n    Enable : BOOL := TRUE;      (* conveyor on *)\n    PiecesMax : INT := 10;      (* the conveyor stops after this many pieces *)\nEND_VAR",
+   "body": ""
+  },
+  {
+   "id": "fb_ejector",
+   "name": "FB_Ejector",
+   "kind": "FB",
+   "lang": "ST",
+   "decl": "FUNCTION_BLOCK FB_Ejector\nVAR_INPUT\n    Arrive : BOOL;              (* light barrier at the ejector *)\n    Select : BOOL;              (* eject this piece *)\nEND_VAR\nVAR_OUTPUT\n    Valve : BOOL;               (* ejector valve *)\n    Count : INT;                (* pieces ejected *)\nEND_VAR\nVAR\n    AtGate : R_TRIG;            (* a piece reaches the light barrier *)\n    Pulse : TP;                 (* pulse for the valve *)\nEND_VAR",
+   "body": "AtGate(CLK := Arrive);\nPulse(IN := AtGate.Q AND Select, PT := T#300ms);\nValve := Pulse.Q;\nIF AtGate.Q AND Select THEN\n    Count := Count + 1;\nEND_IF;\n"
+  },
+  {
+   "id": "plc_prg",
+   "name": "PLC_PRG",
+   "kind": "PRG",
+   "lang": "ST",
+   "decl": "PROGRAM PLC_PRG\nVAR\n    Pieces : CTU;               (* pieces seen at light barrier 1 *)\n    Ejector : FB_Ejector;       (* pushes every second piece off *)\n    Ejected : INT;\nEND_VAR",
+   "body": "(* Sorting conveyor: stops after PiecesMax pieces, every second piece is\n   pushed off at light barrier 2 *)\nPieces(CU := Lightbarrier1, R := NOT Enable, PV := PiecesMax);\n\nIF Enable AND NOT Pieces.Q THEN\n    ConveyorPwm := 600;\nELSE\n    ConveyorPwm := 0;\nEND_IF;\n\nEjector(Arrive := Lightbarrier2, Select := Pieces.CV MOD 2 = 0);\nValve1 := Ejector.Valve;\nEjected := Ejector.Count;\n"
+  },
+  {
+   "id": "fbd_prg",
+   "name": "FBD_PRG",
+   "kind": "PRG",
+   "lang": "FBD",
+   "decl": "PROGRAM FBD_PRG\nVAR\nEND_VAR",
+   "body": "",
+   "networks": [
+    {
+     "id": "net1",
+     "title": "Teile an Lichtschranke 1 zählen",
+     "nodes": [
+      {
+       "kind": "input",
+       "id": "i1",
+       "x": 20,
+       "y": 40,
+       "expr": "Lightbarrier1"
+      },
+      {
+       "kind": "input",
+       "id": "i2",
+       "x": 20,
+       "y": 70,
+       "expr": "Enable"
+      },
+      {
+       "kind": "box",
+       "id": "b1",
+       "x": 180,
+       "y": 70,
+       "type": "NOT"
+      },
+      {
+       "kind": "input",
+       "id": "i3",
+       "x": 20,
+       "y": 110,
+       "expr": "10"
+      },
+      {
+       "kind": "box",
+       "id": "b2",
+       "x": 330,
+       "y": 20,
+       "type": "CTU",
+       "instance": "Pieces"
+      }
+     ],
+     "wires": [
+      {
+       "from": {
+        "node": "i1",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b2",
+        "pin": "CU"
+       }
+      },
+      {
+       "from": {
+        "node": "i2",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b1",
+        "pin": "IN"
+       }
+      },
+      {
+       "from": {
+        "node": "b1",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b2",
+        "pin": "R"
+       }
+      },
+      {
+       "from": {
+        "node": "i3",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b2",
+        "pin": "PV"
+       }
+      }
+     ]
+    },
+    {
+     "id": "net2",
+     "title": "Förderband: an, bis 10 Teile gezählt sind",
+     "nodes": [
+      {
+       "kind": "input",
+       "id": "i1",
+       "x": 20,
+       "y": 30,
+       "expr": "Enable"
+      },
+      {
+       "kind": "input",
+       "id": "i2",
+       "x": 20,
+       "y": 70,
+       "expr": "Pieces.Q"
+      },
+      {
+       "kind": "box",
+       "id": "b1",
+       "x": 170,
+       "y": 70,
+       "type": "NOT"
+      },
+      {
+       "kind": "box",
+       "id": "b2",
+       "x": 300,
+       "y": 20,
+       "type": "AND"
+      },
+      {
+       "kind": "input",
+       "id": "i3",
+       "x": 300,
+       "y": 110,
+       "expr": "0"
+      },
+      {
+       "kind": "input",
+       "id": "i4",
+       "x": 300,
+       "y": 140,
+       "expr": "600"
+      },
+      {
+       "kind": "box",
+       "id": "b3",
+       "x": 450,
+       "y": 30,
+       "type": "SEL"
+      },
+      {
+       "kind": "output",
+       "id": "o1",
+       "x": 620,
+       "y": 40,
+       "target": "ConveyorPwm"
+      }
+     ],
+     "wires": [
+      {
+       "from": {
+        "node": "i1",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b2",
+        "pin": "IN1"
+       }
+      },
+      {
+       "from": {
+        "node": "i2",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b1",
+        "pin": "IN"
+       }
+      },
+      {
+       "from": {
+        "node": "b1",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b2",
+        "pin": "IN2"
+       }
+      },
+      {
+       "from": {
+        "node": "b2",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b3",
+        "pin": "G"
+       }
+      },
+      {
+       "from": {
+        "node": "i3",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b3",
+        "pin": "IN0"
+       }
+      },
+      {
+       "from": {
+        "node": "i4",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b3",
+        "pin": "IN1"
+       }
+      },
+      {
+       "from": {
+        "node": "b3",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "o1",
+        "pin": "IN"
+       }
+      }
+     ]
+    },
+    {
+     "id": "net3",
+     "title": "Jedes zweite Teil an Lichtschranke 2 ausschleusen",
+     "nodes": [
+      {
+       "kind": "input",
+       "id": "i1",
+       "x": 20,
+       "y": 30,
+       "expr": "Lightbarrier2"
+      },
+      {
+       "kind": "box",
+       "id": "b1",
+       "x": 170,
+       "y": 20,
+       "type": "R_TRIG",
+       "instance": "AtGate"
+      },
+      {
+       "kind": "input",
+       "id": "i2",
+       "x": 20,
+       "y": 100,
+       "expr": "Pieces.CV MOD 2 = 0"
+      },
+      {
+       "kind": "box",
+       "id": "b2",
+       "x": 330,
+       "y": 30,
+       "type": "AND"
+      },
+      {
+       "kind": "input",
+       "id": "i3",
+       "x": 330,
+       "y": 120,
+       "expr": "T#300ms"
+      },
+      {
+       "kind": "box",
+       "id": "b3",
+       "x": 480,
+       "y": 30,
+       "type": "TP",
+       "instance": "Eject"
+      },
+      {
+       "kind": "output",
+       "id": "o1",
+       "x": 650,
+       "y": 40,
+       "target": "Valve1"
+      }
+     ],
+     "wires": [
+      {
+       "from": {
+        "node": "i1",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b1",
+        "pin": "CLK"
+       }
+      },
+      {
+       "from": {
+        "node": "b1",
+        "pin": "Q"
+       },
+       "to": {
+        "node": "b2",
+        "pin": "IN1"
+       }
+      },
+      {
+       "from": {
+        "node": "i2",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b2",
+        "pin": "IN2"
+       }
+      },
+      {
+       "from": {
+        "node": "b2",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b3",
+        "pin": "IN"
+       }
+      },
+      {
+       "from": {
+        "node": "i3",
+        "pin": "OUT"
+       },
+       "to": {
+        "node": "b3",
+        "pin": "PT"
+       }
+      },
+      {
+       "from": {
+        "node": "b3",
+        "pin": "Q"
+       },
+       "to": {
+        "node": "o1",
+        "pin": "IN"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sfc_prg",
+   "name": "SFC_PRG",
+   "kind": "PRG",
+   "lang": "SFC",
+   "decl": "PROGRAM SFC_PRG\nVAR\n    Pieces : INT;\nEND_VAR",
+   "chart": [
+    {
+     "kind": "step",
+     "id": "s278jrh",
+     "name": "Start",
+     "actions": [
+      {
+       "qualifier": "N",
+       "body": "ConveyorPwm := 600"
+      }
+     ]
+    },
+    {
+     "kind": "trans",
+     "id": "s28arbr",
+     "condition": "Lightbarrier1"
+    },
+    {
+     "kind": "step",
+     "id": "s29whxq",
+     "name": "Detect",
+     "actions": []
+    },
+    {
+     "kind": "branch",
+     "id": "s30r6tg",
+     "type": "alt",
+     "branches": [
+      [
+       {
+        "kind": "trans",
+        "id": "s31vzai",
+        "condition": "Lightbarrier2"
+       },
+       {
+        "kind": "step",
+        "id": "s32kf83",
+        "name": "Eject",
+        "actions": [
+         {
+          "qualifier": "N",
+          "body": "Valve1"
+         }
+        ]
+       },
+       {
+        "kind": "trans",
+        "id": "s33r3f4",
+        "condition": "Eject.T >= T#300ms"
+       }
+      ],
+      [
+       {
+        "kind": "trans",
+        "id": "s349l65",
+        "condition": "Detect.T > T#2s"
+       },
+       {
+        "kind": "step",
+        "id": "s35dlga",
+        "name": "Pass",
+        "actions": []
+       },
+       {
+        "kind": "trans",
+        "id": "s36v4fh",
+        "condition": "TRUE"
+       }
+      ]
+     ]
+    },
+    {
+     "kind": "step",
+     "id": "s37npug",
+     "name": "Count",
+     "actions": [
+      {
+       "qualifier": "P",
+       "body": "Pieces := Pieces + 1"
+      }
+     ]
+    },
+    {
+     "kind": "trans",
+     "id": "s38ex4u",
+     "condition": "TRUE"
+    },
+    {
+     "kind": "branch",
+     "id": "s39m1vs",
+     "type": "par",
+     "branches": [
+      [
+       {
+        "kind": "step",
+        "id": "s40hmg4",
+        "name": "Pump",
+        "actions": [
+         {
+          "qualifier": "N",
+          "body": "VacuumPump"
+         }
+        ]
+       },
+       {
+        "kind": "trans",
+        "id": "s413z83",
+        "condition": "Pump.T > T#500ms"
+       },
+       {
+        "kind": "step",
+        "id": "s42l58a",
+        "name": "PumpDone",
+        "actions": []
+       }
+      ],
+      [
+       {
+        "kind": "step",
+        "id": "s431jfr",
+        "name": "Hold",
+        "actions": [
+         {
+          "qualifier": "S",
+          "body": "Valve3"
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "kind": "trans",
+     "id": "s44h4pr",
+     "condition": "TRUE"
+    },
+    {
+     "kind": "step",
+     "id": "s45tz2j",
+     "name": "Release",
+     "actions": [
+      {
+       "qualifier": "R",
+       "body": "Valve3"
+      }
+     ]
+    },
+    {
+     "kind": "trans",
+     "id": "s46cb3k",
+     "condition": "Release.T > T#200ms"
+    },
+    {
+     "kind": "jump",
+     "id": "s47frhr",
+     "target": "Start"
+    }
+   ],
+   "body": ""
+  }
+ ],
+ "tasks": [
+  {
+   "name": "MainTask",
+   "intervalCycles": 1,
+   "programs": [
+    "PLC_PRG"
+   ]
+  }
+ ],
+ "hmi": [
+  {
+   "id": "hmi_main",
+   "name": "Übersicht",
+   "width": 1280,
+   "height": 800,
+   "elements": [
+    {
+     "id": "ex1",
+     "kind": "label",
+     "x": 40,
+     "y": 30,
+     "w": 400,
+     "h": 50,
+     "label": "",
+     "var": "",
+     "text": "Sortieranlage",
+     "fontSize": 30,
+     "color": ""
+    },
+    {
+     "id": "ex2",
+     "kind": "switch",
+     "x": 40,
+     "y": 110,
+     "w": 150,
+     "h": 56,
+     "label": "Anlage",
+     "var": "Enable",
+     "text": "",
+     "color": "#1f9d55"
+    },
+    {
+     "id": "ex3",
+     "kind": "knob",
+     "x": 230,
+     "y": 100,
+     "w": 120,
+     "h": 140,
+     "label": "Stückzahl",
+     "var": "PiecesMax",
+     "min": 0,
+     "max": 30,
+     "step": 1,
+     "unit": "",
+     "decimals": 0,
+     "color": "#2f6fde"
+    },
+    {
+     "id": "ex4",
+     "kind": "digital",
+     "x": 390,
+     "y": 110,
+     "w": 170,
+     "h": 80,
+     "label": "Teile",
+     "var": "PLC_PRG.Pieces.CV",
+     "unit": "",
+     "decimals": 0,
+     "color": "#39ff7a"
+    },
+    {
+     "id": "ex5",
+     "kind": "digital",
+     "x": 590,
+     "y": 110,
+     "w": 170,
+     "h": 80,
+     "label": "Ausgeschleust",
+     "var": "PLC_PRG.Ejected",
+     "unit": "",
+     "decimals": 0,
+     "color": "#39ff7a"
+    },
+    {
+     "id": "ex6",
+     "kind": "led",
+     "x": 800,
+     "y": 110,
+     "w": 110,
+     "h": 80,
+     "label": "Lichtschranke 1",
+     "var": "Lightbarrier1",
+     "color": "green",
+     "blink": false
+    },
+    {
+     "id": "ex7",
+     "kind": "led",
+     "x": 920,
+     "y": 110,
+     "w": 110,
+     "h": 80,
+     "label": "Lichtschranke 2",
+     "var": "Lightbarrier2",
+     "color": "green",
+     "blink": false
+    },
+    {
+     "id": "ex8",
+     "kind": "led",
+     "x": 1040,
+     "y": 110,
+     "w": 90,
+     "h": 80,
+     "label": "Ventil 1",
+     "var": "Valve1",
+     "color": "yellow",
+     "blink": false
+    },
+    {
+     "id": "ex9",
+     "kind": "gauge",
+     "x": 40,
+     "y": 290,
+     "w": 180,
+     "h": 170,
+     "label": "Förderband",
+     "var": "ConveyorPwm",
+     "min": 0,
+     "max": 1000,
+     "unit": "‰",
+     "decimals": 0,
+     "warn": 800,
+     "alarm": 950
+    },
+    {
+     "id": "ex10",
+     "kind": "bar",
+     "x": 250,
+     "y": 280,
+     "w": 70,
+     "h": 190,
+     "label": "Teile",
+     "var": "PLC_PRG.Pieces.CV",
+     "min": 0,
+     "max": 30,
+     "unit": "",
+     "decimals": 0,
+     "color": "#2f9bde"
+    },
+    {
+     "id": "ex11",
+     "kind": "trend",
+     "x": 360,
+     "y": 280,
+     "w": 520,
+     "h": 240,
+     "label": "Verlauf",
+     "var": "",
+     "min": 0,
+     "max": 1000,
+     "span": 30,
+     "decimals": 1,
+     "unit": "",
+     "pens": [
+      {
+       "var": "ConveyorPwm",
+       "color": "#e4572e",
+       "label": "Band ‰"
+      },
+      {
+       "var": "Lightbarrier2",
+       "color": "#2f6fde",
+       "label": "LS 2"
+      }
+     ]
+    },
+    {
+     "id": "ex12",
+     "kind": "alarm",
+     "x": 40,
+     "y": 560,
+     "w": 420,
+     "h": 44,
+     "label": "",
+     "var": "PLC_PRG.Pieces.Q",
+     "text": "Stückzahl erreicht - Anlage steht",
+     "prio": 5,
+     "ackVar": ""
+    }
+   ]
+  }
+ ]
+}

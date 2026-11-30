@@ -4,7 +4,7 @@
 // the same registers as Modbus and OPC UA), and once a second the ESC's diagnostics for the web UI and
 // the register map.
 //
-// SPI by GPIO on the QUADSPI/OCTOSPI lines (rtoos has no driver for either peripheral yet; the same
+// SPI by GPIO on the QUADSPI/OCTOSPI lines (rto5s has no driver for either peripheral yet; the same
 // pins take it later). The thread wakes on the ESC's IRQ where the line is wired (revision 3: EXTI),
 // else it polls every few milliseconds - every event is in the AL event request register.
 #pragma once

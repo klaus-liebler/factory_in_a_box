@@ -2,7 +2,7 @@
 // fetch stub that answers like the firmware (src/auth.cpp).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-	ApiError, changePassword, hasRole, login, logout, passwordProblem, refreshSession, refusalText, session,
+	ApiError, changePassword, hasRole, login, logout, passwordProblem, refreshSession, refusalText, relaxedWarning, session,
 	WS_ERROR_PRESENCE, WS_ERROR_ROLE,
 } from "./auth.ts";
 
@@ -81,5 +81,17 @@ describe("auth", () => {
 		expect(refusalText(WS_ERROR_ROLE)).toMatch(/Rolle/);
 		expect(refusalText(WS_ERROR_PRESENCE)).toMatch(/USB/);
 		expect(refusalText(2)).toBeNull();
+	});
+
+	it("warns in the status bar about relaxed security settings, not about the strict default", () => {
+		const base = { user: "admin", role: "admin", mustChangePassword: false, present: false, via: "lan", idleTimeoutS: 900 } as const;
+		expect(relaxedWarning({ ...base })).toBeNull();
+		expect(relaxedWarning({ ...base, relaxed: { ethernetOpen: false, usbOpen: false, ethernetPresence: false } })).toBeNull();
+		const all = relaxedWarning({ ...base, relaxed: { ethernetOpen: true, usbOpen: true, ethernetPresence: true } });
+		expect(all?.text).toBe("Unsicher: Ethernet und USB offen, SPS-Download übers Netz");
+		expect(all?.title).toMatch(/ohne Anmeldung/);
+		expect(all?.title).toMatch(/Anwesenheit/);
+		expect(relaxedWarning({ ...base, relaxed: { ethernetOpen: false, usbOpen: false, ethernetPresence: true } })?.text).toBe("Unsicher: SPS-Download übers Netz");
+		expect(relaxedWarning({ ...base, relaxed: { ethernetOpen: false, usbOpen: true, ethernetPresence: false } })?.text).toBe("Unsicher: USB offen");
 	});
 });

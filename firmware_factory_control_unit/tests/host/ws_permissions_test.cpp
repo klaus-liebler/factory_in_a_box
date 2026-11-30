@@ -35,6 +35,8 @@ const Row rows[] = {
     {w::plc::NAMESPACE_ID, w::plc::StatusRequest::TYPE_ID, perm::read, "PLC status"},
     {w::plc::NAMESPACE_ID, w::plc::WatchRequest::TYPE_ID, perm::read, "PLC watch"},
     {w::plc::NAMESPACE_ID, w::plc::GetProjectRequest::TYPE_ID, perm::read, "PLC project upload"},
+    {w::plc::NAMESPACE_ID, w::plc::ListProjectsRequest::TYPE_ID, perm::read, "PLC project list"},
+    {w::plc::NAMESPACE_ID, w::plc::DeleteProjectRequest::TYPE_ID, perm::program, "PLC project delete"},
     {w::plc::NAMESPACE_ID, w::plc::ControlRequest::TYPE_ID, perm::program, "PLC run/stop"},
     {w::plc::NAMESPACE_ID, w::plc::WriteRequest::TYPE_ID, perm::program, "PLC online write"},
     {w::plc::NAMESPACE_ID, w::plc::PutProjectRequest::TYPE_ID, perm::program, "PLC project save"},

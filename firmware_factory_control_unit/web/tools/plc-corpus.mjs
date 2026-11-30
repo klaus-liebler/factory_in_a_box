@@ -1,4 +1,4 @@
-// Rewrites rtoos/tests/plc_corpus (images, run plans, traces of the differential tests) and the image
+// Rewrites rto5s/tests/plc_corpus (images, run plans, traces of the differential tests) and the image
 // of the firmware's Renode test (tools/plc-renode) from the current compiler and TypeScript VM:
 // web_packages/plc/src/corpus.test.ts and web/src/plc-fcu/renode-fixture.test.ts with PLC_CORPUS_UPDATE=1.
 import { spawnSync } from "node:child_process";

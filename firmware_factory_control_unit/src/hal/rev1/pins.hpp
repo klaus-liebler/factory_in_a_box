@@ -2,8 +2,8 @@
 // USB-PD by the MCU's own UCPD1 sink (CC lines PB13/PB14); three light barriers, no TMC2209 DIAG
 // lines, no vacuum valve/pump, the LAN9253 EtherCAT on the OCTOSPI1 pins.
 //
-// Console, LED, Ethernet and SD card pins belong to the board package (rtoos boards/fcu). Pins
-// are named by signal: rtoos checks each against ST's pin database at compile time. What this
+// Console, LED, Ethernet and SD card pins belong to the board package (rto5s boards/fcu). Pins
+// are named by signal: rto5s checks each against ST's pin database at compile time. What this
 // revision lacks is std::nullopt.
 #pragma once
 

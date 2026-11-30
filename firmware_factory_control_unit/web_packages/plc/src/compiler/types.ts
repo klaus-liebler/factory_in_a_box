@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The type model of the IEC 61131-3 compiler: elementary types (rtoos/docs/plc.md "Values and
+// The type model of the IEC 61131-3 compiler: elementary types (rto5s/docs/plc.md "Values and
 // types"), derived types, the implicit conversions of IEC 61131-3 Ed. 3 (table 11) and the memory
 // layout. DOM-free.
 import type { Slot } from "../generated/isa.ts";

@@ -132,6 +132,27 @@ export function exampleProject(): Project {
 	};
 }
 
+/** Why `name` cannot name a project file on the device (null: it can) - the rules of the firmware
+ *  (src/plc_project_store.cpp name_problem): 1..40 characters, letters, digits, space, - _ ( ) . - not
+ *  starting or ending with a space or a dot. */
+export function projectFileProblem(name: string): string | null {
+	if (name.length === 0) return "Der Name ist leer";
+	if (name.length > 40) return "Höchstens 40 Zeichen";
+	if (!/^[A-Za-z0-9 _\-().]+$/.test(name)) return "Nur Buchstaben ohne Umlaute, Ziffern, Leerzeichen und - _ ( ) .";
+	if (/^[ .]|[ .]$/.test(name)) return "Nicht mit Leerzeichen oder Punkt beginnen oder enden";
+	return null;
+}
+
+/** A new, empty project: one program in `lang` that MainTask runs. */
+export function emptyProject(name: string, lang: Lang = "ST"): Project {
+	return {
+		format: 1,
+		name,
+		objects: [{ id: "plc_prg", name: "PLC_PRG", kind: "PRG", lang, ...template("PRG", "PLC_PRG", "INT", lang) }],
+		tasks: [{ name: "MainTask", intervalCycles: 1, programs: ["PLC_PRG"] }],
+	};
+}
+
 // ---- new objects -----------------------------------------------------------------------------------------
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 

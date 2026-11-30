@@ -1,5 +1,5 @@
-// The TypeScript PLC VM (vm.ts): the same cases and expected values as rtoos/tests/plc_vm_test.cpp,
-// so both VMs are held to one specification (rtoos/docs/plc.md).
+// The TypeScript PLC VM (vm.ts): the same cases and expected values as rto5s/tests/plc_vm_test.cpp,
+// so both VMs are held to one specification (rto5s/docs/plc.md).
 import { describe, expect, it } from "vitest";
 import { ISA_HASH, ISA_VERSION, Native, Op, Trap } from "./generated/isa.ts";
 import { Hdr, crc32, writeImage, type ImageContents, type ProgramInfo } from "./image.ts";

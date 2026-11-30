@@ -1,10 +1,10 @@
-// Differential tests (rtoos/docs/plc.md "Differential tests"): every corpus program is compiled and
+// Differential tests (rto5s/docs/plc.md "Differential tests"): every corpus program is compiled and
 // run in the TypeScript VM; its image, run plan and trace (state and the whole data segment after
-// every cycle) are the files rtoos/tests/plc_corpus_test.cpp replays in the C++ VM, which must give
+// every cycle) are the files rto5s/tests/plc_corpus_test.cpp replays in the C++ VM, which must give
 // byte-identical traces. The corpus: the hand-written programs in corpus/*.st and 40 random programs
 // from a seeded generator (every type, operator, conversion; traps included).
 //
-// This test fails when the files in rtoos/tests/plc_corpus are not what the current compiler and VM
+// This test fails when the files in rto5s/tests/plc_corpus are not what the current compiler and VM
 // produce; `npm run plc:corpus` rewrites them.
 import fs from "node:fs";
 import path from "node:path";
@@ -17,7 +17,7 @@ import { Hdr, NATIVE_RECORD_SIZE } from "./image.ts";
 import { Vm } from "./vm.ts";
 
 const CORPUS_DIR = path.join(import.meta.dirname, "corpus");
-const OUT_DIR = path.resolve(import.meta.dirname, "../../../rtoos/tests/plc_corpus");
+const OUT_DIR = path.resolve(import.meta.dirname, "../../../rto5s/tests/plc_corpus");
 const UPDATE = process.env.PLC_CORPUS_UPDATE === "1";
 const DATA_CAPACITY = 32 * 1024;
 
@@ -325,7 +325,7 @@ describe("PLC differential corpus", () => {
 	it("has no stale files", () => {
 		const stale = fs.existsSync(OUT_DIR) ? fs.readdirSync(OUT_DIR).filter((f) => !written.has(f) && /\.(img|run|trace)$/.test(f)) : [];
 		if (UPDATE) for (const f of stale) fs.rmSync(path.join(OUT_DIR, f));
-		else expect(stale, "stale files in rtoos/tests/plc_corpus: npm run plc:corpus").toEqual([]);
+		else expect(stale, "stale files in rto5s/tests/plc_corpus: npm run plc:corpus").toEqual([]);
 	});
 
 	it("covers at least 50 programs, traps included", () => {

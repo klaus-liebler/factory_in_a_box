@@ -26,7 +26,7 @@ import "./workspaces/steppers/stepper-lab-app.ts";
 import type { AppShell } from "@klaus-liebler/ui-shell/shell/app-shell.ts";
 import { onWsStateChange, setConnectGuard, startWebSocketClient, wsState } from "./core/ws-client.ts";
 import { logEntries, startLogStore, subscribeLog } from "./core/log-store.ts";
-import { hasRole, logout, refreshSession, type Role, ROLE_LABEL, type Session } from "./core/auth.ts";
+import { hasRole, logout, refreshSession, relaxedWarning, startOfflineSession, type Role, ROLE_LABEL, type Session } from "./core/auth.ts";
 import { showLogin } from "./core/login-view.ts";
 import { system } from "../generated/ws-protocol.ts";
 import { DEVICE_HOSTNAME } from "../generated/build-info.ts";
@@ -34,7 +34,12 @@ import logoSvg from "./assets/factory-control-unit-logo.svg?raw";
 
 const isWarning = (level: number) => level >= system.LogLevel.LOG_WARN;
 
+// "npm run dev:offline": the web UI alone, without a device - no login, no WebSocket; workspaces with a mock
+// backend (e.g. RoArm teaching) work, the others stay empty
+const OFFLINE = import.meta.env.DEV && import.meta.env.MODE === "offline";
+
 async function sessionOrLogin(): Promise<Session> {
+	if (OFFLINE) return startOfflineSession();
 	const s = await refreshSession().catch(() => null);
 	return s && !s.mustChangePassword ? s : showLogin();
 }
@@ -64,6 +69,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 		productName: "Factory Control Unit",
 		logoSvg,
 		hostLabel: `${DEVICE_HOSTNAME}.local`,
+		statusWarning: relaxedWarning(s) ?? undefined,
 		connection: { state: wsState, onChange: (cb) => void onWsStateChange(cb), title: "WebSocket-Verbindung zur Control Unit" },
 		notifications: {
 			initial: () => logEntries().filter((e) => isWarning(e.level)).length,
@@ -76,6 +82,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 			? { name: `ohne Anmeldung · ${ROLE_LABEL[s.role]}${s.present ? " · USB" : ""}`, login: () => void showLogin().then(() => location.reload()) }
 			: { name: `${s.user} · ${ROLE_LABEL[s.role]}${s.present ? " · USB" : ""}`, logout: () => void logout().finally(() => location.reload()) },
 	});
+	if (OFFLINE) return;
 	// a reconnect needs a login: one that expired or was ended elsewhere shows the login again
 	setConnectGuard(async () => {
 		const now = await refreshSession().catch(() => undefined);

@@ -1,10 +1,10 @@
 // I/O pins of FCU revision 3: STM32H743VIT6 (pcb_factory_control_unit, MCU U17). USB-PD by a
-// CH224Q (20 V by CFG1, on I2C3 too but not queried), POWER_GOOD from the eFuse TPS26631 (U14
+// CH224Q (20 V by CFG1; its status read over I2C3), POWER_GOOD from the eFuse TPS26631 (U14
 // PGOOD: open drain, high = output good), robot bus on USART1, I2C3 instead of I2C2, LAN9253
 // EtherCAT on the QUADSPI pins (driven as plain SPI by GPIO: ethercat_test.cpp).
 //
-// Console, LED, Ethernet, SD card and USB pins belong to the board package (rtoos boards/fcu_rev3).
-// Pins are named by signal: rtoos checks each against ST's pin database at compile time. What this
+// Console, LED, Ethernet, SD card and USB pins belong to the board package (rto5s boards/fcu_rev3).
+// Pins are named by signal: rto5s checks each against ST's pin database at compile time. What this
 // revision lacks is std::nullopt.
 #pragma once
 

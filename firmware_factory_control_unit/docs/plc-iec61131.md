@@ -34,7 +34,7 @@ safety PLC (no SIL claim).
 ## 2. Overall architecture
 
 ```
- Browser (TypeScript)                                       FCU (rtoos, C++26)
+ Browser (TypeScript)                                       FCU (rto5s, C++26)
  ┌──────────────────────────────────────────────┐          ┌────────────────────────────────────┐
  │ IDE (lit)                                     │          │ net thread (prio 8)                │
  │  ST editor (CodeMirror 6)                     │  HTTPS   │  /api/plc/*   image, project, cfg  │
@@ -60,9 +60,9 @@ Principles:
 2. **The register map stays the hub.** The PLC reads and writes the same
    `registers` bank as Modbus/OPC UA. `io.cpp` stays the only part that touches the hardware;
    the PLC does not know pins.
-3. **IEC 61131 is an integral part of rtoos and the web UI, not a separate product.**
-   - rtoos (`rtoos/include/rtos/plc/`, `rtoos/src/plc/`): VM, image format, task scheduler, debug
-     core, the opcode table (single source of truth). Generic, host-testable, usable by other rtoos
+3. **IEC 61131 is an integral part of rto5s and the web UI, not a separate product.**
+   - rto5s (`rto5s/include/rtos/plc/`, `rto5s/src/plc/`): VM, image format, task scheduler, debug
+     core, the opcode table (single source of truth). Generic, host-testable, usable by other rto5s
      devices.
    - Firmware (`src/plc.*`): binding to the register map, control source, natives of the FCU library.
    - Web UI (`web_packages/plc/src/`): compiler (in its own DOM-free subfolder `web_packages/plc/src/compiler/`,
@@ -99,7 +99,7 @@ non-preemptive and preemptive scheduling.
 
 **Decision E2: no strict 1:1 mapping of IEC task → RTOS thread, but a fixed thread pool.**
 
-- Why not 1:1: rtoos has no heap at run time. Threads, their stacks and `max_threads`
+- Why not 1:1: rto5s has no heap at run time. Threads, their stacks and `max_threads`
   are fixed when the firmware is compiled, but the IEC tasks only come with the downloaded image.
   1:1 would need either "as many threads as the maximum number of tasks" (every one with its own stack, mostly unused)
   or dynamic threads.
@@ -206,7 +206,7 @@ initialized too). Variables keep their values on STOP→RUN.
 | Code segment (RAM, the image is copied there) | 64 KB | 64 KB | H563 RAM: 265 KB of 576 KB |
 | Data segment (globals, instances, stack) | 32 KB | 32 KB | H743 AXI RAM: 261 KB of 512 KB |
 | VM in flash | ≤ 40 KB | ≤ 40 KB | flash: ~500 KB of 2 MB |
-| Stack per PLC thread | ≤ 4 KB (size from the frames, rtoos rule; the IEC call stack lives in the data segment, not here) | | |
+| Stack per PLC thread | ≤ 4 KB (size from the frames, rto5s rule; the IEC call stack lives in the data segment, not here) | | |
 | Image (maximum) | 96 KB (code + data initial values + tables) | 96 KB | |
 | PLC flash area | 2 × 128 KB at `0x081C'0000` (16 sectors of 8 KB each per slot) | 2 × 128 KB at `0x081C'0000` (the last two 128 KB sectors of bank 2) | |
 
@@ -222,7 +222,8 @@ PLC has to start **without an SD card** too. So the storage is split:
 | What | Where | Why |
 |---|---|---|
 | Image + device configuration (control source, autostart, safe state on halt) | **own internal flash area**, A/B slots | needed for the start; a missing or faulty card must not stop the PLC |
-| Project source (for "Upload from device") | SD card, `/PLC/project.fcuplc.json` | large, not needed for the start |
+| Project source of the program in the flash (for "Öffnen" in another browser and the HMI) | SD card, `/PLC/project.fcuplc.json`, written after every download | large, not needed for the start |
+| The device's project list ("Öffnen", "Speichern", "Speichern unter") | SD card, `/PLC/PROJECTS/<name>.fcuplc.json` (`src/plc_project_store.cpp`) | any number of projects, independent of the program in the flash |
 | RETAIN variables | **postponed** (decision 2026-11-09), see below | written often |
 
 **RETAIN is postponed** (2026-11-09) and must never be written to the internal flash: a variable that
@@ -261,11 +262,11 @@ firmware (2026-11-09).
 - Flow: the net thread only receives the upload into a RAM staging buffer, namely the PLC's own
   code+data segments, which are unused in STOP (hence the 96 KB maximum). Erasing and programming are done by the
   PLC thread (in STOP anyway) in bounded steps; an H743 sector erase (128 KB)
-  takes a long time, the net thread must not be blocked by it (rtoos fairness rule). The upload is
+  takes a long time, the net thread must not be blocked by it (rto5s fairness rule). The upload is
   answered only after the commit or with an error.
 
 **SD card:** FileX belongs to the `io` thread (like the missions); the PLC asks for reads/writes
-through requests to `io`. Without a card: the PLC runs; "Upload from device" is not available
+through requests to `io`. Without a card: the PLC runs; the device's projects are not available
 (the IDE says so); RETAIN variables start with their initial values, with a warning in the log and
 a status bit.
 
@@ -493,12 +494,12 @@ Behavior:
   RUN is commanded explicitly. The switch is logged and persisted (startup mode).
 - **Forcing** in debug mode overrides the PLC's output image, never the switch.
 
-Implementation in rtoos: `RegisterBank` gets an optional **write filter** next to the `WriteHook`
+Implementation in rto5s: `RegisterBank` gets an optional **write filter** next to the `WriteHook`
 (`bool permit(start, count)`, consulted under the guard before a protocol write); the Modbus server
 returns the exception on `false`, the OPC UA register binding `Bad_NotWritable`. The terminal writes
 like a protocol (`write()`) and reports the refusal. The PLC writes its outputs with
 `set_holdings_notified` (no filter, but the write hook sees the commands, e.g. the WS2812 pixels); the
-I/O thread's own values (`set_holding`) stay unfiltered. Host test in rtoos for both protocols.
+I/O thread's own values (`set_holding`) stay unfiltered. Host test in rto5s for both protocols.
 
 ### 6.3 Register classes: output, command, parameter
 
@@ -565,16 +566,16 @@ device").
   (PC, SP, frame chain) lives in the VM struct, not on the C stack.
 - Reentrant: `Vm` (shared: code, data, natives, breakpoints) and `ExecutionContext` (per IEC
   task: PC, SP, frame chain, stack area) are separate; no static state in the VM.
-- The opcode table (name, number, operands, stack effect) lives in rtoos (`rtoos/include/rtos/plc/`)
+- The opcode table (name, number, operands, stack effect) lives in rto5s (`rto5s/include/rtos/plc/`)
   and is the single source for: C++ dispatch, TS VM, TS assembler/disassembler, ISA documentation.
-  rtoos generates the TS file with a Python tool (as in `rtoos/tools`) to `web_packages/plc/src/generated/`;
+  rto5s generates the TS file with a Python tool (as in `rto5s/tools`) to `web_packages/plc/src/generated/`;
   a test checks both sides against the same table version (ISA version in the image header).
 
 ## 9. Compiler (TypeScript)
 
 Part of the web UI in `web_packages/plc/src/compiler/` (decided, F6). It is DOM-free (enforced by its own
 `tsconfig` without `lib: dom` for that folder), so it runs in the IDE, in vitest and in Node
-(e.g. for the differential tests with the rtoos host VM).
+(e.g. for the differential tests with the rto5s host VM).
 
 Pipeline:
 
@@ -683,7 +684,8 @@ statistics.
 - *Simulation*: the program runs in the TS VM in the browser; the I/O view becomes editable (set inputs
   by hand), outputs are only shown. Same operation as online; no device needed, ideal
   for teaching.
-- Project: autosave in IndexedDB, export/import as a file, upload/download from the device.
+- Project: autosave on every change in the browser's `localStorage` (key `fcu.plc.project`), export/import
+  as a file, new/open/save/save as on the device's SD card ([§10.4](#104-device-interface-websocket)).
 - Keyboard shortcuts based on CODESYS (F9 breakpoint, F10 step over, F8 step into …) where the
   browser allows it; keys the browser keeps or that collide (F5 reload, F11
   full screen, Shift+F10 context menu …) get alternatives. The final assignment is tested in the
@@ -745,17 +747,32 @@ The web UI talks to the firmware over binary WebSockets only (project decision: 
 | `WriteRequest` | PLC thread | up to 64 bytes into the data segment between two cycles (prepared values) |
 
 The chunks keep every message under the server's 1280 bytes; flash work runs in the PLC thread, so the
-network thread never waits for an erase (rtoos fairness rule).
+network thread never waits for an erase (rto5s fairness rule).
 
 | Message | Answered by | Content |
 |---|---|---|
-| `PutProjectRequest` | I/O thread (owns the SD card) | a chunk of up to 1 KB of the project JSON; offset 0 starts, the last chunk replaces `/PLC/project.fcuplc.json` (written as `/PLC/project.tmp`, renamed when complete: a power loss keeps the old or the new project); at most 512 KB |
-| `GetProjectRequest` | I/O thread | a chunk of the stored project from `offset`, with its total size; "no SD card", "no project stored" as message |
+| `PutProjectRequest` | I/O thread (owns the SD card) | `name` and a chunk of up to 1 KB of the project JSON; offset 0 starts, the last chunk replaces the project (written as `.tmp`, renamed when complete: a power loss keeps the old or the new project); at most 512 KB. `name` "": the source of the program, `/PLC/project.fcuplc.json`; otherwise `/PLC/PROJECTS/<name>.fcuplc.json` (1..40 characters: letters, digits, space, `- _ ( ) .`, not starting or ending with a space or a dot) |
+| `GetProjectRequest` | I/O thread | a chunk of the stored project `name` from `offset`, with its total size; "no SD card", "no project stored", "no such project" as message |
+| `ListProjectsRequest` | I/O thread | the project list (name, size), 16 per page from `start`, with the total; the program's source is not in it |
+| `DeleteProjectRequest` | I/O thread | deletes a project of the list (not the program's source) |
 
-The IDE stores the project after every successful download ("Laden"; a missing card is only a warning:
-the program runs without it) and loads it with "Vom Gerät", saying whether it is the state of the
-program on the device (project hash). Card handling (mount, retry every 5 s, a lost card) is shared
-with the RoArm missions (`src/sd_card.hpp`).
+The IDE (ribbon "Projekt", group "Datei"):
+
+- **Neu**: an empty project, its main program `PLC_PRG` in ST, FBD or SFC, and its name.
+- **Öffnen**: a list dialog with the source of the program on the device, the device's projects (with
+  size; deletable there) and the examples (`web_packages/plc/src/ide/examples.ts`: Sortieranlage,
+  Blinki in SFC, Building with the VDI 3814 blocks in FBD and an operating page). Opening the program's
+  source says whether it is the program on the device (project hash).
+- **Speichern** stores the project on the device under its name (the project name is the file name);
+  **Speichern unter** asks for a new name (and before replacing another project). Both need the FCU
+  connected; without it "Exportieren" keeps a copy as a file.
+- Replacing a project with changes since it was opened or saved asks first.
+- After every successful download ("Laden") the IDE stores the project as the program's source (a
+  missing card is only a warning: the program runs without it); the HMI loads its pages from there.
+
+Card handling (mount, retry every 5 s, a lost card) is shared with the RoArm missions
+(`src/sd_card.hpp`); the directory search of the project list sets FileX's default directory back to
+the missions' afterwards (host test `tests/host/plc_project_store_test.cpp`).
 
 **I/O check at the commit:** the image's `ioMapHash` must equal `register_map::map_hash`, a CRC-32 the
 register generator computes over the map's layout (bank, address, width, name, signedness, bool, class
@@ -794,10 +811,10 @@ Per the project rules (CLAUDE.md, regression tests binding):
 |---|---|---|
 | Compiler | `web_packages/plc/src/compiler`, vitest | parser (positive/negative), semantics errors, golden images, debug mapping |
 | TS VM | `web_packages/plc/src`, vitest | ISA tests per opcode, standard library |
-| **Differential** | rtoos host test + vitest | shared test corpus `plc-corpus/*.st` with input sequences; the TS VM and C++ VM must produce byte-identical traces (variable values per cycle) |
-| C++ VM | rtoos `ctest --preset host` | ISA, bounds/budget/error stops, breakpoint/step, image checks (corrupt CRC, wrong I/O hash, unknown native) |
-| Runtime on the target | rtoos self-test in QEMU + Renode (`arm`, `arm-h743`) | thread, cycle coupling, overrun detection, measured VM speed (instructions, not cycles: the emulators only count instructions) |
-| Write filter | rtoos host test | Modbus exception and OPC UA Bad_NotWritable in IEC mode, reading allowed |
+| **Differential** | rto5s host test + vitest | shared test corpus `plc-corpus/*.st` with input sequences; the TS VM and C++ VM must produce byte-identical traces (variable values per cycle) |
+| C++ VM | rto5s `ctest --preset host` | ISA, bounds/budget/error stops, breakpoint/step, image checks (corrupt CRC, wrong I/O hash, unknown native) |
+| Runtime on the target | rto5s self-test in QEMU + Renode (`arm`, `arm-h743`) | thread, cycle coupling, overrun detection, measured VM speed (instructions, not cycles: the emulators only count instructions) |
+| Write filter | rto5s host test | Modbus exception and OPC UA Bad_NotWritable in IEC mode, reading allowed |
 | IDE | `web/` vitest | editor models, FBD/SFC → AST, debug protocol (mocked WS) |
 | Hardware | FCU rev 2 + rev 3 | download, RUN, switch with real valves/PWM, breakpoint with running steppers, power cycle with autostart |
 
@@ -810,7 +827,7 @@ Each phase ends with something usable and tested; hardware verification where ha
 | Phase | Content | Done when |
 |---|---|---|
 | **P0** | this specification, review, open questions answered | spec "accepted" |
-| **P1** | ISA document + opcode table/generator; compiler ST (types, `PLC_PRG` + standard library without strings, internally already multi-POU with namespaces); TS VM; C++ VM in rtoos (host) | the differential test corpus (≥ 50 programs) runs the same on both VMs |
+| **P1** | ISA document + opcode table/generator; compiler ST (types, `PLC_PRG` + standard library without strings, internally already multi-POU with namespaces); TS VM; C++ VM in rto5s (host) | the differential test corpus (≥ 50 programs) runs the same on both VMs |
 | **P2** | runtime in the firmware: PLC thread (pool with 1 thread), process image, register classes (E5), write filter, control source switch incl. RoArm, flash A/B slots + project on the SD card (E3), autostart, RUN/STOP, status registers, terminal command `plc`; clickable GUI mockup reviewed; minimal IDE (project tree, `PLC_PRG` in ST, build, connect, download, state) | traffic light/sorting example in ST runs on rev 2 and rev 3; also after a power cycle without network, browser **and SD card**; power cut during the download leaves the old program; Modbus write in IEC mode answered with 0x02 |
 | **P3** | debugging: online workflow, inline values, watch lists, prepared values write/force, breakpoints, single step, call stack, debug lease; simulation in the browser | step through `PLC_PRG` on the HW, forced values in the register panel |
 | **P4** | several POUs: PRG/FB/FUN/DUT/GVL in the project, "Add object" dialog, declaration table ↔ text, renaming with references, cross references, FB instance selection online | sorting example split into FB + PRG + GVL, debuggable |
@@ -821,12 +838,12 @@ Each phase ends with something usable and tested; hardware verification where ha
 
 P1 can be developed entirely without hardware (host + browser).
 
-**P1 result (2026-11-09).** Instruction set: `rtoos/tools/plc_isa.py` (155 opcodes), documented with the image format and
-the verifier in `rtoos/docs/plc.md`. C++ VM: `rtoos/src/plc/vm.cpp` (~13.5 KB on the Cortex-M33/M7). TypeScript:
+**P1 result (2026-11-09).** Instruction set: `rto5s/tools/plc_isa.py` (155 opcodes), documented with the image format and
+the verifier in `rto5s/docs/plc.md`. C++ VM: `rto5s/src/plc/vm.cpp` (~13.5 KB on the Cortex-M33/M7). TypeScript:
 `web_packages/plc/src/` (compiler in `compiler/`, VM `vm.ts`, image writer `image.ts`). Tests: 29 C++ and 26 TypeScript VM tests
 with the same cases, 37 compiler tests, and the differential corpus of 66 programs (26 written by hand in
 `web_packages/plc/src/corpus/`, 40 from a seeded random generator) whose traces the C++ VM reproduces byte for byte
-(`npm run plc:corpus` regenerates `rtoos/tests/plc_corpus/`). A deliberately broken rounding in the C++ VM makes the
+(`npm run plc:corpus` regenerates `rto5s/tests/plc_corpus/`). A deliberately broken rounding in the C++ VM makes the
 corpus fail, so it does detect differences. STRING is not implemented (P7).
 
 Namespaces (done 2026-11-09, IEC 61131-3 Ed. 3, 6.9; the base for the libraries of P7):
@@ -861,10 +878,11 @@ emulator: Error 3). The terminal command `plc`: without arguments the state (rea
 stop | reset warm|cold | source fieldbus|iec | autostart on|off` go to the PLC thread as a request -
 they may write the flash journal, the I/O thread that runs the terminal does not wait for that - and the
 PLC thread logs the result (Renode: state, refused arguments, source and autostart through the log).
-The project source on the SD card ("Vom Gerät", [§10.4](#104-device-interface-websocket)), Renode-tested on both
+The project source on the SD card ([§10.4](#104-device-interface-websocket)), Renode-tested on both
 revisions with a FAT16 card image: none at first, stored in chunks, read back the same, a chunk out of
-order refused, still there after a reset. This test exposed a TCP bug in rtoos (a segment held by the
-TX DMA used up all retransmissions within 100 ms; fixed in rtoos f2c5d57). `FCU_StepperMoveAbsolute`
+order refused, still there after a reset; the project list: stored under names, listed with sizes, read
+by name, a bad name refused, deleted, the program's source untouched. This test exposed a TCP bug in rto5s (a segment held by the
+TX DMA used up all retransmissions within 100 ms; fixed in rto5s f2c5d57). `FCU_StepperMoveAbsolute`
 (tests against the firmware's copy rules; Renode rev 3: an unreferenced axis gives ErrorID 1, the target
 untouched); `FCU_Ws2812` dropped, `FCU_Log` moved to P7 ([§5.6](#56-fcu-library)). Still open in P2: the
 hardware test on the boards.
@@ -891,8 +909,8 @@ itself; STOP from HALTED abandons the cycle. IDE: a click on a line number sets 
 lines where a statement begins), the halted line is marked, Weiter/F5, Prozedurschritt/F10,
 Einzelschritt/F11, Rücksprung/Shift+F11, the "Aufrufliste" tab.
 
-On the FCU (rtoos ff2d7e7, tested on the STM32H743 only): the image carries a **statement table**
-(the code offsets where a statement begins, header 88 bytes, rtoos docs/plc.md), so the device steps by
+On the FCU (rto5s ff2d7e7, tested on the STM32H743 only): the image carries a **statement table**
+(the code offsets where a statement begins, header 88 bytes, rto5s docs/plc.md), so the device steps by
 itself; the C++ VM halts and resumes like the TypeScript one (corpus: halting before every statement
 leaves every trace byte-identical). `BreakpointsRequest` (up to 64 offsets; takes the debug lease),
 `ControlRequest` Continue/StepInto/StepOver/StepOut, `HaltRequest` (pc and the call chain; the IDE builds
@@ -1068,7 +1086,7 @@ Review round 1 (2026-11-08):
 | F2 | Who may switch the control source? | web UI and terminal only; read-only over Modbus/OPC UA, RUN/STOP too | [§6.2](#62-control-source-switch) |
 | F3 | Modbus exception on a blocked write | 0x02 ILLEGAL DATA ADDRESS | [§6.2](#62-control-source-switch) |
 | F5 | RoArm part of the switch? | yes: no teach mode in IEC mode, missions through `FCU_RoArmRunMission` | [§6.2](#62-control-source-switch), [§5.6](#56-fcu-library) |
-| F6 | Where do the compiler/IDE live? | not a separate package: `web_packages/plc/src/` (compiler in `web_packages/plc/src/compiler/`), VM in rtoos | [§2](#2-overall-architecture), [§9](#9-compiler-typescript) |
+| F6 | Where do the compiler/IDE live? | not a separate package: `web_packages/plc/src/` (compiler in `web_packages/plc/src/compiler/`), VM in rto5s | [§2](#2-overall-architecture), [§9](#9-compiler-typescript) |
 
 Review round 2 (2026-11-08):
 

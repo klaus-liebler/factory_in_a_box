@@ -6,11 +6,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:offline": "vite --mode offline",
     "build": "vite build",
     "build:analyze": "vite build --mode analyze",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "plc:corpus": "node tools/plc-corpus.mjs"
+    "plc:corpus": "node tools/plc-corpus.mjs",
+    "plc:demo": "node tools/plc-demo.mjs"
   },
   "dependencies": {
     "lit": "^3.3.2",

@@ -21,7 +21,7 @@ public sealed class BoardDefaultsOptions : IBoardDefaultsOptions
 public sealed class WebAuthOptions
 {
     public bool ForceRecreateOneTimeWebUiPassword { get; set; } = false;
-    /// About 170 ms on the STM32H563 at 250 MHz (rtoos authbench: 7000 instructions per iteration).
+    /// About 170 ms on the STM32H563 at 250 MHz (rto5s authbench: 7000 instructions per iteration).
     public int Pbkdf2Iterations { get; set; } = 6000;
     public int PasswordLength { get; set; } = 16;
     public string AdminUser { get; set; } = "admin";
@@ -30,6 +30,10 @@ public sealed class WebAuthOptions
     /// accounts; the default) or "Open" (Programmer without login; accounts and terminal still need
     /// an admin login; USB-NCM still counts as physical presence). Missing keys stay OneTimePassword.
     public Dictionary<string, string> Modes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// Ethernet counts as physical presence too (docs/security.md "Physical presence"): PLC download,
+    /// forcing and password resets over the network. Default false: only USB-NCM proves presence. For a
+    /// lab, a demo and the Renode emulation (no USB to a PC there).
+    public bool PresenceViaEthernet { get; set; } = false;
 
     public static readonly string[] Interfaces = ["Ethernet", "UsbNcm"];
 

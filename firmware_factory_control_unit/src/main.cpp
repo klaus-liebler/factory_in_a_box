@@ -1,4 +1,4 @@
-// Factory Control Unit firmware on rtoos.
+// Factory Control Unit firmware on rto5s.
 //
 // Boot (I/O thread): reset cause, identity check, banner -> supply gate (INA226, USB-PD) ->
 // power consumers (pins, buses, sensors, drivers) -> network thread -> I/O cycle every 50 ms.

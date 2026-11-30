@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCU Anlage (Renode)</title>
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #ffffff; --text: #1d2530; --muted: #66707d; --line: #dfe3ea;
+    --accent: #2563eb; --on: #16a34a; --off: #c7ccd4; --warn: #d97706; --danger: #dc2626;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #11151b; --card: #1a2029; --text: #e5e9ef; --muted: #8b95a3; --line: #2a323d;
+            --accent: #5b8def; --on: #22c55e; --off: #3a434f; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+         font: 14px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  h1 { font-size: 20px; margin: 0; }
+  .status { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--off); color: #fff; }
+  .status.ok { background: var(--on); }
+  .hint { color: var(--muted); font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0;
+         border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .lamp { width: 16px; height: 16px; border-radius: 50%; background: var(--off); flex: none;
+          box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .lamp.on { background: var(--on); box-shadow: 0 0 8px var(--on); }
+  .label { flex: 1; }
+  .value { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 64px; text-align: right; }
+  .bar { position: relative; height: 10px; border-radius: 5px; background: var(--off); overflow: hidden; flex: 1; }
+  .bar > i { position: absolute; inset: 0 auto 0 0; background: var(--accent); width: 0; transition: width .25s; }
+  .axis { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .axis:last-child { border-bottom: 0; }
+  .track { position: relative; height: 26px; margin-top: 6px; border-radius: 6px; background: var(--off); }
+  .track .stop { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--muted); border-radius: 6px 0 0 6px; }
+  .track .stop.hit { background: var(--warn); }
+  .track .car { position: absolute; top: 3px; width: 20px; height: 20px; border-radius: 4px; background: var(--accent);
+                transform: translateX(-10px); transition: left .3s linear; }
+  .track .car.moving { box-shadow: 0 0 0 3px rgba(37,99,235,.25); }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .tag { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.active { border-color: var(--accent); color: var(--accent); }
+  .leds { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 0; }
+  .led { width: 26px; height: 26px; border-radius: 50%; background: #000; border: 1px solid var(--line); }
+  label.switch { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+  select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); font: inherit; }
+  input[type=number] { width: 84px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+                       background: var(--card); color: var(--text); font: inherit; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  input[type=color] { width: 44px; height: 28px; border: 1px solid var(--line); border-radius: 6px; background: none; }
+  .console { grid-column: 1 / -1; }
+  pre { margin: 0; max-height: 260px; overflow: auto; font: 12px/1.35 Consolas, "Cascadia Mono", monospace;
+        color: var(--muted); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FCU Revision 3 · Anlage</h1>
+  <span id="status" class="status">verbinde …</span>
+  <span class="hint">Renode-Emulation. Aktoren zeigen, was die Firmware ansteuert; Sensoren stellt man hier ein.</span>
+</header>
+
+<div class="grid">
+  <section>
+    <h2>Pneumatik</h2>
+    <div id="outputs"></div>
+  </section>
+
+  <section>
+    <h2>Antriebe</h2>
+    <div class="row"><span class="label">Förderband</span><div class="bar"><i id="conveyor"></i></div><span class="value" id="conveyorV">0 %</span></div>
+    <div class="row"><span class="label">Kompressor</span><div class="bar"><i id="compressor"></i></div><span class="value" id="compressorV">0 %</span></div>
+    <div id="axes"></div>
+  </section>
+
+  <section>
+    <h2>Licht</h2>
+    <div class="hint">WS2812-Streifen (8 LEDs)</div>
+    <div class="leds" id="strip"></div>
+    <div class="row"><span class="label">WS2812-Einzel-LED</span><div class="led" id="single"></div></div>
+    <div class="row"><span class="label">Info-LED (LED_INFO)</span><span class="lamp" id="ledinfo"></span></div>
+  </section>
+
+  <section>
+    <h2>Sensoren: binär</h2>
+    <div class="row"><label class="switch"><input type="checkbox" data-key="barrier1"> Lichtschranke 1 unterbrochen</label></div>
+    <div class="row"><label class="switch"><input type="checkbox" data-key="barrier2"> Lichtschranke 2 unterbrochen</label></div>
+    <div class="row"><label class="switch"><input type="checkbox" data-key="gpio1"> GPIO 1 (J30) aktiv</label></div>
+    <div class="row"><label class="switch"><input type="checkbox" data-key="gpio2"> GPIO 2 (J31) aktiv</label></div>
+    <div class="row"><label class="switch"><input type="checkbox" data-key="power_good"> Power Good (eFuse)</label></div>
+  </section>
+
+  <section>
+    <h2>Sensoren: analog</h2>
+    <div id="analog"></div>
+    <div class="row"><span class="label">Farbsensor</span><input type="color" data-key="color"></div>
+  </section>
+
+  <section>
+    <h2>USB-Netzteil (CH224Q)</h2>
+    <div class="row"><span class="label">Ladeprotokoll</span>
+      <select data-key="pd_protocol">
+        <option value="pd">USB-PD</option><option value="pd_epr">USB-PD EPR (&gt; 100 W)</option>
+        <option value="qc3">Quick Charge 3</option><option value="qc2">Quick Charge 2</option>
+        <option value="bc">BC 1.2</option><option value="none">keines</option>
+      </select></div>
+    <div id="pd"></div>
+    <div class="hint">Die Busspannung (INA226) stellt man unter „Sensoren: analog“ ein.</div>
+  </section>
+
+  <section class="console">
+    <h2>Firmware-Konsole</h2>
+    <pre id="console"></pre>
+  </section>
+</div>
+
+<script>
+const OUTPUT_LABELS = { valve1: "Ventil 1", valve2: "Ventil 2", valve3: "Ventil 3",
+                        vacuum_valve: "Vakuumventil", vacuum_pump: "Vakuumpumpe" };
+const ANALOG = [
+  { key: "pressure", label: "Druck (Rohwert)", min: 0, max: 4095, step: 1, unit: "" },
+  { key: "cpu_temp", label: "CPU-Temperatur", min: 0, max: 100, step: 1, unit: "°C" },
+  { key: "scale", label: "Waage (HX711-Code)", min: -100000, max: 1000000, step: 1000, unit: "" },
+  { key: "tof1", label: "Abstand ToF 1", min: 0, max: 2000, step: 1, unit: "mm" },
+  { key: "tof2", label: "Abstand ToF 2", min: 0, max: 2000, step: 1, unit: "mm" },
+  { key: "tof3", label: "Abstand ToF 3", min: 0, max: 2000, step: 1, unit: "mm" },
+  { key: "supply_mv", label: "Versorgung", min: 0, max: 26000, step: 100, unit: "mV" },
+  { key: "current_ma", label: "Strom", min: 0, max: 5000, step: 10, unit: "mA" },
+];
+const $ = (id) => document.getElementById(id);
+let initialized = false;
+const axisMax = [0, 0];
+
+function send(key, value) {
+  fetch("/api/set", { method: "POST", headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ key, value }) });
+}
+
+function buildAnalog() {
+  const box = $("analog");
+  for (const a of [...ANALOG, { key: "pd_current_ma", label: "PD-Vertragsstrom", min: 0, max: 5000, step: 50, unit: "mA", box: "pd" }]) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `<span class="label">${a.label}</span>
+      <input type="range" min="${a.min}" max="${a.max}" step="${a.step}" data-key="${a.key}">
+      <input type="number" min="${a.min}" max="${a.max}" step="${a.step}" data-num="${a.key}">
+      <span class="hint">${a.unit}</span>`;
+    (a.box ? $(a.box) : box).append(row);
+    const range = row.querySelector("input[type=range]"), num = row.querySelector("input[type=number]");
+    range.addEventListener("input", () => { num.value = range.value; });
+    range.addEventListener("change", () => send(a.key, Number(range.value)));
+    num.addEventListener("change", () => { range.value = num.value; send(a.key, Number(num.value)); });
+  }
+  document.querySelectorAll("input[type=checkbox][data-key]").forEach((c) =>
+    c.addEventListener("change", () => send(c.dataset.key, c.checked)));
+  document.querySelector("input[type=color]").addEventListener("change", (e) => send("color", e.target.value));
+  document.querySelector("select[data-key=pd_protocol]").addEventListener("change", (e) => send("pd_protocol", e.target.value));
+}
+
+function initSensors(sensors) {
+  for (const [key, value] of Object.entries(sensors)) {
+    document.querySelectorAll(`[data-key="${key}"], [data-num="${key}"]`).forEach((el) => {
+      if (el.type === "checkbox") el.checked = !!value; else el.value = value;
+    });
+  }
+}
+
+function render(s) {
+  $("status").textContent = s.ready ? "verbunden" : (s.error ? "Fehler: " + s.error : "wartet auf Renode …");
+  $("status").className = "status" + (s.ready ? " ok" : "");
+  if (s.console) $("console").textContent = s.console.join("\n");
+  if (!s.ready) return;
+  if (!initialized) { initSensors(s.sensors); initialized = true; }
+
+  $("outputs").innerHTML = Object.entries(OUTPUT_LABELS).map(([k, label]) =>
+    `<div class="row"><span class="lamp ${s.outputs[k] ? "on" : ""}"></span><span class="label">${label}</span>
+     <span class="value">${s.outputs[k] ? "an" : "aus"}</span></div>`).join("");
+  $("ledinfo").className = "lamp" + (s.outputs.led_info ? " on" : "");
+  for (const k of ["conveyor", "compressor"]) {
+    $(k).style.width = (s[k] * 100).toFixed(1) + "%";
+    $(k + "V").textContent = (s[k] * 100).toFixed(0) + " %";
+  }
+
+  $("axes").innerHTML = s.axes.map((a, i) => {
+    axisMax[i] = Math.max(axisMax[i], a.position, 3200);
+    const left = Math.max(0, Math.min(100, (a.position / axisMax[i]) * 100));
+    return `<div class="axis">
+      <div class="row" style="border:0;padding:0"><span class="label">Achse ${i + 1} ${i === 0 ? "(Sortierer)" : "(Aufzug)"}</span>
+        <span class="value">${a.position} µSchritte (1/${a.microsteps})</span></div>
+      <div class="track"><span class="stop ${a.end_stop ? "hit" : ""}"></span>
+        <span class="car ${a.moving ? "moving" : ""}" style="left:calc(${left}% * 0.96 + 2%)"></span></div>
+      <div class="tags"><span class="tag ${a.moving ? "active" : ""}">fährt</span>
+        <span class="tag ${a.end_stop ? "active" : ""}">am Endanschlag</span>
+        <span class="tag ${s.drivers_enabled ? "active" : ""}">Treiber an</span></div></div>`;
+  }).join("");
+
+  $("strip").innerHTML = (s.strip.length ? s.strip : Array(8).fill("#000000"))
+    .map((c) => `<span class="led" style="background:${c};box-shadow:0 0 10px ${c}"></span>`).join("");
+  const one = s.single[0] || "#000000";
+  $("single").style.background = one;
+  $("single").style.boxShadow = `0 0 10px ${one}`;
+}
+
+async function loop() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    render(await r.json());
+  } catch {
+    $("status").textContent = "keine Verbindung zum Skript";
+    $("status").className = "status";
+  }
+  setTimeout(loop, 400);
+}
+buildAnalog();
+loop();
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // Simulated SD card for the host tests: implements src/sd_card.hpp (fcu::sd) over a FileX RAM disk
-// (rtos::storage::FileXMedia, like rtoos' filex_media_test) instead of SDMMC + rtos::storage::SdCard.
+// (rtos::storage::FileXMedia, like rto5s' filex_media_test) instead of SDMMC + rtos::storage::SdCard.
 // The test controls the card through fcu::sd::sim.
 //
 // Differences to src/sd_card.cpp: no "at most every 5 s" retry throttling (mount() tries at every

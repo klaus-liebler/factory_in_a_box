@@ -1,5 +1,5 @@
 // The stepper test bench's logic without the DOM (stepper-lab-app.ts): what the TMC2209 status
-// registers say, and the speed profile of a move as the firmware runs it (rtoos ProfileStepper:
+// registers say, and the speed profile of a move as the firmware runs it (rto5s ProfileStepper:
 // the same formulas). TMC2209 datasheet rev. 1.09.
 
 export const TMC_CLOCK_HZ = 12_000_000;  // internal oscillator
@@ -106,7 +106,7 @@ export function moveCurve(p: MoveProfile, n: number, points = 300): { t: number;
 	return out;
 }
 
-/** What the firmware refuses (rtoos ProfileStepper::configure with a 1 MHz step timer): null if fine. */
+/** What the firmware refuses (rto5s ProfileStepper::configure with a 1 MHz step timer): null if fine. */
 export function profileProblem(p: MoveProfile, tickHz = 1_000_000, maxTicks = 0xffff): string | null {
 	if (!(p.startHz > 0) || p.cruiseHz < p.startHz) return "Startfrequenz > 0 und ≤ Zielfrequenz";
 	if (!(p.accel > 0)) return "Beschleunigung > 0";

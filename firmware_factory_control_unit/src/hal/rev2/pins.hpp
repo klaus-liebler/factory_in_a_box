@@ -3,8 +3,8 @@
 // in board_early_init()): the former CC/DB pins carry UEXT_CS (PB13), VACUUM_VALVE (PB14),
 // POWER_GOOD (PA9) and CURRENT ALERT (PC9).
 //
-// Console, LED, Ethernet and SD card pins belong to the board package (rtoos boards/fcu). Pins
-// are named by signal: rtoos checks each against ST's pin database at compile time. What this
+// Console, LED, Ethernet and SD card pins belong to the board package (rto5s boards/fcu). Pins
+// are named by signal: rto5s checks each against ST's pin database at compile time. What this
 // revision lacks is std::nullopt.
 #pragma once
 

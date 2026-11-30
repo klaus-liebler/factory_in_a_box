@@ -1,5 +1,5 @@
 // The FCU's EtherCAT configuration (src/ethercat.cpp): the SII image the slave answers the master's
-// EEPROM reads with, and the CoE object dictionary - the rtoos standard objects (identity, PDO
+// EEPROM reads with, and the CoE object dictionary - the rto5s standard objects (identity, PDO
 // assignment, ...) joined with the register map's objects (generated register_map_ethercat.hpp,
 // which also holds the identity and the process RAM layout - the ESI is generated from the same
 // options, so SII, dictionary and ESI agree). Pure and constexpr: tests/host/ethercat_config_test.cpp.

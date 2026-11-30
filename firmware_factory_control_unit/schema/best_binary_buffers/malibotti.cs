@@ -8,7 +8,7 @@ namespace malibotti;
 //
 // Each message is the BestBinaryBuffers encoding as on the WebSocket - namespace id and type id
 // (2 bytes each, little endian), then the fields - framed for the byte stream by rtos::serial
-// (rtoos/include/rtos/serial/frame.hpp): COBS(message | CRC-16/CCITT-FALSE little endian) 0x00.
+// (rto5s/include/rtos/serial/frame.hpp): COBS(message | CRC-16/CCITT-FALSE little endian) 0x00.
 // A receiver throws away garbled frames and finds the next one at the next 0x00.
 //
 // The exchange (docs/malibotti-uart.md):

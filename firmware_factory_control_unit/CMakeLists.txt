@@ -1,4 +1,4 @@
-# Factory Control Unit firmware on rtoos (GCC 16, C++26): STM32H563 (hardware revisions 1/2),
+# Factory Control Unit firmware on rto5s (GCC 16, C++26): STM32H563 (hardware revisions 1/2),
 # STM32H743 (revision 3).
 #
 #   cmake --preset rev3             (or rev1, rev2; rev1-debug, rev2-debug, rev3-debug)
@@ -6,7 +6,7 @@
 #
 # Each board revision has its HAL in src/hal/<revision> (the preset's revision = the directory
 # name, FCU_HAL): mcu.h, pins.hpp, peripherals.hpp, its own sources, and hal.cmake, which sets
-# the chip and rtoos's board revision before project() - the toolchain's CPU flags follow it.
+# the chip and rto5s's board revision before project() - the toolchain's CPU flags follow it.
 #
 # The builder (builder/, docs/build-process.md) provides what the firmware embeds:
 #   build/assets/   certificates and keys of the board (device_https_*, device_certificate.der,
@@ -29,7 +29,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(RTOS_SSH OFF)  # no SSH log terminal: wolfSSL without Ed25519/SHA-512
-add_subdirectory(rtoos)  # rtos_kernel, rtos_tls, rtos_opcua, rtos_filex, rtos_littlefs, rtos_board_fcu
+add_subdirectory(rto5s)  # rtos_kernel, rtos_tls, rtos_opcua, rtos_filex, rtos_littlefs, rtos_board_fcu
 
 set(FCU_ASSETS ${CMAKE_SOURCE_DIR}/build/assets)
 set(FCU_GENERATED ${CMAKE_SOURCE_DIR}/generated)
@@ -48,7 +48,7 @@ endforeach()
 file(GLOB_RECURSE FCU_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 list(FILTER FCU_SOURCES EXCLUDE REGEX "/src/(hal|features/malibotti)/")
 list(APPEND FCU_SOURCES ${FCU_HAL_SOURCES})
-message(STATUS "FCU board revision ${FCU_HAL}: ${RTOS_CHIP}, rtoos board revision ${RTOS_FCU_REVISION}")
+message(STATUS "FCU board revision ${FCU_HAL}: ${RTOS_CHIP}, rto5s board revision ${RTOS_FCU_REVISION}")
 
 # The last 256 KB of the flash (0x081C0000, both chips) hold the PLC's program slots
 # (src/plc.cpp, docs/plc-iec61131.md 4.5), the two sectors below them the web accounts (src/auth.cpp:

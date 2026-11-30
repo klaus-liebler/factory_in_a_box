@@ -1,12 +1,12 @@
 // Peripherals of FCU revision 3 (STM32H743), every configuration a compile-time value:
 //
 //   ToF 2 bus   I2C4 (ToF 2 VL53L0X)                                  100 kHz
-//   supply bus  I2C3 (INA226, ToF 3 VL53L0X, the CH224Q - not queried) 100 kHz
+//   supply bus  I2C3 (INA226, ToF 3 VL53L0X, the CH224Q USB-PD sink: status and current read) 100 kHz
 //   servo bus   USART1 (Feetech servos of the RoArm-M3)               1 Mbit/s
 //   Malibotti   USART6 (J16)                                          115200
 //   DMA         DMA1 streams 0-3 via DMAMUX1 (LED strip, single LED, steppers 1/2)
 //   ADC1        pressure sensor (INP18, 16 bits, shifted to 12); CPU temperature: ADC3's sensor
-//   USB-PD      CH224Q (20 V by CFG1): nothing for the MCU to do
+//   USB-PD      CH224Q (20 V by CFG1): negotiates alone, the firmware reads its status over I2C3
 #pragma once
 
 #include <array>
@@ -84,9 +84,12 @@ inline void close_analog_switches() noexcept {
 }
 
 // ---- USB Power Delivery -------------------------------------------------------------------------
-/// The CH224Q negotiates alone; the firmware sees the result on the INA226 only.
+/// The CH224Q negotiates alone (20 V by CFG1); the MCU is no sink itself.
 inline constexpr bool mcu_power_delivery = false;
 inline constexpr std::string_view pd_controller = "CH224Q";
+/// The CH224Q on the supply bus (I2C3; CFG1 by resistor: its I2C is on) reports the protocol, the PD
+/// contract's current and the adapter's power data (hw::UsbPd, boot.cpp update_pd_registers).
+inline constexpr bool pd_status_over_i2c = true;
 
 // ---- what only this revision adds to the resource checks (hardware.hpp) ----------------------------
 inline constexpr std::array<std::uintptr_t, 0> revision_timers{};

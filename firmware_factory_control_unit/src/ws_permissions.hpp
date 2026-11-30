@@ -43,10 +43,12 @@ namespace perm = rtos::auth::permission;
             switch (type) {
                 case w::plc::StatusRequest::TYPE_ID:
                 case w::plc::GetProjectRequest::TYPE_ID:
+                case w::plc::ListProjectsRequest::TYPE_ID:
                 case w::plc::WatchRequest::TYPE_ID: return perm::read;
                 case w::plc::ControlRequest::TYPE_ID:  // RUN/STOP, control source, autostart
                 case w::plc::WriteRequest::TYPE_ID:    // online change of a variable
                 case w::plc::PutProjectRequest::TYPE_ID:
+                case w::plc::DeleteProjectRequest::TYPE_ID:
                 case w::plc::UnforceRequest::TYPE_ID:
                 case w::plc::BreakpointsRequest::TYPE_ID:
                 case w::plc::HaltRequest::TYPE_ID: return perm::program;

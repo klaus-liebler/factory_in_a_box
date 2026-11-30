@@ -4,7 +4,7 @@ import type { CompileResult, DebugInfo, Symbol } from "@fiab/plc/compiler/compil
 import { TRAP_NAMES } from "@fiab/plc/generated/isa.ts";
 import { Hdr, crc32 } from "@fiab/plc/image.ts";
 import { sizeOf } from "@fiab/plc/compiler/types.ts";
-import type { HaltInfo, PlcDevice } from "@fiab/plc/ide/device.ts";
+import type { DeviceProjectFile, HaltInfo, PlcDevice } from "@fiab/plc/ide/device.ts";
 import type { LogLine, PlcError, PlcState } from "@fiab/plc/ide/simulator.ts";
 import { readValue, writeValue, type Value } from "@fiab/plc/ide/values.ts";
 import { Debugger, type Frame, type StepKind } from "@fiab/plc/ide/debugger.ts";
@@ -352,48 +352,75 @@ export class FcuDevice extends EventTarget implements PlcDevice {
 		}
 	}
 
-	/** The project source onto the SD card, in chunks; the device replaces the stored one only when all arrived. */
-	async storeProject(json: string): Promise<boolean> {
+	/** A project source onto the SD card, in chunks; the device replaces the stored one only when all arrived. */
+	async storeProject(name: string, json: string): Promise<string | null> {
 		const bytes = new TextEncoder().encode(json);
+		const what = name ? `project "${name}"` : "project source";
 		try {
 			for (let offset = 0; offset < bytes.length; offset += CHUNK) {
 				const data = Array.from(bytes.subarray(offset, offset + CHUNK));
-				const r = await wsRequest(plc.NAMESPACE_ID, (correlationId) => plc.PutProjectRequest.encode({ totalBytes: bytes.length, offset, data }, correlationId), plc.PutProjectResponse);
+				const r = await wsRequest(plc.NAMESPACE_ID, (correlationId) => plc.PutProjectRequest.encode({ name, totalBytes: bytes.length, offset, data }, correlationId), plc.PutProjectResponse);
 				if (!r.ok) {
-					this.note("warn", `project source not stored on the device: ${r.message}`);
-					return false;
+					this.note("warn", `${what} not stored on the device: ${r.message}`);
+					return r.message;
 				}
 			}
-			this.note("info", `project source stored on the device's SD card (${bytes.length} bytes)`);
-			return true;
+			this.note("info", `${what} stored on the device's SD card (${bytes.length} bytes)`);
+			return null;
 		} catch (e) {
-			this.note("warn", `project source not stored on the device: ${(e as Error).message}`);
-			return false;
+			this.note("warn", `${what} not stored on the device: ${(e as Error).message}`);
+			return (e as Error).message;
 		}
 	}
 
-	async loadProject(): Promise<string | null> {
+	async loadProject(name: string): Promise<string | null> {
+		const what = name ? `project "${name}"` : "project source";
 		try {
 			const parts: number[] = [];
 			let total = 1;
 			while (parts.length < total) {
-				const r = await wsRequest(plc.NAMESPACE_ID, (correlationId) => plc.GetProjectRequest.encode({ offset: parts.length }, correlationId), plc.GetProjectResponse);
+				const r = await wsRequest(plc.NAMESPACE_ID, (correlationId) => plc.GetProjectRequest.encode({ name, offset: parts.length }, correlationId), plc.GetProjectResponse);
 				if (!r.ok) {
-					this.note("warn", `no project from the device: ${r.message}`);
+					this.note("warn", `no ${what} from the device: ${r.message}`);
 					return null;
 				}
 				total = r.totalBytes;
 				if (r.offset !== parts.length || (r.data.length === 0 && parts.length < total)) {
-					this.note("error", "project from the device: chunks out of order");
+					this.note("error", `${what} from the device: chunks out of order`);
 					return null;
 				}
-				parts.push(...r.data);
+				for (const b of r.data) parts.push(b);
 			}
-			this.note("info", `project source read from the device (${total} bytes)`);
+			this.note("info", `${what} read from the device (${total} bytes)`);
 			return new TextDecoder().decode(new Uint8Array(parts));
 		} catch (e) {
-			this.note("error", `project from the device: ${(e as Error).message}`);
+			this.note("error", `${what} from the device: ${(e as Error).message}`);
 			return null;
+		}
+	}
+
+	async listProjects(): Promise<DeviceProjectFile[] | string> {
+		try {
+			const all: DeviceProjectFile[] = [];
+			for (;;) {
+				const r = await wsRequest(plc.NAMESPACE_ID, (correlationId) => plc.ListProjectsRequest.encode({ start: all.length }, correlationId), plc.ListProjectsResponse);
+				if (!r.ok) return r.message;
+				for (const e of r.entries) all.push({ name: e.name, bytes: e.bytes });
+				if (r.entries.length === 0 || all.length >= r.total) break;
+			}
+			return all.sort((a, b) => a.name.localeCompare(b.name, "de"));
+		} catch (e) {
+			return (e as Error).message;
+		}
+	}
+
+	async deleteProject(name: string): Promise<string | null> {
+		try {
+			const r = await wsRequest(plc.NAMESPACE_ID, (correlationId) => plc.DeleteProjectRequest.encode({ name }, correlationId), plc.DeleteProjectResponse);
+			if (r.ok) this.note("info", `project "${name}" deleted on the device`);
+			return r.ok ? null : r.message;
+		} catch (e) {
+			return (e as Error).message;
 		}
 	}
 

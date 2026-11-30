@@ -5,7 +5,7 @@
 import { LitElement, html, nothing, svg } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { choiceDialog, confirmDialog, messageDialog, promptDialog } from "@klaus-liebler/ui-shell/shell/dialogs.ts";
+import { choiceDialog, confirmDialog, listDialog, messageDialog, promptDialog, type ListDialogItem } from "@klaus-liebler/ui-shell/shell/dialogs.ts";
 import { setAppStatus, type StatusKind } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import type { IconName } from "@klaus-liebler/ui-shell/shell/icons.ts";
@@ -24,10 +24,11 @@ import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.t
 import { IO_VARS } from "./io-list.ts";
 import {
 	addObject, boxesFor, build, crossReferences, objectTree, type CrossRef,
-	addFolder, allFolders, deleteFolder, folderNameProblem, moveFolder, moveFolderProblem, moveObject, objectsIn, renameFolder, type FolderNode, declLines, LANG_NAMES, LANGS_OF, type Generated, type Lang, exampleProject, hasBody, headerName, KIND_NAMES, loadProject, nameProblem, OBJECT_KINDS,
-	parseProject, partLine, projectHash, removeObject, renameObject, saveProject, type Build, type Located, type ObjectKind, type PlcObject, type Project,
+	addFolder, allFolders, deleteFolder, folderNameProblem, moveFolder, moveFolderProblem, moveObject, objectsIn, renameFolder, type FolderNode, declLines, LANG_NAMES, LANGS_OF, type Generated, type Lang, emptyProject, hasBody, headerName, KIND_NAMES, loadProject, nameProblem, OBJECT_KINDS,
+	parseProject, partLine, projectFileProblem, projectHash, removeObject, renameObject, saveProject, type Build, type Located, type ObjectKind, type PlcObject, type Project,
 } from "./project.ts";
 import type { FbdPou } from "./fbd.ts";
+import { EXAMPLES } from "./examples.ts";
 import { sfcWalk, type SfcPou } from "./sfc.ts";
 import type { PlcDevice } from "./device.ts";
 import { remoteDevice, simulator } from "./devices.ts";
@@ -49,6 +50,9 @@ type View = "prg" | "io" | "lib" | "task" | "hmi";
 type Panel = "messages" | "watch" | "log" | "plant" | "stack" | "xref";
 
 const WATCH_KEY = "fcu.plc.watch";
+
+/** A file size for the open dialog. */
+const kib = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1).replace(".", ",")} KB`);
 const KIND_ICONS: Record<ObjectKind, string> = { PRG: "📄", FB: "🧩", FUN: "ƒ", DUT: "🧱", GVL: "🌐" };
 const NAME_PREFIX: Record<ObjectKind, string> = { PRG: "PRG_", FB: "FB_", FUN: "FUN_", DUT: "ST_", GVL: "GVL_" };
 
@@ -372,8 +376,8 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 		}
 		if (await dev.download(b.result)) {
 			this.sendBreakpoints();  // the new program's statement offsets
-			// the source next to the program, for "from the device" in another browser (a missing card: a warning only)
-			if (dev.storeProject) await dev.storeProject(JSON.stringify(this.project));
+			// the source next to the program, for "open" and the HMI in another browser (a missing card: a warning only)
+			if (dev.storeProject) await dev.storeProject("", JSON.stringify(this.project));
 			if (start) await dev.start();
 		} else {
 			this.panel = "log";
@@ -471,35 +475,116 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 		input.click();
 	}
 
-	/** "Upload from device": the project source stored next to the program (SD card). */
-	private async projectFromDevice(): Promise<void> {
-		const dev = this.dev;
-		if (!dev.loadProject || !dev.connected) {
-			this.flash("Das Gerät antwortet nicht");
+	// ---- project files: new, open, save (the device's SD card, docs/plc-iec61131.md 4.5) -------------------
+	/** The device that keeps project files: the FCU when it is connected (whichever device runs the program). */
+	private get files(): PlcDevice | null {
+		const f = this.fcu;
+		return f?.listProjects && f.connected ? f : null;
+	}
+
+	/** The project as last opened or saved; another one in the editor has changes a replacement would lose. */
+	private clean: string | null = null;
+
+	private markClean(): void {
+		this.clean = JSON.stringify(this.project);
+	}
+
+	/** May the project in the editor be replaced? Asks when it has changes since it was opened or saved. */
+	private async mayReplace(what: string): Promise<boolean> {
+		if (this.clean === JSON.stringify(this.project)) return true;
+		return confirmDialog({
+			title: what, message: [`Das Projekt „${this.project.name}“ hat Änderungen, die nicht auf dem Gerät gespeichert sind.`, "Es wird ersetzt (eine Kopie: Exportieren)."],
+			confirm: "Ersetzen", danger: true,
+		});
+	}
+
+	private openNew(p: Project, note: string): void {
+		this.setProject(p);
+		this.doBuild(true);
+		this.markClean();
+		this.flash(note);
+	}
+
+	private async newProject(): Promise<void> {
+		const lang = await choiceDialog({
+			title: "Neues Projekt", message: "Die Sprache des Hauptprogramms PLC_PRG (weitere Objekte: Neues Objekt)",
+			choices: (["ST", "FBD", "SFC"] as const).map((l) => ({ id: l, label: LANG_NAMES[l], primary: l === "ST" })),
+		});
+		if (!lang) return;
+		const name = await promptDialog({ title: "Neues Projekt", label: "Name (auch der Dateiname auf dem Gerät)", value: "Neues Projekt", confirm: "Anlegen", validate: projectFileProblem });
+		if (name === null || !(await this.mayReplace("Neues Projekt"))) return;
+		this.setProject(emptyProject(name, lang as Lang));
+		this.doBuild(true);
+		this.clean = null;  // not saved yet
+		this.flash(`Neues Projekt „${name}“ - Speichern legt es auf dem Gerät ab`);
+	}
+
+	/** The open dialog: the device's projects, the source of its program and the examples. */
+	private async openProject(): Promise<void> {
+		const f = this.files;
+		const items: ListDialogItem[] = [];
+		const message: string[] = [];
+		if (f) {
+			items.push({ id: "prog:", label: "Quelle des Programms auf dem Gerät", detail: "beim letzten Laden gespeichert", group: "Programm auf dem Gerät" });
+			const list = await f.listProjects!();
+			if (typeof list === "string") message.push(`Projekte auf dem Gerät: ${list}`);
+			else for (const x of list) items.push({ id: `dev:${x.name}`, label: x.name, detail: kib(x.bytes), group: "Projekte auf dem Gerät (SD-Karte)", removable: true });
+		} else {
+			message.push("Kein Gerät verbunden: nur die Beispiele (eigene Dateien: Importieren).");
+		}
+		for (const ex of EXAMPLES) items.push({ id: `ex:${ex.name}`, label: ex.name, detail: ex.description, group: "Beispiele" });
+		const id = await listDialog({
+			title: "Projekt öffnen", message, items, confirm: "Öffnen",
+			remove: async (item) => (f?.deleteProject ? f.deleteProject(item.label) : "kein Gerät"),
+		});
+		if (id === null || !(await this.mayReplace("Projekt öffnen"))) return;
+		if (id.startsWith("ex:")) {
+			const ex = EXAMPLES.find((x) => `ex:${x.name}` === id)!;
+			this.openNew(ex.make(), `Beispiel „${ex.name}“ geöffnet`);
 			return;
 		}
-		if (!(await confirmDialog({ title: "Projekt vom Gerät laden", message: "Das aktuelle Projekt im Browser wird ersetzt.", confirm: "Laden" }))) return;
-		const text = await dev.loadProject();
+		const name = id.startsWith("dev:") ? id.slice(4) : "";
+		const text = f?.loadProject ? await f.loadProject(name) : null;
 		if (text === null) {
+			this.flash("Das Projekt ließ sich nicht vom Gerät laden (siehe Geräteprotokoll)");
 			this.panel = "log";
 			return;
 		}
 		try {
 			const p = parseProject(text);
-			this.setProject(p);
-			this.doBuild(true);
-			const same = dev.projectHash !== 0 && dev.projectHash === projectHash(p);
-			this.flash(same ? "Projekt vom Gerät geladen - es passt zum Programm auf dem Gerät"
-				: "Projekt vom Gerät geladen - ACHTUNG: es ist nicht der Stand des Programms auf dem Gerät");
+			if (name) p.name = name;  // the file name is the project's name
+			const same = f!.projectHash !== 0 && f!.projectHash === projectHash(p);
+			this.openNew(p, `„${p.name}“ geöffnet${same ? " - es ist das Programm auf dem Gerät" : ""}`);
 		} catch (e) {
 			this.flash(`Projekt vom Gerät unbrauchbar: ${(e as Error).message}`);
 		}
 	}
 
-	private async resetToExample(): Promise<void> {
-		if (!(await confirmDialog({ title: "Beispielprojekt laden", message: "Das aktuelle Projekt im Browser wird ersetzt.", confirm: "Beispiel laden", danger: true }))) return;
-		this.setProject(exampleProject());
-		this.doBuild(true);
+	/** Saves the project on the device under its name (`as`: under a new name, asked for). */
+	private async saveToDevice(as: boolean): Promise<void> {
+		const f = this.files;
+		if (!f) {
+			this.flash("Kein Gerät verbunden - eine Kopie als Datei: Exportieren");
+			return;
+		}
+		let name = this.project.name;
+		if (as || projectFileProblem(name) !== null) {
+			const list = await f.listProjects!();
+			const taken = new Set(typeof list === "string" ? [] : list.map((x) => x.name.toLowerCase()));
+			const chosen = await promptDialog({ title: "Speichern unter", label: "Name auf dem Gerät", value: projectFileProblem(name) ? "" : name, confirm: "Speichern", validate: projectFileProblem });
+			if (chosen === null) return;
+			if (taken.has(chosen.toLowerCase()) && chosen !== this.project.name
+				&& !(await confirmDialog({ title: "Speichern unter", message: `„${chosen}“ gibt es auf dem Gerät schon. Ersetzen?`, confirm: "Ersetzen", danger: true }))) return;
+			name = chosen;
+			if (name !== this.project.name) this.setProject({ ...this.project, name });
+		}
+		const why = await f.storeProject!(name, JSON.stringify(this.project));
+		if (why === null) {
+			this.markClean();
+			this.flash(`„${name}“ auf dem Gerät gespeichert`);
+		} else {
+			this.flash(`Nicht gespeichert: ${why}`);
+		}
 	}
 
 	// ---- online values ----------------------------------------------------------------------------
@@ -709,11 +794,14 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 					{ id: "build", label: "Übersetzen", icon: "build", title: "Übersetzen (Strg+Umschalt+B)", run: () => this.doBuild(true) },
 				] },
 				{ label: "Datei", commands: [
-					{ id: "export", label: "Exportieren", icon: "export", title: "Projekt als Datei speichern", run: () => this.exportProject() },
-					{ id: "import", label: "Importieren", icon: "import", title: "Projektdatei laden", run: () => this.importProject() },
-					{ id: "from-device", label: "Vom Gerät", icon: "from-device", size: "small", disabled: !d.loadProject || !d.connected,
-						title: "Das beim letzten Laden auf dem Gerät (SD-Karte) gespeicherte Projekt holen", run: () => void this.projectFromDevice() },
-					{ id: "example", label: "Beispiel", icon: "example", size: "small", title: "Beispielprojekt laden", run: () => void this.resetToExample() },
+					{ id: "new", label: "Neu", icon: "new-object", title: "Neues, leeres Projekt", run: () => void this.newProject() },
+					{ id: "open", label: "Öffnen", icon: "open", title: "Ein Projekt vom Gerät (SD-Karte) oder ein Beispiel öffnen", run: () => void this.openProject() },
+					{ id: "save", label: "Speichern", icon: "save", disabled: !this.files,
+						title: this.files ? `Auf dem Gerät speichern als „${this.project.name}“` : "Speichern: nur mit verbundenem Gerät (sonst Exportieren)", run: () => void this.saveToDevice(false) },
+					{ id: "save-as", label: "Speichern unter", icon: "save", size: "small", disabled: !this.files,
+						title: "Unter einem neuen Namen auf dem Gerät speichern", run: () => void this.saveToDevice(true) },
+					{ id: "export", label: "Exportieren", icon: "export", size: "small", title: "Projekt als Datei auf diesen PC speichern", run: () => this.exportProject() },
+					{ id: "import", label: "Importieren", icon: "import", size: "small", title: "Projektdatei von diesem PC laden", run: () => this.importProject() },
 				] },
 			] },
 			{ id: "online", label: "Online", groups: [

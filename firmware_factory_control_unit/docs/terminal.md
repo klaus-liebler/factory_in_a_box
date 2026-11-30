@@ -1,6 +1,6 @@
 # Terminal page
 
-The web UI page "Terminal" has two parts: a console for test commands close to the hardware, and the live firmware log as a table. This document covers the console. The framework (schema syntax, `execute()`, handlers, helpers) is described in [rtoos/docs/terminal.md](../rtoos/docs/terminal.md).
+The web UI page "Terminal" has two parts: a console for test commands close to the hardware, and the live firmware log as a table. This document covers the console. The framework (schema syntax, `execute()`, handlers, helpers) is described in [rto5s/docs/terminal.md](../rto5s/docs/terminal.md).
 
 ## Files
 

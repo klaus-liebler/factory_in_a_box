@@ -57,8 +57,10 @@ namespace Builder
 			ApplyLabelOverrides(ctx);
 			var hadPassword = !string.IsNullOrEmpty(ctx.WebAdminPassword);
 			var device = WebCredentials.Generate(ctx);
+			// the virtual Renode board gets no label (nothing to stick it on)
 			if ((!hadPassword || Cli.HasFlag(ctx.Args, WebCredentials.ForceFlag) ||
-			     BuilderSettings.Current.WebAuth.ForceRecreateOneTimeWebUiPassword) && OperatingSystem.IsWindows())
+			     BuilderSettings.Current.WebAuth.ForceRecreateOneTimeWebUiPassword) && OperatingSystem.IsWindows() &&
+			    ctx.BoardUid != RenodeBoard.BoardId)
 			{
 				DeviceLabel.Write(ctx.BoardsDir, device, Cli.HasFlag(ctx.Args, "--dry-run"));
 			}
@@ -244,6 +246,22 @@ namespace Builder
 		public static void PipelineLastBoard(IBuildContextStm32 ctx)
 		{
 			BuildStepRunner.Invoke(ctx, PrepareContextWithCommandLineArguments);
+			GenerateAllAndBuild(ctx, GenerateCertificatesLazy);
+		}
+
+		// The firmware of the virtual revision 3 board for Renode (RenodeBoard: chip UID
+		// 00000000-00000000-00000001): its archive entry created once, then everything generated and
+		// built into build/rev3-renode - no hardware, build/.last-board-id untouched. tools/renode-demo.py
+		// calls it with the board and preset below.
+		[BuildStep]
+		public static void PipelineRenode(IBuildContextStm32 ctx)
+		{
+			if (ctx.BoardUid != RenodeBoard.BoardId || ctx.Preset != RenodeBoard.Preset)
+			{
+				throw new InvalidOperationException(
+					$"PipelineRenode: -- --board {RenodeBoard.BoardId} --preset {RenodeBoard.Preset} angeben (python tools/renode-demo.py tut das).");
+			}
+			RenodeBoard.Ensure(ctx.BoardStorage);
 			GenerateAllAndBuild(ctx, GenerateCertificatesLazy);
 		}
 

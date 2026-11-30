@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The plant panel of the emulated FCU revision 3 end to end (tools/run-renode-fcu.py --plant, no browser):
 sensors set on the panel reach the firmware's registers (read over Modbus TCP), actuators written over Modbus
-show on the panel, the axes are homed at the start. Needs the TAP adapter and a revision 3 firmware.
+show on the panel, the axes are homed at the start. Needs the TAP adapter and the firmware of the virtual
+Renode board (build/rev3-renode: python tools/renode-demo.py).
 
   python tools/test-plant-renode.py [--port 8097]
 
@@ -18,8 +19,13 @@ port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 
 sys.path.insert(0, str(fcu / "rto5s/emulation"))
 import net_test  # noqa: E402
 
-proc = subprocess.Popen([sys.executable, "tools/run-renode-fcu.py", "--plant", str(port), "--no-browser", "--quiet", "--seconds", "300",
-                         "--stop-on-eof"], cwd=fcu, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# the firmware of the virtual Renode board (tools/renode-demo.py, the builder's PipelineRenode)
+elf = fcu / "build/rev3-renode/firmware_factory_control_unit.elf"
+if not elf.exists():
+    sys.exit(f"{elf} missing: python tools/renode-demo.py --seconds 1 (or the builder's PipelineRenode) first")
+proc = subprocess.Popen([sys.executable, "tools/run-renode-fcu.py", "--elf", str(elf), "--plant", str(port), "--no-browser", "--quiet",
+                         "--seconds", "300", "--stop-on-eof"], cwd=fcu, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL)
 
 
 def state():

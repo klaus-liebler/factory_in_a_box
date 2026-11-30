@@ -35,9 +35,11 @@ import net_test  # noqa: E402  (DHCP/DNS/SNTP servers on the TAP side, WebSocket
 from sd_image import make_card  # noqa: E402  (tools/sd_image.py)
 import fcu_auth  # noqa: E402  (tools/fcu_auth.py: login with the board archive's one-time password)
 
-ids = (ROOT / "generated/device_ids.hh").read_text(encoding="utf-8")
-uid = [int(re.search(rf"DEVICE_CHIP_UID_W{i} = 0x([0-9A-Fa-f]+)", ids).group(1), 16) for i in range(3)]
 elf = args.elf
+import fcu_identity  # noqa: E402  (tools/fcu_identity.py: the identity of the .elf's build)
+ids, ids_path = fcu_identity.device_ids(elf)
+uid = fcu_identity.chip_words(ids)
+fcu_auth.use_device_ids(ids_path)  # its one-time password logs in
 image = Path(tempfile.mkdtemp()) / "card.img"
 make_card(image)  # empty FAT16
 

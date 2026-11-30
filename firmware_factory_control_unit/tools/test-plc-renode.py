@@ -61,8 +61,10 @@ image = (ROOT / "tools/plc-renode/test.img").read_bytes()
 meta = json.loads((ROOT / "tools/plc-renode/test.json").read_text(encoding="utf-8"))
 assert zlib.crc32(image) == meta["crc"], "test.img and test.json do not match: npm run plc:corpus"
 
-ids = (ROOT / "generated/device_ids.hh").read_text(encoding="utf-8")
-uid = [int(re.search(rf"DEVICE_CHIP_UID_W{i} = 0x([0-9A-Fa-f]+)", ids).group(1), 16) for i in range(3)]
+import fcu_identity  # noqa: E402  (tools/fcu_identity.py: the identity of the .elf's build)
+ids, ids_path = fcu_identity.device_ids(elf)
+uid = fcu_identity.chip_words(ids)
+fcu_auth.use_device_ids(ids_path)  # its one-time password logs in
 
 
 

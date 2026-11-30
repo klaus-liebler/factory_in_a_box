@@ -19,10 +19,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COOKIE = "fcu_session"
 TEST_PASSWORD = "Renode-Test-Passwort-1"  # what the tests change the one-time password to
+_device_ids = ROOT / "generated/device-ids.json"
+
+
+def use_device_ids(path: Path) -> None:
+    """The board whose one-time password logs in: the identity of the firmware a tool starts
+    (fcu_identity.device_ids), not necessarily the board generated/ was made for last."""
+    global _device_ids
+    _device_ids = path
 
 
 def board_archive_record() -> dict:
-    ids = json.loads((ROOT / "generated/device-ids.json").read_text(encoding="utf-8"))
+    ids = json.loads(_device_ids.read_text(encoding="utf-8"))
     settings = ROOT / "builder/appsettings.json"
     if not settings.exists():
         settings = ROOT / "builder/appsettings.json.template"

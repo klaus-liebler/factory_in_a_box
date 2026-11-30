@@ -36,6 +36,9 @@ set(FCU_GENERATED ${CMAKE_SOURCE_DIR}/generated)
 if(NOT EXISTS ${FCU_GENERATED}/device_credentials.hh)
     message(FATAL_ERROR "generated/device_credentials.hh missing: run the builder (dotnet run --project builder -- GenerateWebCredentials)")
 endif()
+# The identity this build is made for, next to the firmware: generated/ belongs to the board the builder
+# ran for last, the Renode tools start an .elf with its own identity (tools/fcu_identity.py)
+configure_file(${FCU_GENERATED}/device-ids.json ${CMAKE_BINARY_DIR}/device-ids.json COPYONLY)
 foreach(f device_https_certificate.der device_https_key.der device_certificate.der device_key.der root_ca.der
           index.html.br)
     if(NOT EXISTS ${FCU_ASSETS}/${f})

@@ -68,6 +68,8 @@ prueft (`-OhneBauen`, `-NurBauen`, `-Zurueck` fuer die vorige Version, die als `
 dotnet run --project builder -- PipelineLazy   -- --preset <rev1|rev1-debug|rev2|rev2-debug|rev3|rev3-debug>   # kein Flash
 dotnet run --project builder -- PipelineForced -- --preset <rev1|rev1-debug|rev2|rev2-debug|rev3|rev3-debug>   # wie lazy, Zertifikat erzwungen
 dotnet run --project builder -- PipelineFlash  -- --preset <rev1|rev1-debug|rev2|rev2-debug|rev3|rev3-debug>   # wie lazy, danach flashen
+dotnet run --project builder -- PipelineLastBoard -- --preset rev3   # ohne Hardware: das zuletzt angeschlossene Board
+dotnet run --project builder -- PipelineRenode -- --board 000001_000000000000000000000001 --preset rev3-renode   # das virtuelle Renode-Board (python tools/renode-demo.py)
 ```
 
 `--preset` fehlt -> Default `rev1` (s. `Stm32BuildContext.DefaultPreset`); gueltig ist jedes

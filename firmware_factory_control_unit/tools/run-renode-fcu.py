@@ -40,6 +40,7 @@ ap.add_argument("--plant", nargs="?", type=int, const=8090, default=None, metava
                 help="the plant panel in the browser on this local port (default 8090; revision 3 only)")
 ap.add_argument("--no-browser", action="store_true", help="--plant without opening the browser")
 ap.add_argument("--stop-on-eof", action="store_true", help="stop (and stop Renode) when stdin closes - for scripts")
+ap.add_argument("--chip-uid", help="the chip UID W0-W1-W2 in hex (default: the identity of the .elf's build)")
 args = ap.parse_args()
 if args.plant is not None and args.revision != 3:
     sys.exit("--plant: the plant models are on the revision 3 platform (fcu_rev3.repl) only")
@@ -58,8 +59,14 @@ if args.new_card or not card.exists():
 elf = args.elf or ROOT / f"build/rev{args.revision}/firmware_factory_control_unit.elf"
 resc = "fcu_rev3-net.resc" if args.revision == 3 else "fcu-net.resc"
 uid_at = 0x1FF1E800 if args.revision == 3 else 0x08FFF800
-ids = (ROOT / "generated/device_ids.hh").read_text(encoding="utf-8")
-uid = [int(re.search(rf"DEVICE_CHIP_UID_W{i} = 0x([0-9A-Fa-f]+)", ids).group(1), 16) for i in range(3)]
+import fcu_identity  # noqa: E402  (tools/fcu_identity.py: the identity of the .elf's build)
+ids, ids_path = fcu_identity.device_ids(elf)
+if args.chip_uid:  # W0-W1-W2 as the boot banner shows them (the Renode board: 00000000-00000000-00000001)
+    uid = [int(w, 16) for w in args.chip_uid.split("-")]
+else:
+    uid = fcu_identity.chip_words(ids)
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -136,8 +143,9 @@ print(f"FCU revision {args.revision} in Renode ({elf.name}); waiting for the net
 if ready.wait(120):
     print(f"ready: https://{net_test.DEVICE_IP}/plc", flush=True)
     try:
-        from fcu_auth import label_password  # noqa: E402  (tools/fcu_auth.py: the board archive)
-        print(f"login: admin / {label_password()} (the label's one-time password; the device asks for a new one)", flush=True)
+        import fcu_auth  # noqa: E402  (tools/fcu_auth.py: the board archive)
+        fcu_auth.use_device_ids(ids_path)
+        print(f"login: admin / {fcu_auth.label_password()} (the label's one-time password; the device asks for a new one)", flush=True)
     except (OSError, KeyError, SystemExit) as e:
         print(f"login: admin / the label's one-time password (not found in the board archive: {e})", flush=True)
 else:

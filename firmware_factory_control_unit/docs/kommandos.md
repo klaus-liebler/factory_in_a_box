@@ -219,6 +219,21 @@ eine Firmware mit `WebAuth:PresenceViaEthernet`; ohne sie bricht er mit einem Hi
 
 Am Ende steht `RESULT: PASS` oder `RESULT: FAIL (n)`; jede Prüfung ist eine Zeile `[ok]`/`[FAIL]`.
 
+**Alles in einem Schritt: bauen und in Renode starten, mit der Anlagen-UI:**
+
+```
+python tools/renode-demo.py                 # zeigt die Links, baut (ca. 1 min), startet Renode + Anlagen-UI
+python tools/renode-demo.py --no-build      # den letzten Build starten
+python tools/renode-demo.py --new-card      # SD-Karte neu mit den Beispielprojekten
+```
+
+Das Skript baut für das **virtuelle Renode-Board** (`factory-box-000001`, Chip-UID
+`00000000-00000000-00000001`): eigener Eintrag im Board-Archiv mit eigenem Zertifikat und Einmalpasswort,
+Builder-Schritt `PipelineRenode`, Preset `rev3-renode`, Firmware in `build/rev3-renode`. Die Firmware der
+echten Platinen (`build/rev1`, `build/rev3`) und `build/.last-board-id` bleiben unberührt. Jeder
+Build-Ordner trägt die Identität, für die er gebaut ist (`device-ids.json`); die Renode-Skripte nehmen
+UID und Passwort von dort (`tools/fcu_identity.py`), nicht aus `generated/`.
+
 **Die Firmware im Emulator laufen lassen und selbst ausprobieren** (Web-Oberfläche unter
 `https://192.168.77.2/`, bis Strg+C):
 

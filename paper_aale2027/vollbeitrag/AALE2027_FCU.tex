@@ -22,7 +22,7 @@
 \setcounter{page}{1}
 \maketitle
 
-\abstract{Lernfabriken machen Automatisierungstechnik greifbar und werden an berufsbildenden Schulen und Hochschulen für angewandte Wissenschaften in praxisorientierten Lehrformaten eingesetzt. Factory-in-a-Box (FiaB) ist eine kompakte, mobile und kostengünstige Open-Source-Lernfabrik. Der Beitrag skizziert die aktuelle Ausbaustufe von FiaB und stellt anschließend die Factory Control Unit (FCU) vor, die eingebettete Zentralsteuerung der Anlage. Im Mittelpunkt steht ihre Software. Sie wurde vollständig von einem KI-Codierassistenten geschrieben, gesteuert von einem einzelnen erfahrenen Entwickler. Beschrieben werden das Vorgehen (Best-in-Class-Analyse bestehender Open-Source-Komponenten, konsequente Nutzung von C++26, dreistufige Testkette aus Host-, QEMU- und Renode-Tests), das so entstandene Echtzeitbetriebssystem rtoos mit eigenen, gehärteten Kommunikationsstacks für OPC UA, Modbus, EtherCAT und HTTPS/WebSocket sowie eine IEC-61131-3-Programmierumgebung mit Visualisierung, die vollständig im Browser läuft. Abschließend werden die Folgen dieser Art der Softwareentwicklung für Lehre und Forschung diskutiert.}
+\abstract{Lernfabriken machen Automatisierungstechnik greifbar und werden an berufsbildenden Schulen und Hochschulen für angewandte Wissenschaften in praxisorientierten Lehrformaten eingesetzt. Factory-in-a-Box (FiaB) ist eine kompakte, mobile und kostengünstige Open-Source-Lernfabrik. Der Beitrag skizziert die aktuelle Ausbaustufe von FiaB und stellt anschließend die Factory Control Unit (FCU) vor, die eingebettete Zentralsteuerung der Anlage. Im Mittelpunkt steht ihre Software. Sie wurde vollständig von einem KI-Codierassistenten geschrieben, gesteuert von einem einzelnen erfahrenen Entwickler. Beschrieben werden das Vorgehen (Best-in-Class-Analyse bestehender Open-Source-Komponenten, konsequente Nutzung von C++26, dreistufige Testkette aus Host-, QEMU- und Renode-Tests), das so entstandene Echtzeitbetriebssystem rto5s mit eigenen, gehärteten Kommunikationsstacks für OPC UA, Modbus, EtherCAT und HTTPS/WebSocket sowie eine IEC-61131-3-Programmierumgebung mit Visualisierung, die vollständig im Browser läuft. Abschließend werden die Folgen dieser Art der Softwareentwicklung für Lehre und Forschung diskutiert.}
 
 \keywords{Factory-in-a-Box, Lernfabrik, Eingebettete Systeme, KI-gestützte Softwareentwicklung, IEC 61131-3, OPC UA}
 
@@ -33,7 +33,7 @@ Für die berufliche Bildung und die Hochschullehre existiert eine Reihe kommerzi
 
 Naheliegend ist die Frage, warum FiaB nicht direkt von einer handelsüblichen SPS gesteuert wird. Die Factory Control Unit (FCU) ersetzt die SPS nicht. Sie übernimmt die Rolle, die in einer realen Anlage dezentrale Peripherie und intelligente Feldgeräte spielen: Sie bindet Sensoren und Aktoren an und stellt sie über industrieübliche Schnittstellen bereit, nämlich OPC UA~\cite{iec62541}, Modbus TCP und RTU~\cite{modbus} sowie EtherCAT~\cite{ethercat}. Die Steuerungslogik kann damit auf jeder SPS oder Soft-SPS laufen, etwa CODESYS oder TwinCAT; Studierende lernen herstellerunabhängig das Prinzip und nicht ein einzelnes Werkzeug. Schrittmotoren mit sensorlosem Referenzieren, Wägezelle, Farb- und Abstandssensoren, adressierbare RGB-LEDs, Bus-Servos des Roboters und USB Power Delivery ließen sich an einer Kompakt-SPS nur mit zahlreichen Zusatzmodulen anbinden, und der Kostenrahmen wäre nicht zu halten. Zusätzlich bringt die FCU eine eigene IEC-61131-3-Laufzeit mit (Kapitel~\ref{sec:plc}), sodass FiaB auch ohne externe Steuerung betrieben werden kann.
 
-Gegenüber der Kurzfassung hat sich der Schwerpunkt verschoben. Die Firmware basiert nicht mehr auf Eclipse ThreadX~\cite{threadx}, sondern auf dem neu entstandenen Echtzeitbetriebssystem rtoos; hinzugekommen ist die IEC-61131-3-Programmierumgebung. Einer Anregung der Gutachter folgend konzentriert sich der Beitrag auf die Software und auf die Frage, wie sie mit KI-Unterstützung entstanden ist. Kapitel~\ref{sec:fiab} und~\ref{sec:hw} fassen Anlage und Hardware knapp zusammen, Kapitel~\ref{sec:sw} beschreibt Vorgehen und Architektur von rtoos, Kapitel~\ref{sec:plc} die Programmierumgebung. Kapitel~\ref{sec:ki} ordnet die Ergebnisse ein, Kapitel~\ref{sec:lehre} skizziert den Einsatz in der Lehre.
+Gegenüber der Kurzfassung hat sich der Schwerpunkt verschoben. Die Firmware basiert nicht mehr auf Eclipse ThreadX~\cite{threadx}, sondern auf dem neu entstandenen Echtzeitbetriebssystem rto5s, dessen fünf \glqq o\grqq{} für \emph{open}, \emph{object oriented}, \emph{optimized} und \emph{Osnabrück} stehen; hinzugekommen ist die IEC-61131-3-Programmierumgebung. Einer Anregung der Gutachter folgend konzentriert sich der Beitrag auf die Software und auf die Frage, wie sie mit KI-Unterstützung entstanden ist. Kapitel~\ref{sec:fiab} und~\ref{sec:hw} fassen Anlage und Hardware knapp zusammen, Kapitel~\ref{sec:sw} beschreibt Vorgehen und Architektur von rto5s, Kapitel~\ref{sec:plc} die Programmierumgebung. Kapitel~\ref{sec:ki} ordnet die Ergebnisse ein, Kapitel~\ref{sec:lehre} skizziert den Einsatz in der Lehre.
 
 \section{Factory-in-a-Box in der aktuellen Version}\label{sec:fiab}
 
@@ -43,11 +43,11 @@ In FiaB werden in einem Kreislaufprozess aus farbigen Holzklötzen kundenindivid
 
 Die wachsende Zahl von Komponenten und der Bedarf an neuen Kommunikationsschnittstellen erforderten es, von Lab@Home~\cite{liebler2023} als zentraler Steuerung abzurücken. Die FCU ist eine vierlagige Platine von etwa 19\,$\times$\,8\,cm, die direkt an den oberen Streben von FiaB verschraubt wird. Die Revisionen 1 und 2 nutzen einen STM32H563 (Cortex-M33, 250\,MHz, 640\,KiB RAM), Revision 3 einen STM32H743 (Cortex-M7, 400\,MHz). Vorhanden sind Ethernet, USB-C als Device-Schnittstelle, ein USB-Power-Delivery-Sink, ein Leistungsmonitor (INA226), FDCAN, ein SD-Karten-Steckplatz und ein EtherCAT-Slave-Controller (LAN9253). Zur Anbindung der Anlage dienen zwei Schrittmotortreiber (TMC2209), ein Wägezellenwandler (HX711), Ausgänge für RGB-LEDs, ein analoger Eingang für den Drucksensor, drei I\textsuperscript{2}C-Busse, MOSFET-PWM-Ausgänge, Eingänge für Lichtschranken sowie serielle TTL-Schnittstellen für den Roboter und einen weiteren Fahrroboter. Die Unterseite trägt alle SMD-Bauteile, die der Leiterplattenfertiger bestückt; die Oberseite enthält die von Hand zu bestückenden Steckverbinder. Die Versorgung erfolgt wahlweise über ein 24-V-Netzteil oder ein USB-PD-Netzteil (20\,V, 100\,W). Alle Unterschiede zwischen den Revisionen sind in der Software in einem Board-Paket gekapselt; der übrige Code ist für alle Revisionen identisch.
 
-\section{Software: KI-gestützte Entwicklung von rtoos}\label{sec:sw}
+\section{Software: KI-gestützte Entwicklung von rto5s}\label{sec:sw}
 
 \subsection{Vorgehen}
 
-Die gesamte Software der FCU, also das Echtzeitbetriebssystem rtoos, die Anwendungsfirmware, die Weboberfläche, die IEC-61131-3-Umgebung, die Emulatormodelle, die Testskripte und die Build-Werkzeuge, wurde von einem KI-Codierassistenten (Claude Code~\cite{claudecode}) geschrieben. Der Autor hat keine Zeile davon selbst verfasst. Seine Aufgaben waren Anforderungen und Architekturentscheidungen, die Formulierung der Aufträge (Prompting), die Bewertung von Zwischenergebnissen und die Inbetriebnahme der Hardware. Die Entwicklung folgte vier Grundsätzen.
+Die gesamte Software der FCU, also das Echtzeitbetriebssystem rto5s, die Anwendungsfirmware, die Weboberfläche, die IEC-61131-3-Umgebung, die Emulatormodelle, die Testskripte und die Build-Werkzeuge, wurde von einem KI-Codierassistenten (Claude Code~\cite{claudecode}) geschrieben. Der Autor hat keine Zeile davon selbst verfasst. Seine Aufgaben waren Anforderungen und Architekturentscheidungen, die Formulierung der Aufträge (Prompting), die Bewertung von Zwischenergebnissen und die Inbetriebnahme der Hardware. Die Entwicklung folgte vier Grundsätzen.
 
 Erstens bestand der erste Auftrag nicht darin, Code zu schreiben, sondern etablierte Open-Source-Echtzeitbetriebssysteme und Kommunikationsstacks auf ihre jeweils besten Eigenschaften zu untersuchen. So stammen das Preemption-Threshold-Scheduling und die Block-Pools aus ThreadX~\cite{threadx}, die schlanken Task-Notifications aus FreeRTOS. Die Testsuiten von lwIP, NetX Duo, FreeRTOS-Plus-TCP, TinyUSB, USBX und open62541~\cite{open62541} wurden ausgewertet und ihre Testfälle portiert, allein 309 aus open62541.
 
@@ -63,14 +63,14 @@ Diese Testkette hatte eine bemerkenswerte Folge: Der Autor konnte mit dem vollst
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=\linewidth]{fig_rtoos_architektur.png}
-\caption{Architektur von rtoos und der FCU-Firmware. Blau: vollständig KI-generiert; orange: bewusst übernommene Fremdkomponenten; grün: aus dem Informationsmodell generierter Code.}
+\includegraphics[width=\linewidth]{fig_rto5s_architektur.png}
+\caption{Architektur von rto5s und der FCU-Firmware. Blau: vollständig KI-generiert; orange: bewusst übernommene Fremdkomponenten; grün: aus dem Informationsmodell generierter Code.}
 \label{fig:arch}
 \end{figure}
 
-\subsection{Architektur und Eigenschaften von rtoos}
+\subsection{Architektur und Eigenschaften von rto5s}
 
-Bild~\ref{fig:arch} zeigt die Schichten von rtoos und der FCU-Firmware. Die wesentlichen Eigenschaften sind:
+Bild~\ref{fig:arch} zeigt die Schichten von rto5s und der FCU-Firmware. Die wesentlichen Eigenschaften sind:
 \begin{itemize}
 \item Kernel: präemptiv mit festen Prioritäten, O(1)-Bereitliste, Preemption-Threshold, Task-Notifications, Semaphoren, Message-Queues, Objekt- und Block-Pools, Timer-Wheel und ein nicht blockierendes Log-Journal. Interrupts oberhalb der Kernel-Maske haben keine zusätzliche Latenz.
 \item Ports für Cortex-M33, M7, M4 und M3 sowie für STM32H563, H743, G431 und F103 mit gemeinsamen Treibern für die gleiche Peripherie-IP der Familien.
@@ -80,38 +80,43 @@ Bild~\ref{fig:arch} zeigt die Schichten von rtoos und der FCU-Firmware. Die wese
 \item Entscheidungen auf Basis von Messungen: Ein eigener Zero-Copy-TLS-Record-Layer brachte nur 3 bis 6 \% und wurde zugunsten des gepflegten wolfSSL-Codes verworfen; der statische Speicherpool von wolfSSL schrumpfte nach Messung unter Volllast von 208\,KiB auf 72\,KiB.
 \end{itemize}
 
-Der Umfang verdeutlicht die Produktivität: rtoos umfasst rund 42.000 Zeilen C++ im Produktivcode, rund 20.000 Zeilen Tests und rund 9.000 Zeilen Emulatormodelle und Testskripte; hinzu kommen etwa 6.500 Zeilen C++ der FCU-Anwendung und 28.000 Zeilen TypeScript für Weboberfläche und Programmierumgebung. Der erste Commit von rtoos ist auf den 25. Oktober 2026 datiert.
+Der Umfang verdeutlicht die Produktivität: rto5s umfasst rund 42.000 Zeilen C++ im Produktivcode, rund 20.000 Zeilen Tests und rund 9.000 Zeilen Emulatormodelle und Testskripte; hinzu kommen etwa 6.500 Zeilen C++ der FCU-Anwendung und 28.000 Zeilen TypeScript für Weboberfläche und Programmierumgebung. Der erste Commit von rto5s ist auf den 25. Oktober 2026 datiert.
 
-\subsection{Kennzahlen}
+\subsection{Kennzahlen und Vergleich mit den Vorbildern}
 
-Tabelle~\ref{tab:kennzahlen} fasst Laufzeit, Speicherbedarf und Testabdeckung zusammen. Die Laufzeiten stammen aus einer eigenen Benchmark-Firmware, die mit dem Zyklenzähler \texttt{DWT\_CYCCNT} je 1000 Durchläufe misst. Sie wurden bisher nur in Renode und QEMU erhoben; beide führen einen Befehl pro Takt bei 250\,MHz aus. Die Werte sind daher Befehlszahlen und keine Taktzyklen; die Umrechnung in Mikrosekunden ist eine Näherung, auf der Hardware kommen Flash-Wartezyklen hinzu. QEMU und Renode stimmen auf wenige Befehle überein. Die Testabdeckung wurde mit gcov über die Host-Tests ermittelt und umfasst nur die 145 Quelldateien, die diese Tests einbinden; Chip-Treiber, die nur auf dem Ziel laufen, prüft der Selbsttest im Emulator, ohne dass ihre Abdeckung gemessen wird.
+Tabelle~\ref{tab:kennzahlen} stellt rto5s den Projekten gegenüber, an denen sich seine Teile orientieren: FreeRTOS~\cite{freertos} für den Kernel, open62541~\cite{open62541} für OPC UA, lwIP~\cite{dunkels2001} für den IP-Stack und TinyUSB~\cite{tinyusb} für USB. Gemessen wurde nur auf realer Hardware, einem NUCLEO-H743ZI (Cortex-M7, 400\,MHz, Caches an), mit demselben Compiler, denselben Optionen und derselben Board-Initialisierung; die Vergleichsprojekte stehen auf festen Versionen und sind so konfiguriert, wie es ein sorgfältiger Anwender täte (FreeRTOS ohne Asserts, Trace und Laufzeitstatistik). Die Emulatoren zählen nur Befehle; auf dem Cortex-M7 wichen die Verhältnisse davon bis um den Faktor 1,7 ab, weshalb sie nur noch als Regressionstests dienen. Neben eigenen Latenzmessungen nach dem Vorbild der Rhealstone-Kenngrößen~\cite{kar1989} wurde die verbreitete Thread-Metric-Suite~\cite{threadmetric} portiert, die auch vergleichende RTOS-Studien verwenden~\cite{beningo2026}; Speicherbedarf und Codeumfang sind bei eingebetteten OPC-UA-Servern die übliche Kenngröße~\cite{imtiaz2013}. Alle Programme liegen im Repository (\texttt{performance\_comparisons}).
 
 \begin{table}[htbp]
 \centering
 \small
-\caption{Kennzahlen von rtoos (Laufzeiten: Mittelwerte in Renode, Befehle bei CPI 1 und 250\,MHz).}
+\caption{rto5s im Vergleich (NUCLEO-H743ZI, 400\,MHz, Caches an; Takte: Mittel aus 1000 Läufen; in Klammern rto5s ohne Contracts und Laufzeitstatistik, also mit dem Funktionsumfang der FreeRTOS-Konfiguration).}
 \label{tab:kennzahlen}
-\begin{tabular}{p{0.50\linewidth}p{0.30\linewidth}p{0.12\linewidth}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}}
 \toprule
-\textbf{Kenngröße} & \textbf{Wert} & \textbf{ca.~Zeit} \\
+\textbf{Kenngröße} & \textbf{rto5s} & \textbf{Vorbild} \\
 \midrule
-Thread durch Task-Notification geweckt & 300 Befehle & 1,2 \textmu s \\[2pt]
-Semaphore freigeben, wartender Thread läuft & 339 Befehle & 1,4 \textmu s \\[2pt]
-Interrupt bis benachrichtigter Thread läuft & 334 Befehle & 1,3 \textmu s \\[2pt]
-Interrupt bis Handler (ohne Kernel-Sperre) & 6 Befehle & 24 ns \\[2pt]
-Queue-Rundlauf über zweiten Thread & 729 Befehle & 2,9 \textmu s \\[2pt]
-Block-Pool belegen und freigeben & 118 Befehle & 0,5 \textmu s \\[2pt]
-Modbus: 10 Holding-Register lesen (PDU) & 403 Befehle & 1,6 \textmu s \\[2pt]
-Modbus: 125 Holding-Register lesen (PDU) & 1736 Befehle & 6,9 \textmu s \\[2pt]
-Kernel und CPU-Port (Code) & ca.~4,4\,KiB Flash &  \\[2pt]
-Kernel-Benchmark, Abbild gesamt & 11,9\,KiB Flash, 12,6\,KiB RAM &  \\[2pt]
-Netzwerk-Firmware (HTTPS, Modbus, OPC UA) & 295\,KiB Flash (ohne Testdatei), 269\,KiB RAM &  \\[2pt]
-Vollständige FCU-Firmware & ca.~740\,KiB Flash, 475\,KiB RAM &  \\[2pt]
-Host-Testfälle & 886 (alle bestanden) &  \\[2pt]
-Abdeckung Zeilen / Funktionen / Zweige & 87,1 \% / 92,9 \% / 67,3 \% &  \\[2pt]
+Thread durch Task-Notification geweckt & 621 (467) Takte & FreeRTOS 360 \\[2pt]
+Semaphore freigeben, wartender Thread läuft & 600 (408) Takte & FreeRTOS 429 \\[2pt]
+Interrupt bis benachrichtigter Thread läuft & 660 (521) Takte & FreeRTOS 383 \\[2pt]
+Queue-Rundlauf über zweiten Thread & 1398 (987) Takte & FreeRTOS 1580 \\[2pt]
+Block-Pool belegen und freigeben & 207 (174) Takte & FreeRTOS heap\_4: 269 \\[2pt]
+Thread-Metric: Synchronisation / Speicher (30\,s) & 73,6 (99,1) / 55,8 (64,1) Mio. & FreeRTOS 77,4 / 43,9 Mio. \\[2pt]
+Thread-Metric: Interrupt-Verarbeitung & 58,1 (66,3) Mio. & FreeRTOS 69,4 Mio. \\[2pt]
+Thread-Metric: kooperatives Scheduling & 39,5 (47,8) Mio. & FreeRTOS 65,7 Mio. \\[2pt]
+Kernel und CPU-Port (Code) & 4,0\,KiB & FreeRTOS 5,3\,KiB \\[2pt]
+OPC-UA-Server Flash (rto5s inkl. Basic256Sha256-Anbindung) & 287\,KiB mit vollem Namespace~0, davon 242\,KiB Tabellen (64\,KiB mit Basis-Namespace) & open62541 132--193\,KiB; mit vollem Namespace~0: 2,3\,MiB (passt nicht in 2\,MiB Flash) \\[2pt]
+OPC-UA-Server Heap & 0\,B (statisch 68\,KiB für 2 Clients) & open62541 23--66\,KiB nach dem Start, mit vollem Namespace~0: 1,6\,MiB; +3\,KiB je Session \\[2pt]
+IP-Stack (ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS, mDNS, SNTP) & 18,5\,KiB Flash & lwIP 36--39\,KiB \\[2pt]
+TCP senden / empfangen (Fenster 16 Segmente) & 94,5 / 77,2\,Mbit/s & lwIP 94,8 / 62,0\,Mbit/s \\[2pt]
+USB-Device mit CDC-ACM und Treiber & 5,2\,KiB Flash & TinyUSB 9,2\,KiB \\[2pt]
+Codezeilen Kernel / OPC UA / IP / USB & 1,7 / 4,9 / 3,6 / 1,6\,Tsd. & 11,9 / 48,4 / 24,8 / 11,5\,Tsd. \\[2pt]
+Testfälle (Host) & 939, davon 309 aus open62541 & open62541 4503, TinyUSB 743, lwIP ca.~120 \\[2pt]
+Abdeckung Zeilen / Funktionen / Zweige & 87,1 / 92,9 / 67,3\,\% & \\[2pt]
 \bottomrule
 \end{tabular}
 \end{table}
+
+Bei Speicherbedarf und Codeumfang liegt rto5s überall vorn, beim OPC-UA-Server um den Faktor zwei bis drei, weil der Adressraum einschließlich Namespace~0 als constexpr-Tabelle im Flash liegt und kein Heap benötigt wird. Den vollständigen Namespace~0 der Spezifikation (5477 Knoten, 13129 Referenzen) hält rto5s in kompakten, aus dem NodeSet generierten Tabellen von 242\,KiB ohne RAM-Bedarf; ein Knoten belegt 20, eine Referenz 6~Byte, eine Suche dauert im Mittel 374 Takte. open62541 erzeugt ihn beim Start im Heap und benötigt dafür 2,3\,MiB Code, 1,6\,MiB Heap und 252\,KiB Stack, mehr als der STM32H743 bietet. Der IP-Stack erreicht beim Senden die RMII-Leitungsrate und empfängt schneller als lwIP. Bei den Latenzen der Wecke-Pfade liegt rto5s dagegen hinter FreeRTOS. Die Ursachen ließen sich mit Befehlstraces und Zyklusmessungen genau zuordnen: Contracts auf dem Ziel, die Laufzeitstatistik pro Thread, der Preemption-Threshold und die lock-freie Benachrichtigung aus Interrupts beliebiger Priorität, die FreeRTOS nicht erlaubt. Mit dem Funktionsumfang von FreeRTOS ist rto5s bei Semaphoren, Queues und Pools schneller und bei Task-Notifications, beim Weg aus dem Interrupt und beim kooperativen Yield langsamer. Kennt ein Interrupt seine NVIC-Priorität zur Übersetzungszeit, entfällt die Laufzeitprüfung der Priorität; ein Aufruf aus einem Zero-Latency-Interrupt übersetzt dann nicht. Im Zuge der Messungen wurden die Wecke-Pfade um bis zu 30\,\% verkürzt, und auf dem Cortex-M7 entfallen die Speicherbarrieren der Kernel-Atomics, die auf einem Kern unnötig sind.
 
 \subsection{Gemeinsames Prozessmodell und Kommunikation}
 
@@ -121,7 +126,7 @@ Die Weboberfläche ist eine Single-Page-Anwendung im Applikationslook (Lit, Vite
 
 \subsection{Sicherheit und Härtung}
 
-Alle Kommunikationsstacks sind Bestandteil von rtoos und nutzen Verschlüsselung, soweit das jeweilige Protokoll sie vorsieht: HTTPS und WebSocket ausschließlich mit TLS 1.3, OPC UA mit Basic256Sha256 und das Log-Terminal mit SSH und Public-Key-Anmeldung. Kryptographie und TLS stammen aus wolfSSL~\cite{wolfssl}. Dies ist eine der wenigen Komponenten, die bewusst nicht von der KI nachentwickelt wurden: Sicherheitskritischer Code wird dort von Spezialisten gepflegt und bei Schwachstellen zeitnah korrigiert. Eine projekteigene Zertifizierungsstelle mit Namensbeschränkung auf .local-Namen und private Adressbereiche stellt die Gerätezertifikate aus; OPC-UA-Clients müssen ein Zertifikat dieser Stelle vorweisen, ohne Sicherheit ist nur Lesen erlaubt. Der IP-Stack lernt ARP-Einträge bewusst abweichend von RFC 826 nur aus Antworten auf eigene Anfragen und ist so gegen ARP-Spoofing gehärtet.
+Alle Kommunikationsstacks sind Bestandteil von rto5s und nutzen Verschlüsselung, soweit das jeweilige Protokoll sie vorsieht: HTTPS und WebSocket ausschließlich mit TLS 1.3, OPC UA mit Basic256Sha256 und das Log-Terminal mit SSH und Public-Key-Anmeldung. Kryptographie und TLS stammen aus wolfSSL~\cite{wolfssl}. Dies ist eine der wenigen Komponenten, die bewusst nicht von der KI nachentwickelt wurden: Sicherheitskritischer Code wird dort von Spezialisten gepflegt und bei Schwachstellen zeitnah korrigiert. Eine projekteigene Zertifizierungsstelle mit Namensbeschränkung auf .local-Namen und private Adressbereiche stellt die Gerätezertifikate aus; OPC-UA-Clients müssen ein Zertifikat dieser Stelle vorweisen, ohne Sicherheit ist nur Lesen erlaubt. Der IP-Stack lernt ARP-Einträge bewusst abweichend von RFC 826 nur aus Antworten auf eigene Anfragen und ist so gegen ARP-Spoofing gehärtet.
 
 Geprüft wird automatisiert auf mehreren Wegen. Die Host-Tests enthalten gezielte Angriffsfälle (fehlerhafte Header, Überlauf von Sequenznummern, SYN-Flut, ARP-Spoofing). Deterministische Mutationsfuzzer für alle Parser laufen in jedem Testlauf mit. Unter Linux laufen alle Host-Tests zusätzlich mit AddressSanitizer und UndefinedBehaviorSanitizer, und AFL++~\cite{aflpp} fuzzt HTTP, WebSocket, DNS, DHCP, Modbus, OPC UA, den EtherCAT-Slave und den Verifier der SPS; eine einstündige Kampagne mit rund 437 Millionen Ausführungen blieb nach den Korrekturen ohne Befund. Schließlich greift ein Black-Box-Penetrationstest die reale Firmware in Renode über das Netz an: Portscan, veraltete TLS-Versionen, Verbindungen, die den Handshake nie abschließen (Slowloris), fehlerhafte HTTP-, WebSocket-, Modbus- und OPC-UA-Nachrichten, mDNS-Kompressionsschleifen und -Verstärkung sowie übergroße ICMP-Pakete. Nach jeder Gruppe wird geprüft, dass das Gerät weiterhin antwortet und nie neu gestartet ist. Tabelle~\ref{tab:befunde} zeigt eine Auswahl der Befunde. Die beiden Fehler in wolfSSL zeigen, dass auch bewusst übernommene Fremdkomponenten von der Testkette profitieren. Die Weboberfläche ist durch eine Anmeldung geschützt: Jede Platine erhält bei der Erstprogrammierung ein eigenes Einmalpasswort, das zusammen mit der Board-ID auf ein Etikett gedruckt wird; das Gerät speichert nur einen PBKDF2-Hash. Sitzungen laufen über ein 256-Bit-Cookie mit Zeitlimit, vier Rollen vom Beobachter bis zum Administrator werden für jede WebSocket-Nachricht geprüft, kritische Aktionen verlangen zusätzlich eine Sitzung über die USB-Schnittstelle als Nachweis physischer Präsenz. Fehlversuche werden pro Adresse und global gedrosselt und protokolliert; der Penetrationstest enthält dafür eine eigene Testgruppe.
 
@@ -149,7 +154,7 @@ Die FCU lässt sich selbst als SPS programmieren, ohne dass auf dem PC eine Soft
 
 Eine zentrale Entscheidung war, Bytecode für eine virtuelle Maschine zu erzeugen statt nativen Maschinencode. Haltepunkte und Einzelschritt werden damit trivial, weil der Zustand der VM in einer Datenstruktur liegt. Jeder Speicherzugriff wird gegen die Segmentgrenzen geprüft, der Rücksprungstapel liegt außerhalb des Datensegments, und ein Befehlsbudget pro Zyklus wirkt als deterministischer Watchdog. Ein fehlerhaftes Programm stoppt so nur die SPS, nicht die Firmware. Derselbe Bytecode läuft auf Cortex-M33 und M7, auf dem PC und im Browser. Der Preis ist eine geringere Geschwindigkeit; abgeschätzt sind mindestens 5 Millionen Bytecode-Befehle pro Sekunde, ein typisches Lehrprogramm benötigt damit weniger als 1\,ms des 50-ms-E/A-Zyklus.
 
-Bild~\ref{fig:sfc} zeigt den AS-Editor mit einer Sortierablaufkette. Der Befehlssatz ist einmal definiert; daraus werden die C++- und die TypeScript-Seite generiert. Die C++-VM ist Teil von rtoos, die TypeScript-VM dient im Browser zur Simulation ohne Hardware. Differenzielle Tests führen einen gemeinsamen Korpus von ST-Programmen auf beiden VMs aus und verlangen byteidentische Verläufe aller Variablen. Der Lader prüft jedes Abbild (Prüfsumme, Bezug zum E/A-Modell, Signaturen der nativen Funktionen) und wurde mit AFL++ gefuzzt. Auf dem Gerät läuft das Programm nach jedem E/A-Zyklus, startet nach dem Einschalten selbstständig und benötigt keinen geöffneten Browser. Ein Umschalter der Steuerquelle legt fest, ob die Ausgänge vom IEC-Programm oder über Modbus, OPC UA und Weboberfläche geschaltet werden, niemals von beiden: Schreibversuche werden dann mit einer Modbus-Exception oder \texttt{Bad\_NotWritable} abgewiesen. Die Online-Fehlersuche bietet Live-Werte, Schreiben und Forcen, Haltepunkte, Einzelschritt sowie aktive AS-Schritte und Signalwerte im FBS live. Neben der Standardbibliothek gibt es eine FCU-Bibliothek und eine Bibliothek nach VDI 3814~\cite{vdi3814}.
+Bild~\ref{fig:sfc} zeigt den AS-Editor mit einer Sortierablaufkette. Der Befehlssatz ist einmal definiert; daraus werden die C++- und die TypeScript-Seite generiert. Die C++-VM ist Teil von rto5s, die TypeScript-VM dient im Browser zur Simulation ohne Hardware. Differenzielle Tests führen einen gemeinsamen Korpus von ST-Programmen auf beiden VMs aus und verlangen byteidentische Verläufe aller Variablen. Der Lader prüft jedes Abbild (Prüfsumme, Bezug zum E/A-Modell, Signaturen der nativen Funktionen) und wurde mit AFL++ gefuzzt. Auf dem Gerät läuft das Programm nach jedem E/A-Zyklus, startet nach dem Einschalten selbstständig und benötigt keinen geöffneten Browser. Ein Umschalter der Steuerquelle legt fest, ob die Ausgänge vom IEC-Programm oder über Modbus, OPC UA und Weboberfläche geschaltet werden, niemals von beiden: Schreibversuche werden dann mit einer Modbus-Exception oder \texttt{Bad\_NotWritable} abgewiesen. Die Online-Fehlersuche bietet Live-Werte, Schreiben und Forcen, Haltepunkte, Einzelschritt sowie aktive AS-Schritte und Signalwerte im FBS live. Neben der Standardbibliothek gibt es eine FCU-Bibliothek und eine Bibliothek nach VDI 3814~\cite{vdi3814}.
 
 Zum Projekt gehört eine Visualisierung. Im Editor werden Seiten gestaltet und ihre Elemente über Variablenpfade an SPS-Variablen gebunden. Die Laufzeit ist eine eigene Seite der Weboberfläche mit Meldeliste und Linienschreibern, die auch im Vollbild auf einem Bedien-PC läuft. Die Seiten werden mit dem Projekt auf der SD-Karte der FCU gespeichert. Damit steht an einer Anlage für unter 1.000\,€ die komplette Kette aus Programmierung, Simulation, Inbetriebnahme, Fehlersuche und Bedienen und Beobachten zur Verfügung.
 
@@ -167,10 +172,11 @@ Noch vor wenigen Jahren wäre jeder einzelne der beschriebenen Bausteine eine ei
 \item Anforderungen und Architektur bleiben Aufgabe des Menschen. Am Anfang stand eine präzise Systemvorgabe mit Designphilosophie, Zielplattform und Teststrategie. Eine projektweite Regeldatei hält verbindliche Konventionen fest und wächst mit dem Projekt.
 \item Qualität entsteht durch ausführbare Nachweise, nicht durch das Lesen jeder Zeile. Testkette, Fuzzing und Penetrationstest sind die eigentliche Qualitätssicherung; die KI schreibt Code und Tests, abgenommen wird nur, was auf allen Stufen besteht.
 \item Entscheidungen werden gemessen, nicht vermutet, wie bei der verworfenen TLS-Optimierung oder der Größe der Speicherpools.
+\item Die Hardware deckt auf, was kein Emulator zeigt: Auf dem H743 schaltete rto5s die Takte der D2-SRAMs mit den DMA-Puffern nie ein, und als \glqq shareable\grqq{} markierter Speicher machte die exklusiven Zugriffe des lock-freien Paketpools zu Busfehlern. Beides fiel erst beim ersten Ethernet-Paket auf dem Nucleo-Board auf und ist nun mit Regressionstests abgesichert. Ein Sampling-Profiler auf dem Board zeigte zudem, dass C++26 nicht initialisierte lokale Puffer per \texttt{memset} vorbelegt; in einer Schleife kostete das 29\,\% der Rechenzeit, bis das Attribut \texttt{[[indeterminate]]} gesetzt war.
 \item Fachwissen bleibt nötig, um Irrwege zu erkennen: Zykluszahlen aus Emulatoren dürfen nicht als Hardwareleistung gelten; Stackgrößen müssen aus der Rahmenanalyse statt aus dem Emulator bestimmt werden, weil Renode die Stackgrenze nicht überwacht. Die Nutzung von C++26 deckte zudem einen Fehler in GCC 16 auf, der Contracts in bestimmten Fällen stillschweigend falsch übersetzt; er ist mit einem minimalen Beispiel dokumentiert und wird umgangen.
 \end{itemize}
 
-Grenzen bleiben: Es gibt keine formale Verifikation und keinen Sicherheitsanspruch im Sinne der funktionalen Sicherheit, und die Abhängigkeit von einem KI-Werkzeug ist ein eigenes Risiko. Für den Transfer ist zu beachten, dass rtoos unter der MIT-Lizenz steht, wolfSSL aber unter GPLv3 oder einer kommerziellen Lizenz.
+Grenzen bleiben: Es gibt keine formale Verifikation und keinen Sicherheitsanspruch im Sinne der funktionalen Sicherheit, und die Abhängigkeit von einem KI-Werkzeug ist ein eigenes Risiko. Für den Transfer ist zu beachten, dass rto5s unter der MIT-Lizenz steht, wolfSSL aber unter GPLv3 oder einer kommerziellen Lizenz.
 
 \section{Einsatz in der Lehre und Ausblick}\label{sec:lehre}
 
@@ -188,7 +194,7 @@ Die FCU soll in vier Lehrveranstaltungen eingesetzt werden (Tabelle~\ref{tab:leh
 Connected Systems (Master) & Kommunikationsgrundlagen, Signierung und Verschlüsselung, Echtzeitprotokolle, IT-Sicherheit & Modbus, OPC UA (Sign, SignAndEncrypt) und EtherCAT auf einem Prozessmodell; Mitschnitte, Zertifikate, Fuzzing- und Pentest-Befunde \\[2pt]
 Regelungstechnik & Streckenidentifikation, Reglerentwurf, Anti-Windup & Druckregelstrecke: Kennlinie, Sprungantwort, P/PI/PID-Regler einstellen und vergleichen \\[2pt]
 Automatisierungs\-technik & IEC 61131-3, AS, FBS, ST, Bedienen und Beobachten & Integrierte Programmierumgebung im Browser oder Soft-SPS (z.\,B. CODESYS) über OPC UA, Modbus oder EtherCAT \\[2pt]
-Embedded Systems & Hardwarenaher Entwurf, Echtzeitbetriebssystem, Treiber, Test & rtoos, Testkette mit Host, QEMU und Renode auch ohne Hardware; Baugruppe oder Treiber weiterentwickeln \\[2pt]
+Embedded Systems & Hardwarenaher Entwurf, Echtzeitbetriebssystem, Treiber, Test & rto5s, Testkette mit Host, QEMU und Renode auch ohne Hardware; Baugruppe oder Treiber weiterentwickeln \\[2pt]
 \bottomrule
 \end{tabular}
 \end{table}

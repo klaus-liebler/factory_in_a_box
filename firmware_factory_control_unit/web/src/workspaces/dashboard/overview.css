@@ -73,7 +73,10 @@
 .ov-kv b { min-width: 0; color: var(--ui-color-text-primary); font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ov-bars { gap: 6px; }
-.ov-bar-row, .ov-pool { display: grid; grid-template-columns: minmax(70px, 1.2fr) 2fr auto; gap: 8px; align-items: center; font-size: var(--ui-font-size-sm); color: var(--ui-color-text-secondary); }
+/* minmax(0, ..): the tracks may shrink below their content (the meter), the value column keeps its width - the
+   row never grows past the tile */
+.ov-bar-row, .ov-pool { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) auto; gap: 8px; align-items: center; font-size: var(--ui-font-size-sm); color: var(--ui-color-text-secondary); }
+.ov-bar-row .meter, .ov-pool .meter { min-width: 0; }  /* ui-shell's meter keeps 60 px, too much next to the ring */
 .ov-bar-row > span:first-child, .ov-pool > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-bar-row b, .ov-pool b { font-size: var(--ui-font-size-sm); color: var(--ui-color-text-primary); min-width: 42px; text-align: right; }
 

@@ -300,7 +300,7 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 			<div class="ov-pool"><span>Förderband</span><span class="meter"><span style="width:${pwm("CONVEYOR_PWM") / 10}%"></span></span><b>${pwm("CONVEYOR_PWM") / 10} %</b></div>
 			<div class="ov-pool"><span>Kompressor</span><span class="meter"><span style="width:${pwm("COMPRESSOR_PWM") / 10}%"></span></span><b>${pwm("COMPRESSOR_PWM") / 10} %</b></div>
 			${this.kv("Druck (roh)", v("PRESSURE_RAW") ?? "–")}
-			${this.kv("Abstand ToF 1 / 2 / 3", [1, 2, 3].map((k) => (v(`TOF${k}_STATUS`) === 0 ? `${v(`TOF${k}_DISTANCE_MM`)} mm` : "–")).join(" / "))}`, { link: "/registers", wide: false });
+			${this.kv("ToF 1 / 2 / 3 [mm]", [1, 2, 3].map((k) => (v(`TOF${k}_STATUS`) === 0 ? `${v(`TOF${k}_DISTANCE_MM`)}` : "–")).join(" / "))}`, { link: "/registers", wide: false });
 	}
 
 	private renderDrives(v: (n: string) => number | undefined) {

@@ -22,7 +22,9 @@ const UNDO_MAX = 50;
 export class HmiEditor extends LitElement {
 	@property({ attribute: false }) pages: HmiPage[] = [];
 	@property({ attribute: false }) device: PlcDevice | null = null;
-	/** The debug information of the last build (variables to choose from, binding check). */
+	/** The debug information of the last build (variables to choose from, binding check) - the project as it is
+	 *  now, not the program on the device: a variable just declared is offered at once; that the device does not
+	 *  have it yet is a hint of its own (varProblem). */
 	@property({ attribute: false }) debug: DebugInfo | null = null;
 	/** Upper-case symbol key -> the name as written (globals, programs). */
 	@property({ attribute: false }) names: ((key: string) => string) | null = null;
@@ -51,7 +53,9 @@ export class HmiEditor extends LitElement {
 			if (this.undo.length > UNDO_MAX) this.undo.shift();
 			this.redo = [];
 		}
-		this.dispatchEvent(new CustomEvent("change", { detail: pages }));
+	// Not "change": the native change of an <input> inside (light DOM) bubbles to the same listener and has no
+	// detail - the IDE took it for this event and lost the edited data (HMI pages: all of them).
+		this.dispatchEvent(new CustomEvent("pages-change", { detail: pages }));
 	}
 
 	private setPage(p: HmiPage): void {
@@ -191,7 +195,10 @@ export class HmiEditor extends LitElement {
 		if (!p || !this.debug) return null;
 		const s = this.debug.resolve(p);
 		if (!s) return "nicht im Programm (übersetzt?)";
-		return s.type.k === "elem" || s.type.k === "enum" || s.type.k === "subrange" ? null : "keine einfache Variable";
+		if (!(s.type.k === "elem" || s.type.k === "enum" || s.type.k === "subrange")) return "keine einfache Variable";
+		const running = this.device?.debug;
+		if (running && running !== this.debug && !running.resolve(p)) return "nicht im geladenen Programm: Programm laden";
+		return null;
 	}
 
 	// ---- rendering ---------------------------------------------------------------------------------------------

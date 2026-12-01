@@ -119,11 +119,34 @@ describe("runtime acknowledgement", () => {
 });
 
 describe("hmi-editor", () => {
+	// Regression: a variable just declared (built, not yet loaded) was refused as "nicht im Programm" - the
+	// editor checked against the program on the device instead of the project's last build.
+	it("checks a binding against the last build; a variable the device does not run yet is a hint to load", async () => {
+		const sim = new Simulator();
+		expect(sim.download(build(project).result)).toBe(true);  // the program without Flag1 runs
+		const next: Project = { ...project, objects: project.objects.map((o) => (o.id === "g" ? { ...o, decl: o.decl.replace("END_VAR", ["    Flag1 : BOOL;", "END_VAR"].join("\n")) } : o)) };
+		const nextBuild = build(next).result;
+		const sw = el("switch", { id: "s", var: "Flag1" });
+		const ed = document.createElement("hmi-editor") as HmiEditor;
+		ed.pages = [{ id: "p1", name: "P", width: 800, height: 600, elements: [sw] }];
+		ed.device = sim;
+		ed.debug = nextBuild.debug;
+		document.body.appendChild(ed);
+		(ed as unknown as { selected: Set<string> }).selected = new Set(["s"]);
+		await ed.updateComplete;
+		expect(ed.querySelector(".hmi-props .hmi-bad")?.textContent).toMatch(/nicht im geladenen Programm: Programm laden/);
+		expect(sim.download(nextBuild)).toBe(true);  // loaded: no hint any more
+		ed.requestUpdate();
+		await ed.updateComplete;
+		expect(ed.querySelector(".hmi-props .hmi-bad")).toBeNull();
+		ed.remove();
+	});
+
 	it("adds from the palette, deletes with the Delete key, undoes", async () => {
 		const ed = document.createElement("hmi-editor") as HmiEditor;
 		let pages: HmiPage[] = [{ id: "p1", name: "P", width: 800, height: 600, elements: [] }];
 		ed.pages = pages;
-		ed.addEventListener("change", (e) => {
+		ed.addEventListener("pages-change", (e) => {
 			pages = (e as CustomEvent<HmiPage[]>).detail;
 			ed.pages = pages;
 		});

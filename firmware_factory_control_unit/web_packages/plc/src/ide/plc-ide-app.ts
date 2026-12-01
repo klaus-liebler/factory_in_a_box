@@ -967,9 +967,9 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 				<plc-fbd-editor .pou=${{ ...pou, networks: o.networks ?? [], extra: boxesFor(this.project, o) }} .problems=${g?.problems ?? []}
 					.lookup=${online ? (e: string) => this.gfxValue(e) : null}
 					.varType=${(name: string) => this.gfxVarType(name)}
-					@change=${(e: CustomEvent<FbdPou>) => this.editGraph({ networks: e.detail.networks })}></plc-fbd-editor>` : html`
+					@pou-change=${(e: CustomEvent<FbdPou>) => this.editGraph({ networks: e.detail.networks })}></plc-fbd-editor>` : html`
 				<plc-sfc-editor .pou=${{ ...pou, chart: o.chart ?? [] }} .problems=${g?.problems ?? []} .active=${this.activeSteps(o)}
-					@change=${(e: CustomEvent<SfcPou>) => this.editGraph({ chart: e.detail.chart })}></plc-sfc-editor>`}
+					@pou-change=${(e: CustomEvent<SfcPou>) => this.editGraph({ chart: e.detail.chart })}></plc-sfc-editor>`}
 			<div class="gfx-actions">
 				${o.kind === "PRG" && !inTask ? html`<button @click=${() => this.runAlone(o)}
 					title="Nur dieses Programm übersetzen, in den Simulator laden und starten (es steht nicht im MainTask)">⇩▶ Allein im Simulator ausführen</button>` : nothing}
@@ -1140,7 +1140,7 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 					</div>
 					${o.kind === "GVL" && this.declMode === "table" ? this.renderDeclTable() : html`
 					<plc-st-editor id="decl-editor" .value=${o.decl} .completions=${this.completionsFor} .markers=${this.markers("decl")} .minLines=${12}
-						@change=${(e: CustomEvent<string>) => this.edit({ decl: e.detail })}></plc-st-editor>`}
+						@text-change=${(e: CustomEvent<string>) => this.edit({ decl: e.detail })}></plc-st-editor>`}
 				</div>
 			</div>`}
 			${!body ? nothing : html`
@@ -1155,7 +1155,7 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 					</div>
 					${this.declMode === "table" ? this.renderDeclTable() : html`
 						<plc-st-editor id="decl-editor" .value=${o.decl} .completions=${this.completionsFor} .markers=${this.markers("decl")} .minLines=${4}
-							@change=${(e: CustomEvent<string>) => this.edit({ decl: e.detail })}></plc-st-editor>`}
+							@text-change=${(e: CustomEvent<string>) => this.edit({ decl: e.detail })}></plc-st-editor>`}
 				</div>
 				<div class="ide-impl">
 					<div class="ide-part-head">
@@ -1172,7 +1172,7 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 					<plc-st-editor id="body-editor" .value=${o.body} .completions=${this.completionsFor} .markers=${this.markers("body")} .inline=${this.inlineValues(o.body)} .stale=${this.stale} .minLines=${12}
 						.breakpoints=${this.breakpointLines} .breakable=${this.breakableBody} .current=${this.haltedBodyLine}
 						@toggle-breakpoint=${(e: CustomEvent<number>) => this.toggleBreakpoint(e.detail)}
-						@change=${(e: CustomEvent<string>) => this.edit({ body: e.detail })}></plc-st-editor>`}
+						@text-change=${(e: CustomEvent<string>) => this.edit({ body: e.detail })}></plc-st-editor>`}
 				</div>
 			</div>`}`;
 	}
@@ -1289,8 +1289,8 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 		return html`
 			<div class="ide-tabs"><span class="ide-tab ide-tab-active">🖥 Visualisierung <span class="ide-node-sub">Bedienen und Beobachten (VDI 3814 Gruppe 3)</span></span></div>
 			<hmi-editor .pages=${pages} .pageId=${p?.id ?? ""} .device=${this.dev} .tick=${this.tick} .names=${this.displayName}
-				.debug=${this.dev.debug ?? this.lastBuild?.result.debug ?? this.lastGoodDebug}
-				@change=${(e: CustomEvent<HmiPage[]>) => this.setProject({ ...this.project, hmi: e.detail })}
+				.debug=${this.lastBuild?.result.debug ?? this.lastGoodDebug ?? this.dev.debug}
+				@pages-change=${(e: CustomEvent<HmiPage[]>) => this.setProject({ ...this.project, hmi: e.detail })}
 				@page=${(e: CustomEvent<string>) => (this.hmiPage = e.detail)}
 				@notice=${(e: CustomEvent<string>) => this.flash(e.detail)}></hmi-editor>`;
 	}

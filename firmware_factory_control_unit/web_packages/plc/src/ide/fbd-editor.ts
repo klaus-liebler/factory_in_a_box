@@ -140,7 +140,9 @@ export class FbdEditor extends LitElement {
 
 	private changed(): void {
 		this.pou = { ...this.pou, networks: this.pou.networks.map((n) => ({ ...n })) };
-		this.dispatchEvent(new CustomEvent("change", { detail: this.pou, bubbles: true }));
+	// Not "change": the native change of an <input> inside (light DOM) bubbles to the same listener and has no
+	// detail - the IDE took it for this event and lost the edited data (HMI pages: all of them).
+		this.dispatchEvent(new CustomEvent("pou-change", { detail: this.pou, bubbles: true }));
 	}
 
 	private net(id: string): FbdNetwork {

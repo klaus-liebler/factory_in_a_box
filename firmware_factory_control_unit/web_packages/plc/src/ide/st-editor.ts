@@ -139,7 +139,9 @@ export class StEditor extends LitElement {
 
 	private changed(text: string): void {
 		this.value = text;
-		this.dispatchEvent(new CustomEvent("change", { detail: text, bubbles: true }));
+	// Not "change": the native change of an <input> inside (light DOM) bubbles to the same listener and has no
+	// detail - the IDE took it for this event and lost the edited data (HMI pages: all of them).
+		this.dispatchEvent(new CustomEvent("text-change", { detail: text, bubbles: true }));
 	}
 
 	/** Opens (or updates) the completion list for the caret; `explicit`: Ctrl+Space (also an empty prefix). */

@@ -89,7 +89,13 @@ describe("PLC IDE", () => {
 		expect(parseValue(T.BYTE, "16#ff")).toBe(255);
 		expect(parseValue(T.TIME, "T#1m2s5ms")).toBe(62005);
 		expect(parseValue(T.LINT, "-5")).toBe(-5n);
-		expect(formatTime(62005)).toBe("T#1m2s5ms");
+		expect(formatTime(62005)).toBe("T#1m2s005ms");
+		expect(formatTime(3101)).toBe("T#3s101ms");
+		expect(formatTime(2000)).toBe("T#2s000ms");
+		expect(formatTime(50)).toBe("T#050ms");
+		expect(formatTime(0)).toBe("T#000ms");
+		expect(formatTime(-1500)).toBe("T#-1s500ms");
+		expect(parseValue(T.TIME, "T#1m2s005ms")).toBe(62005);
 	});
 });
 

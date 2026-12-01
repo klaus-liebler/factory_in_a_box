@@ -18,6 +18,16 @@ import "./hmi-view.ts";
 
 const UNDO_MAX = 50;
 
+/** The runtime's address for a new window: the FCU as device, the page shown (hmi-runtime-app.ts reads both). */
+export function runtimeUrl(pageId?: string): string {
+	const u = new URL(workspaceUrl("/hmi"), window.location.href);
+	u.searchParams.set("device", "fcu");
+	if (pageId) u.searchParams.set("page", pageId);
+	else u.searchParams.delete("page");
+	u.searchParams.delete("view");  // the IDE's
+	return u.href;
+}
+
 @customElement("hmi-editor")
 export class HmiEditor extends LitElement {
 	@property({ attribute: false }) pages: HmiPage[] = [];
@@ -239,8 +249,7 @@ export class HmiEditor extends LitElement {
 				<span class="hmi-sep"></span>
 				<button class="hmi-small-btn ${this.live ? "on" : ""}" title="Die Seite bedienen wie zur Laufzeit (mit dem Gerät der IDE)"
 					@click=${() => { this.live = !this.live; this.selected = new Set(); }}>${this.live ? "✎ Bearbeiten" : "▶ Bedienen"}</button>
-				<a class="hmi-small-btn" href=${workspaceUrl("/hmi")} title="Die Laufzeit-Oberfläche (eigene Seite, auch auf einem Bedien-PC)"
-					@click=${(e: Event) => { e.preventDefault(); openWorkspace("/hmi"); }}>Laufzeit öffnen ↗</a>
+				${this.renderRuntimeLink()}
 			</div>`;
 	}
 
@@ -257,6 +266,19 @@ export class HmiEditor extends LitElement {
 							<span>${k.icon}</span><span>${k.name}</span>
 						</button>`)}`)}
 			</div>`;
+	}
+
+	/** The runtime: with the FCU in a new window (the program runs on the device, any window - also on an
+	 *  operator PC - shows it), with the simulator in this tab (the simulator lives in the tab: a new window
+	 *  would get an empty one without the program). */
+	private renderRuntimeLink() {
+		if (this.device?.kind === "fcu") {
+			return html`<a class="hmi-small-btn" href=${runtimeUrl(this.page?.id)} target="_blank" rel="noopener"
+				title="Die Laufzeit-Oberfläche in einem neuen Fenster (FCU; die Adresse geht auch auf einem Bedien-PC)">Laufzeit öffnen ↗</a>`;
+		}
+		return html`<a class="hmi-small-btn" href=${workspaceUrl("/hmi")}
+			title="Die Laufzeit-Oberfläche in diesem Tab: der Simulator läuft nur hier, ein neues Fenster hätte einen eigenen ohne Programm"
+			@click=${(e: Event) => { e.preventDefault(); openWorkspace("/hmi"); }}>Laufzeit öffnen →</a>`;
 	}
 
 	private renderProps(p: HmiPage | undefined) {

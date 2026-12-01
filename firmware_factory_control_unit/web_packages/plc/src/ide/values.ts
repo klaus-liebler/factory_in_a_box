@@ -42,8 +42,9 @@ export function writeValue(data: Uint8Array, s: Symbol, v: Value): void {
 	}
 }
 
+/** A TIME as an IEC literal, the milliseconds always with three digits (T#1s050ms, T#000ms): a running time
+ *  keeps its width (the SFC step time, watch values) and reads like a decimal fraction. */
 export function formatTime(ms: number): string {
-	if (ms === 0) return "T#0ms";
 	const sign = ms < 0 ? "-" : "";
 	let r = Math.abs(ms);
 	const parts: string[] = [];
@@ -53,7 +54,7 @@ export function formatTime(ms: number): string {
 			r %= size;
 		}
 	}
-	if (r > 0) parts.push(`${r}ms`);
+	parts.push(`${String(r).padStart(3, "0")}ms`);
 	return `T#${sign}${parts.join("")}`;
 }
 

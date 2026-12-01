@@ -12,7 +12,7 @@ import { formatValue, readValue, writeValue, type Value } from "./values.ts";
 
 describe("FBD live values of operators", () => {
 	it("parses and formats what values.ts shows", () => {
-		for (const t of ["TRUE", "FALSE", "42", "-7", "16#FF", "1.5", "2.0", "T#1s500ms", "T#0ms"]) expect(formatLive(parseLive(t)!)).toBe(t);
+		for (const t of ["TRUE", "FALSE", "42", "-7", "16#FF", "1.5", "2.0", "T#1s500ms", "T#1s050ms", "T#000ms"]) expect(formatLive(parseLive(t)!)).toBe(t);
 		expect(parseLive("INT#21")).toMatchObject({ k: "int", v: 21n });
 		expect(parseLive("Variable")).toBeNull();
 		expect(parseLive("D#2024-01-01")).toBeNull();

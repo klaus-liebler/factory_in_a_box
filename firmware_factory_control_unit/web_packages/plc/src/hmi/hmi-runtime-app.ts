@@ -42,6 +42,11 @@ export class HmiRuntimeApp extends LitElement implements WorkspaceApp {
 		} catch {
 			// defaults
 		}
+		// opened from the IDE in a new window (hmi-editor.ts runtimeUrl): the FCU and the page edited there
+		const q = new URLSearchParams(window.location.search);
+		const remote = remoteDevice();
+		if (q.get("device") === "fcu" && remote) this.dev = remote;
+		if (q.get("page")) this.pageId = q.get("page")!;
 		for (const d of [simulator, remoteDevice()]) d?.addEventListener("update", () => this.onUpdate(d));
 	}
 

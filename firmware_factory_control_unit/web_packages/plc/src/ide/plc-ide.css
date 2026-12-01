@@ -1572,6 +1572,17 @@ plc-st-editor {
 	cursor: pointer;
 	white-space: nowrap;
 }
+.ste-complete li.ste-group {
+	position: sticky;
+	top: -2px;
+	padding: 4px 8px 2px;
+	cursor: default;
+	font: 600 11px var(--ui-font-family, system-ui, sans-serif);
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	color: var(--ui-color-text-secondary);
+	background: var(--ui-color-bg-muted);
+}
 .ste-complete li.on {
 	background: color-mix(in srgb, var(--ui-color-accent) 16%, transparent);
 }

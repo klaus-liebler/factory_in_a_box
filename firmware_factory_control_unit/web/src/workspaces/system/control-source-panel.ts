@@ -3,7 +3,8 @@
 // and the pages Aktorentest, Druckregelstrecke, Schrittmotoren and Register switch them. Those pages
 // show a bar with a link here when the outputs are not released for them (core/direct-operation.ts). Switching
 // needs the Programmer role (the device checks it); the outputs go to the safe state first, and switching to
-// the fieldbus stops a running program. This is the only switch: the PLC IDE shows the control source and links here.
+// the fieldbus stops a running program. The PLC IDE shows the control source and links here; its start dialog may
+// switch to the PLC (never back).
 import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { confirmDialog } from "@klaus-liebler/ui-shell/shell/dialogs.ts";

@@ -38,6 +38,8 @@ import "../hmi/hmi-editor.ts";
 import { formatValue, parseValue, readValue, type Value } from "./values.ts";
 import { addRow, deleteRow, freeName, GVL_CLASSES, parseRows, updateRow, VAR_CLASSES, type DeclRow } from "./decl-table.ts";
 import type { Completion, CompletionContext, LineMarker, StEditor } from "./st-editor.ts";
+import "./st-input.ts";
+import { typeCompletions } from "./type-completions.ts";
 import { ELEM } from "../compiler/types.ts";
 import type { DebugInfo } from "../compiler/compiler.ts";
 
@@ -66,6 +68,8 @@ interface AddForm {
 
 interface StdBlock {
 	name: string;
+	/** A function block (a type a variable can have), not a function. */
+	fb: boolean;
 	inputs: string[];
 	outputs: string[];
 }
@@ -75,6 +79,7 @@ function stdBlocks(): StdBlock[] {
 	const t = (v: A.VarDecl) => `${v.name} : ${v.type.kind === "named" ? v.type.name : "…"}`;
 	return units.filter((u): u is A.Pou => u.kind === "pou").map((p) => ({
 		name: p.name,
+		fb: p.pouKind === "FUNCTION_BLOCK",
 		inputs: p.vars.filter((v) => v.cls === "VAR_INPUT").map(t),
 		outputs: p.vars.filter((v) => v.cls === "VAR_OUTPUT").map(t),
 	}));
@@ -359,6 +364,42 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 		this.doBuild(false);
 	}
 
+	/** Before a start on a device with a control source that the fieldbus holds: the program would run without
+	 *  outputs. Offers to give them to the program at once. "take": switch, then start; "go": start as is;
+	 *  null: cancelled. */
+	private async askOutputs(what: string): Promise<"take" | "go" | null> {
+		const dev = this.dev;
+		if (!dev.hasControlSource || dev.iec) return "go";
+		const c = await choiceDialog({
+			title: "Ausgänge an die SPS geben?",
+			message: [
+				"Steuerquelle ist „Feldbus und Direktbedienung“: ohne Umschalten läuft das Programm, seine Ausgänge werden aber nicht geschrieben.",
+				"Beim Umschalten gehen alle Ausgänge zuerst in den sicheren Zustand, dann schaltet das Programm Ventile, Motoren und Achsen. Feldbus und Direktbedienung werden danach abgewiesen (zurück auf der System-Seite).",
+			],
+			choices: [
+				{ id: "go", label: `${what}, ohne Ausgänge` },
+				...(dev.takeOutputs ? [{ id: "take", label: "Auf SPS umschalten und starten", primary: true, danger: true }] : []),
+			],
+		});
+		return c === "take" ? "take" : c === "go" ? "go" : null;
+	}
+
+	/** Switches to the PLC when the start dialog said so; false: the device refused (the log says why). */
+	private async giveOutputs(take: boolean): Promise<boolean> {
+		if (!take) return true;
+		if (await this.dev.takeOutputs?.()) return true;
+		this.flash("Umschalten auf SPS abgelehnt (siehe Log)");
+		this.panel = "log";
+		return false;
+	}
+
+	/** RUN; on a device whose outputs the fieldbus holds, after asking (askOutputs). */
+	private async startRun(): Promise<void> {
+		const c = await this.askOutputs("Starten");
+		if (c === null) return;
+		if (await this.giveOutputs(c === "take")) await this.dev.start();
+	}
+
 	private async download(start: boolean): Promise<void> {
 		const b = this.doBuild(true);
 		if (!b.ok) return;
@@ -373,28 +414,18 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 				message: ["Das Programm übernimmt die Ausgänge des FCU (Steuerquelle SPS).", "Ventile, Motoren und Achsen können sich bewegen."],
 				confirm: "Laden und starten", danger: true,
 			}))) return;
-			if (start && !dev.iec) {
-				// the program runs, but the fieldbus switches the outputs: say so, offer the switch (System page)
-				const c = await choiceDialog({
-					title: "Ausgänge nicht aktiv",
-					message: [
-						"Steuerquelle ist „Feldbus und Direktbedienung“: das Programm läuft, seine Ausgänge werden aber nicht geschrieben.",
-						"Die SPS übernimmt die Ausgänge erst, wenn die Steuerquelle auf der System-Seite auf „SPS“ steht.",
-					],
-					choices: [
-						...(dev.openControlSource ? [{ id: "source", label: "Zur Steuerquelle (System)" }] : []),
-						{ id: "start", label: "Trotzdem laden und starten", primary: true },
-					],
-				});
-				if (c === "source") dev.openControlSource?.();
-				if (c !== "start") return;
-			}
+		}
+		let take = false;
+		if (start) {
+			const c = await this.askOutputs("Laden und starten");
+			if (c === null) return;
+			take = c === "take";
 		}
 		if (await dev.download(b.result)) {
 			this.sendBreakpoints();  // the new program's statement offsets
 			// the source next to the program, for "open" and the HMI in another browser (a missing card: a warning only)
 			if (dev.storeProject) await dev.storeProject("", JSON.stringify(this.project));
-			if (start) await dev.start();
+			if (start && (await this.giveOutputs(take))) await dev.start();
 		} else {
 			this.panel = "log";
 		}
@@ -830,7 +861,7 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 					{ id: "download-run", label: "Laden & Starten", icon: "download-run", disabled: !ok, title: "Übersetzen, laden und starten", run: () => void this.download(true) },
 				] },
 				{ label: "Steuerung", commands: [
-					{ id: "run", label: "Start", icon: "run", disabled: s !== "STOP", title: "Start (RUN)", run: () => void d.start() },
+					{ id: "run", label: "Start", icon: "run", disabled: s !== "STOP", title: "Start (RUN)", run: () => void this.startRun() },
 					{ id: "stop", label: "Stop", icon: "stop", disabled: s !== "RUN" && s !== "HALTED", run: () => void d.stop() },
 					{ id: "cycle", label: "Ein Zyklus", icon: "cycle", size: "small", disabled: s !== "STOP" || !d.canSingleCycle,
 						title: d.canSingleCycle ? "Ein Zyklus (in STOP)" : "Einzelne Zyklen: nur im Simulator", run: () => d.singleCycle() },
@@ -964,11 +995,11 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 		const pou = { name: o.name, decl: o.decl };
 		return html`
 			${o.lang === "FBD" ? html`
-				<plc-fbd-editor .pou=${{ ...pou, networks: o.networks ?? [], extra: boxesFor(this.project, o) }} .problems=${g?.problems ?? []}
+				<plc-fbd-editor .completions=${this.completionsFor} .pou=${{ ...pou, networks: o.networks ?? [], extra: boxesFor(this.project, o) }} .problems=${g?.problems ?? []}
 					.lookup=${online ? (e: string) => this.gfxValue(e) : null}
 					.varType=${(name: string) => this.gfxVarType(name)}
 					@pou-change=${(e: CustomEvent<FbdPou>) => this.editGraph({ networks: e.detail.networks })}></plc-fbd-editor>` : html`
-				<plc-sfc-editor .pou=${{ ...pou, chart: o.chart ?? [] }} .problems=${g?.problems ?? []} .active=${this.activeSteps(o)}
+				<plc-sfc-editor .pou=${{ ...pou, chart: o.chart ?? [] }} .problems=${g?.problems ?? []} .active=${this.activeSteps(o)} .completions=${this.completionsFor}
 					@pou-change=${(e: CustomEvent<SfcPou>) => this.editGraph({ chart: e.detail.chart })}></plc-sfc-editor>`}
 			<div class="gfx-actions">
 				${o.kind === "PRG" && !inTask ? html`<button @click=${() => this.runAlone(o)}
@@ -1188,6 +1219,10 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 		const cell = (r: DeclRow, key: "name" | "type" | "init" | "comment", wide = false) => html`
 			<input class=${wide ? "wide" : ""} .value=${r[key]} spellcheck="false"
 				@change=${(e: Event) => set(r, { [key]: (e.target as HTMLInputElement).value.trim() })} />`;
+		// type and initial value with code completion: types and blocks, resp. constants and variables
+		const smart = (r: DeclRow, key: "type" | "init", completions: (ctx: CompletionContext) => Completion[], what: string) => html`
+			<plc-st-input .value=${r[key]} .minChars=${8} label="${what} (Strg+Leertaste: Vorschläge)" .completions=${completions} ?openOnFocus=${key === "type"}
+				@value-change=${(e: CustomEvent<string>) => set(r, { [key]: e.detail.trim() })}></plc-st-input>`;
 		return html`
 			<div class="ide-decl-table">
 				<table>
@@ -1204,8 +1239,8 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 									</select>${r.qualifier ? html`<span class="ide-qual">${r.qualifier}</span>` : nothing}
 								</td>
 								<td>${cell(r, "name")}</td>
-								<td>${cell(r, "type")}</td>
-								<td>${cell(r, "init")}</td>
+								<td>${smart(r, "type", this.typeCompletions, "Datentyp oder Baustein")}</td>
+								<td>${smart(r, "init", this.completionsFor, "Initialwert")}</td>
 								<td>${cell(r, "comment", true)}</td>
 								${this.online ? html`<td class="ide-value">${v?.text ?? ""}</td>` : nothing}
 								<td class="ide-row-actions"><button class="ide-icon-btn" title="Querverweise: wo wird ${r.name} benutzt?" @click=${() => this.showXref(r.name)}>🔍</button><button class="ide-icon-btn" title="Variable löschen" @click=${() => this.edit({ decl: deleteRow(decl, r) })}>✕</button></td>
@@ -1410,10 +1445,19 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 			if (x.kind === "GVL") for (const r of parseRows(x.decl)) out.push({ label: r.name, detail: `global (${x.name}) : ${r.type}`, kind: "variable" });
 		}
 		if (o.kind !== "GVL") for (const r of parseRows(o.decl)) out.push({ label: r.name, detail: `${r.cls} : ${r.type}`, kind: "variable" });
+		// SFC: the steps (Name.X active, Name.T time since activation)
+		if (o.chart) for (const { item } of sfcWalk(o.chart)) if (item.kind === "step") out.push({ label: item.name, detail: "Schritt (.X aktiv, .T Zeit)", kind: "variable" });
 		for (const v of IO_VARS) out.push({ label: v.name, detail: `${v.type}${v.unit ? ` [${v.unit}]` : ""} - ${v.description}`, kind: "io" });
 		const seen = new Set<string>();
 		return out.filter((c) => !seen.has(c.label.toUpperCase()) && seen.add(c.label.toUpperCase()));
 	};
+
+	/** The type column of the declaration table, grouped (type-completions.ts). */
+	private typeCompletions = (ctx: CompletionContext): Completion[] => typeCompletions({
+		duts: this.project.objects.filter((x) => x.kind === "DUT").map((x) => x.name),
+		standardFbs: this.std.filter((b) => b.fb).map((b) => b.name),
+		boxes: boxesFor(this.project, this.obj),
+	}, ctx);
 
 	private memberCompletions(o: PlcObject, object: string): Completion[] {
 		const d = this.lastGoodDebug;
@@ -1421,7 +1465,10 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 		const s = d ? (scope ? d.resolve(`${scope}.${object}`) : null) ?? d.resolve(object) : null;
 		const fields = s?.type.k === "fb" ? s.type.layout.fields : s?.type.k === "struct" ? s.type.fields : null;
 		if (fields) return fields.map((f) => ({ label: f.name, detail: typeName(f.type), kind: "field" as const }));
-		// not compiled yet: a standard FB instance of the declaration
+		// not compiled yet: an SFC step, or a standard FB instance of the declaration
+		if (o.chart && [...sfcWalk(o.chart)].some(({ item }) => item.kind === "step" && item.name.toUpperCase() === object.toUpperCase())) {
+			return [{ label: "X", detail: "BOOL - der Schritt ist aktiv", kind: "field" }, { label: "T", detail: "TIME - seit dem Aktivieren", kind: "field" }];
+		}
 		const row = parseRows(o.decl).find((r) => r.name.toUpperCase() === object.toUpperCase());
 		const std = row && this.std.find((b) => b.name === row.type.toUpperCase());
 		if (!std) return [];

@@ -78,6 +78,8 @@ export interface Completion {
 	label: string;
 	detail: string;
 	kind: "keyword" | "type" | "variable" | "io" | "fb" | "function" | "pou" | "field";
+	/** A heading the list groups by (plc-st-input), in the order the provider gives the groups. */
+	group?: string;
 }
 
 /** What the caret is after: an identifier begun (prefix), maybe after "a.b." (object "a.b"). */
@@ -93,13 +95,13 @@ export function completionContext(text: string, pos: number): CompletionContext 
 	// not inside a comment or a string of this line (multi-line comments: the lexer's job - good enough)
 	if (/\/\/|\(\*(?!.*\*\))/.test(line.replace(/'[^']*'/g, "''")) || (line.split("'").length - 1) % 2 === 1) return null;
 	const m = /((?:[A-Za-z_][A-Za-z0-9_]*\.)*)([A-Za-z_][A-Za-z0-9_]*)?$/.exec(line);
-	if (!m || (!m[1] && !m[2])) return null;
+	if (!m) return null;  // nothing begun: an empty prefix (Ctrl+Space lists everything, typing does not open)
 	const start = line.length - m[0].length;
 	if (start > 0 && /[0-9#]/.test(line[start - 1])) return null;  // 16#FF, T#1s
 	return { prefix: m[2] ?? "", object: m[1] ? m[1].slice(0, -1) : null };
 }
 
-const KIND_ICON: Record<Completion["kind"], string> = { keyword: "K", type: "T", variable: "V", io: "IO", fb: "FB", function: "ƒ", pou: "P", field: "." };
+export const KIND_ICON: Record<Completion["kind"], string> = { keyword: "K", type: "T", variable: "V", io: "IO", fb: "FB", function: "ƒ", pou: "P", field: "." };
 
 @customElement("plc-st-editor")
 export class StEditor extends LitElement {

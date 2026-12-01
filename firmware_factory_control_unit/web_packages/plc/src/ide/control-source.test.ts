@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The IDE and the control source of a device that has one (the FCU): it shows it and links to the page that
-// switches it (the FCU's System page), it does not switch it itself. "Laden und starten" while the fieldbus is the
-// control source says that the program's outputs are not active and offers that link.
+// switches it (the FCU's System page). "Laden und starten" and "Start" while the fieldbus holds the outputs ask
+// first and offer to give them to the program at once (switch to SPS, then start); never the other way round.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dialogs = vi.hoisted(() => ({ choice: null as string | null, asked: [] as string[] }));
@@ -27,6 +27,9 @@ class FakeFcu extends Simulator {
 	opened = 0;
 	downloads = 0;
 	starts = 0;
+	/** What happened, in order. */
+	steps: string[] = [];
+	refuseTake = false;
 	constructor() {
 		super();
 		Object.defineProperty(this, "kind", { value: "fcu" });
@@ -36,12 +39,20 @@ class FakeFcu extends Simulator {
 	openControlSource(): void {
 		this.opened++;
 	}
+	async takeOutputs(): Promise<boolean> {
+		this.steps.push("take");
+		if (this.refuseTake) return false;
+		this.iec = true;
+		return true;
+	}
 	override download(): boolean {
 		this.downloads++;
+		this.steps.push("download");
 		return true;
 	}
 	override start(): void {
 		this.starts++;
+		this.steps.push("start");
 	}
 }
 
@@ -60,6 +71,7 @@ const command = (app: Ide, id: string): RibbonCommand | undefined =>
 	appRibbonOf(app).flatMap((t) => t.groups.flatMap((g) => g.commands)).find((c) => c.id === id);
 
 const downloadAndStart = (app: Ide) => (app as unknown as { download(start: boolean): Promise<void> }).download(true);
+const startButton = (app: Ide) => (app as unknown as { startRun(): Promise<void> }).startRun();
 
 beforeEach(() => {
 	dialogs.choice = null;
@@ -85,29 +97,53 @@ describe("PLC IDE: control source", () => {
 		expect(command(app, "source")?.label).toBe("SPS");
 	});
 
-	it("Laden und starten with the fieldbus as control source: says so, cancel loads nothing", async () => {
+	it("Laden und starten with the fieldbus holding the outputs: asks; cancel loads nothing", async () => {
 		const dev = new FakeFcu();
 		const app = await open(dev);
 		await downloadAndStart(app);
-		expect(dialogs.asked).toEqual(["Ausgänge nicht aktiv"]);
-		expect(dev.downloads + dev.starts + dev.opened).toBe(0);
+		expect(dialogs.asked).toEqual(["Ausgänge an die SPS geben?"]);
+		expect(dev.steps).toEqual([]);
 	});
 
-	it("... the link opens the System page and loads nothing", async () => {
+	it("... 'Auf SPS umschalten und starten': loads, switches to the PLC, starts", async () => {
 		const dev = new FakeFcu();
 		const app = await open(dev);
-		dialogs.choice = "source";
+		dialogs.choice = "take";
 		await downloadAndStart(app);
-		expect(dev.opened).toBe(1);
-		expect(dev.downloads).toBe(0);
+		expect(dev.steps).toEqual(["download", "take", "start"]);
+		expect(dev.iec).toBe(true);
 	});
 
-	it("... 'Trotzdem laden und starten' loads and starts", async () => {
+	it("... 'ohne Ausgänge': loads and starts, the fieldbus keeps the outputs", async () => {
 		const dev = new FakeFcu();
 		const app = await open(dev);
-		dialogs.choice = "start";
+		dialogs.choice = "go";
 		await downloadAndStart(app);
-		expect([dev.downloads, dev.starts, dev.opened]).toEqual([1, 1, 0]);
+		expect(dev.steps).toEqual(["download", "start"]);
+		expect(dev.iec).toBe(false);
+	});
+
+	it("Start asks the same; a refused switch does not start", async () => {
+		const dev = new FakeFcu();
+		const app = await open(dev);
+		dialogs.choice = "take";
+		await startButton(app);
+		expect(dialogs.asked).toEqual(["Ausgänge an die SPS geben?"]);
+		expect(dev.steps).toEqual(["take", "start"]);
+		const refused = new FakeFcu();
+		refused.refuseTake = true;
+		const app2 = await open(refused);
+		await startButton(app2);
+		expect(refused.steps).toEqual(["take"]);
+	});
+
+	it("Start with the PLC as control source: no question", async () => {
+		const dev = new FakeFcu();
+		dev.iec = true;
+		const app = await open(dev);
+		await startButton(app);
+		expect(dialogs.asked).toEqual([]);
+		expect(dev.steps).toEqual(["start"]);
 	});
 
 	it("with the PLC as control source the usual warning comes, not the fieldbus hint", async () => {
@@ -116,6 +152,6 @@ describe("PLC IDE: control source", () => {
 		const app = await open(dev);
 		await downloadAndStart(app);
 		expect(dialogs.asked).toEqual(["Laden und starten"]);
-		expect([dev.downloads, dev.starts]).toEqual([1, 1]);
+		expect(dev.steps).toEqual(["download", "start"]);
 	});
 });

@@ -466,9 +466,10 @@ New schema region `Plc` (holding + input registers):
 | `PlcProgramCrc`, `PlcErrorCode`, `PlcErrorPou`, `PlcErrorLine` | input | diagnostics |
 
 **Who switches (decision from F2):** only the web UI and the terminal. In the web UI the switch is on the
-**System page** ("Steuerquelle der Ausgänge": "SPS" or "Feldbus und Direktbedienung") and nowhere else. The PLC IDE shows the
-control source (ribbon group "Ausgänge", with autostart) and links to the System page; "Laden und starten" with
-the fieldbus as control source says that the program's outputs are not active and offers that link. The pages that operate the outputs directly - Aktorentest, Druckregelstrecke,
+**System page** ("Steuerquelle der Ausgänge": "SPS" or "Feldbus und Direktbedienung"). The PLC IDE shows the control source
+(ribbon group "Ausgänge", with autostart) and links to the System page. One shortcut: "Start" and "Laden und
+starten" while the fieldbus holds the outputs ask "Ausgänge an die SPS geben?" and offer "Auf SPS umschalten und
+starten" (or starting without outputs). Back to the fieldbus only on the System page. The pages that operate the outputs directly - Aktorentest, Druckregelstrecke,
 Schrittmotoren, Register - do not switch: while the PLC is the control source they show a bar "Nicht
 freigegeben" with a link to the System page (`web/src/core/direct-operation.ts`). The
 terminal (new command `plc source fieldbus|iec`, `plc run|stop|reset warm|cold`). Over Modbus/OPC UA the

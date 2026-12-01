@@ -6,6 +6,7 @@
 import type { DebugInfo } from "../compiler/compiler.ts";
 import { ELEM, elemOf, type Type } from "../compiler/types.ts";
 import type { Value } from "../ide/values.ts";
+import type { Completion, CompletionContext } from "../ide/st-editor.ts";
 import { COLORS } from "@klaus-liebler/ui-shell/ui/colors.ts";
 
 export type HmiKind = "button" | "switch" | "knob" | "slider" | "digital" | "gauge" | "bar" | "trend" | "led" | "label" | "alarm";
@@ -316,6 +317,26 @@ export function scalarPaths(debug: DebugInfo, depth = 3, names?: (key: string) =
 		walk(names?.(key) ?? key, s.type, s.type.k === "fb" ? 0 : 1);
 	}
 	return out.sort((a, b) => Number(a.path.includes(".")) - Number(b.path.includes(".")) || a.path.localeCompare(b.path));
+}
+
+/** Code completion for an HMI variable field (plc-st-input): the next segment of the bindable paths - at the
+ *  start the top-level names (globals, I/O, programs), after "PLC_PRG." its variables, and so on. A segment that
+ *  is a whole path shows its type, one that goes on "…". */
+export function pathCompletions(choices: readonly VarChoice[], ctx: CompletionContext): Completion[] {
+	const base = ctx.object === null ? "" : `${ctx.object}.`.toUpperCase();
+	const out = new Map<string, Completion>();
+	for (const c of choices) {
+		if (!c.path.toUpperCase().startsWith(base)) continue;
+		const rest = c.path.slice(base.length);
+		const seg = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest)?.[0];
+		if (!seg) continue;
+		const whole = rest.length === seg.length;
+		const key = seg.toUpperCase();
+		const prev = out.get(key);
+		if (prev && (prev.detail !== "…" || !whole)) continue;
+		out.set(key, { label: seg, detail: whole ? c.type : "…", kind: ctx.object === null ? (whole ? "variable" : "pou") : "field" });
+	}
+	return [...out.values()];
 }
 
 /** The value to write for a number the operator chose: BOOL from <> 0, integers rounded and clamped to the

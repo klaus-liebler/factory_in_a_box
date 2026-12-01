@@ -11,9 +11,11 @@ import type { DebugInfo } from "../compiler/compiler.ts";
 import type { PlcDevice } from "../ide/device.ts";
 import {
 	duplicate, GRID, HMI_KINDS, KIND_INFO, LED_COLOR_NAMES, LED_COLORS, MAX_PENS, newElement, newPage, PEN_COLORS, place, PRIO_NAMES, removeElements, reorder,
-	scalarPaths, updateElement, type HmiElement, type HmiKind, type HmiPage, type HmiProp,
+	pathCompletions, scalarPaths, updateElement, type HmiElement, type HmiKind, type HmiPage, type HmiProp,
 } from "./hmi.ts";
 import { HMI_KIND_MIME } from "./hmi-view.ts";
+import type { Completion, CompletionContext } from "../ide/st-editor.ts";
+import "../ide/st-input.ts";
 import "./hmi-view.ts";
 
 const UNDO_MAX = 50;
@@ -191,6 +193,9 @@ export class HmiEditor extends LitElement {
 	}
 
 	// ---- variables -------------------------------------------------------------------------------------------
+	/** The completion of the variable fields: the bindable paths of the last build, segment by segment. */
+	private readonly pathCompletions = (ctx: CompletionContext): Completion[] => pathCompletions(this.varChoices(), ctx);
+
 	private varChoices(): { path: string; type: string }[] {
 		if (this.debug !== this.choicesFor) {
 			this.choicesFor = this.debug;
@@ -226,7 +231,6 @@ export class HmiEditor extends LitElement {
 						: html`<div class="hmi-empty">Noch keine Bedienseite. <button class="hmi-small-btn" @click=${() => this.addPage()}>＋ Seite anlegen</button></div>`}
 				</div>
 				${this.renderProps(p)}
-				<datalist id="hmi-vars">${this.varChoices().map((c) => html`<option value=${c.path}>${c.type}</option>`)}</datalist>
 			</div>`;
 	}
 
@@ -324,8 +328,8 @@ export class HmiEditor extends LitElement {
 					}} />${hint}`;
 			case "var": {
 				const problem = this.varProblem(String(v ?? ""));
-				return html`${label}<input type="text" list="hmi-vars" spellcheck="false" placeholder="z. B. PLC_PRG.Sollwert" .value=${String(v ?? "")}
-					@change=${(ev: Event) => set((ev.target as HTMLInputElement).value.trim())} />
+				return html`${label}<plc-st-input placeholder="z. B. PLC_PRG.Sollwert" label="Variable (Strg+Leertaste: Vorschläge)" .value=${String(v ?? "")}
+					.completions=${this.pathCompletions} @value-change=${(ev: CustomEvent<string>) => set(ev.detail.trim())}></plc-st-input>
 					${problem ? html`<div class="hmi-bad">⚠ ${problem}</div>` : nothing}${hint}`;
 			}
 			case "color":
@@ -349,8 +353,8 @@ export class HmiEditor extends LitElement {
 			${pens.map((pen, i) => html`
 				<div class="hmi-pen">
 					<input type="color" .value=${pen.color} @input=${(ev: Event) => setPens(pens.map((x, j) => (j === i ? { ...x, color: (ev.target as HTMLInputElement).value } : x)))} />
-					<input type="text" list="hmi-vars" spellcheck="false" .value=${pen.var} placeholder="Variable"
-						@change=${(ev: Event) => setPens(pens.map((x, j) => (j === i ? { ...x, var: (ev.target as HTMLInputElement).value.trim() } : x)))} />
+					<plc-st-input .value=${pen.var} placeholder="Variable" label="Variable der Kurve (Strg+Leertaste: Vorschläge)" .completions=${this.pathCompletions}
+						@value-change=${(ev: CustomEvent<string>) => setPens(pens.map((x, j) => (j === i ? { ...x, var: ev.detail.trim() } : x)))}></plc-st-input>
 					<button class="hmi-small-btn" title="Kurve entfernen" @click=${() => setPens(pens.filter((_, j) => j !== i))}>✕</button>
 				</div>
 				<div class="hmi-pen"><span></span><input type="text" .value=${pen.label ?? ""} placeholder="Legende (sonst die Variable)"

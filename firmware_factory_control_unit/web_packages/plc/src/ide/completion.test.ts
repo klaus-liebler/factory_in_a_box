@@ -17,6 +17,11 @@ describe("ST code completion: the context at the caret", () => {
 		expect(at("y := PLC_PRG.Ejector.Va|")).toEqual({ prefix: "Va", object: "PLC_PRG.Ejector" });
 	});
 
+	it("nothing begun: an empty prefix (Ctrl+Space lists everything there)", () => {
+		expect(at("x := |")).toEqual({ prefix: "", object: null });
+		expect(at("|")).toEqual({ prefix: "", object: null });
+	});
+
 	it("nothing in comments, strings and literals", () => {
 		expect(at("x := 1; // Light|")).toBeNull();
 		expect(at("x := 1; (* Light|")).toBeNull();

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { T } from "../compiler/types.ts";
 import { build, exampleProject, parseProject, projectHash } from "../ide/project.ts";
 import {
-	AlarmList, duplicate, examplePages, fraction, hmiProblem, newElement, newPage, place, quantize, removeElements, reorder, resize, scalarPaths,
+	AlarmList, duplicate, examplePages, fraction, hmiProblem, newElement, newPage, pathCompletions, place, quantize, removeElements, reorder, resize, scalarPaths,
 	toValue, TrendBuffer, type HmiPage,
 } from "./hmi.ts";
 
@@ -121,5 +121,27 @@ describe("pages in the project", () => {
 		expect(hmiProblem({})).toMatch(/keine Liste/);
 		const p = exampleProject();
 		expect(() => parseProject(JSON.stringify({ ...p, hmi: [{ ...p.hmi![0], elements: [{ ...p.hmi![0].elements[0], x: "1" }] }] }))).toThrow(/Element ungültig/);
+	});
+});
+
+describe("pathCompletions (the HMI variable fields)", () => {
+	const choices = [
+		{ path: "Flag1", type: "BOOL" },
+		{ path: "Ws2812Ch1Pattern", type: "UINT" },
+		{ path: "PLC_PRG.Ejected", type: "INT" },
+		{ path: "PLC_PRG.Pieces.CV", type: "INT" },
+		{ path: "PLC_PRG.Pieces.Q", type: "BOOL" },
+		{ path: "PLC_PRG.Arr[1]", type: "INT" },
+	];
+	const labels = (object: string | null) => pathCompletions(choices, { prefix: "", object }).map((c) => `${c.label}:${c.detail}`).sort();
+
+	it("at the start: globals and I/O with their type, programs going on", () => {
+		expect(labels(null)).toEqual(["Flag1:BOOL", "PLC_PRG:…", "Ws2812Ch1Pattern:UINT"]);
+	});
+
+	it("after a program or an instance: the next segment, case-insensitive", () => {
+		expect(labels("PLC_PRG")).toEqual(["Arr:…", "Ejected:INT", "Pieces:…"]);
+		expect(labels("plc_prg.pieces")).toEqual(["CV:INT", "Q:BOOL"]);
+		expect(labels("Flag1")).toEqual([]);
 	});
 });

@@ -339,9 +339,16 @@ export class FcuDevice extends EventTarget implements PlcDevice {
 	singleCycle(): void {
 		// the FCU runs cycles with the I/O cycle only
 	}
-	/** The control source is switched on the System page only (workspaces/system/control-source-panel.ts). */
+	/** The control source is switched on the System page (workspaces/system/control-source-panel.ts) ... */
 	openControlSource(): void {
 		openControlSource();
+	}
+	/** ... and to IEC by a start from the IDE that asked first. */
+	async takeOutputs(): Promise<boolean> {
+		const ok = await this.control(plc.PlcCommand.SourceIec, "control source IEC 61131 (start from the IDE)");
+		if (ok) this.iec = true;
+		void this.poll();
+		return ok;
 	}
 	async setAutostart(on: boolean): Promise<void> {
 		await this.control(on ? plc.PlcCommand.AutostartOn : plc.PlcCommand.AutostartOff, on ? "autostart on" : "autostart off");

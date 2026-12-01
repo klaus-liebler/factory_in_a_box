@@ -32,9 +32,10 @@ describe("PLC IDE: editing an HMI element", () => {
 		(editor as unknown as { selected: Set<string> }).selected = new Set([display.id]);
 		await editor.updateComplete;
 
-		const input = editor.querySelector(".hmi-props input[list=hmi-vars]") as HTMLInputElement;
+		const input = editor.querySelector(".hmi-props plc-st-input input") as HTMLInputElement;
 		input.value = "Ws2812Ch1Pattern";
 		input.dispatchEvent(new Event("change", { bubbles: true }));  // Enter: the browser's change, bubbling
+		input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));  // ... and the field's commit
 		await app.updateComplete;
 
 		const hmi = state(app).project.hmi;

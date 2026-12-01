@@ -7,6 +7,8 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { sfcId, sfcWalk, type Qualifier, type SfcItem, type SfcPou, type SfcProblem } from "./sfc.ts";
+import type { Completion, CompletionContext } from "./st-editor.ts";
+import "./st-input.ts";
 
 const QUALIFIERS: { q: Qualifier; title: string }[] = [
 	{ q: "N", title: "N: solange der Schritt aktiv ist" },
@@ -22,6 +24,8 @@ export class SfcEditor extends LitElement {
 	@property({ attribute: false }) problems: SfcProblem[] = [];
 	/** Online: the active steps and their times ("1.2 s"). */
 	@property({ attribute: false }) active: Map<string, string> | null = null;
+	/** Code completion for actions and conditions (the IDE's, as in the ST editor). */
+	@property({ attribute: false }) completions: ((ctx: CompletionContext) => Completion[]) | null = null;
 	@state() private sel: string | null = null;
 
 	protected createRenderRoot() {
@@ -169,8 +173,9 @@ export class SfcEditor extends LitElement {
 									}}>
 									${QUALIFIERS.map((q) => html`<option ?selected=${q.q === a.qualifier} title=${q.title}>${q.q}</option>`)}</select>${a.qualifier === "D" ? html`<input class="sfc-time-input" .value=${a.time ?? ""} size=${Math.max(5, (a.time ?? "").length)} title="Verzögerung nach dem Aktivieren des Schritts (TIME, z.B. T#2s)" placeholder="T#1s"
 									@change=${(e: Event) => { a.time = (e.target as HTMLInputElement).value.trim(); this.changed(); }} />` : nothing}</td>
-								<td><input .value=${a.body} placeholder="Variable oder ST" size=${Math.max(10, a.body.length)}
-									@change=${(e: Event) => { a.body = (e.target as HTMLInputElement).value; this.changed(); }} /></td>
+								<td><plc-st-input .value=${a.body} placeholder="Variable oder ST" label="Aktion: eine BOOL-Variable oder ST (Strg+Leertaste: Vorschläge)"
+									.minChars=${10} .completions=${this.completions}
+									@value-change=${(e: CustomEvent<string>) => { a.body = e.detail; this.changed(); }}></plc-st-input></td>
 								<td><button class="ide-icon-btn" title="Aktion löschen" @click=${() => { it.actions.splice(i, 1); this.changed(); }}>×</button></td>
 							</tr>`)}
 							${this.sel === it.id ? html`<tr><td colspan="3"><button class="sfc-add-action"
@@ -186,8 +191,9 @@ export class SfcEditor extends LitElement {
 				<div></div>
 				<div class="sfc-trans ${this.cls(it)}"><span class="sfc-tick"></span></div>
 				<div class="sfc-cond-cell">
-					<input class="sfc-cond" .value=${it.condition} size=${Math.max(6, it.condition.length)} title="Transitionsbedingung (ST-Ausdruck)"
-						@change=${(e: Event) => { it.condition = (e.target as HTMLInputElement).value; this.changed(); }} />
+					<plc-st-input inputClass="sfc-cond" .value=${it.condition} label="Transitionsbedingung (ST-Ausdruck; Strg+Leertaste: Vorschläge)"
+						.completions=${this.completions}
+						@value-change=${(e: CustomEvent<string>) => { it.condition = e.detail; this.changed(); }}></plc-st-input>
 				</div>
 			</div>`;
 	}

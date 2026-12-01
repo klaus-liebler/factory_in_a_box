@@ -10,6 +10,8 @@ import { evalBox, parseLive } from "./fbd-live.ts";
 import { pathOf, routeWires, type Rect } from "./fbd-route.ts";
 import { IO_VARS, type IoVar } from "./io-list.ts";
 import { confirmDialog } from "@klaus-liebler/ui-shell/shell/dialogs.ts";
+import type { Completion, CompletionContext } from "./st-editor.ts";
+import "./st-input.ts";
 
 /** What a network's insert buttons offer: [E]ingänge, [V]erarbeitung, [A]usgänge. */
 type InsertKind = "E" | "V" | "A";
@@ -125,6 +127,8 @@ export class FbdEditor extends LitElement {
 	@property({ attribute: false }) lookup: ((expr: string) => string | null) | null = null;
 	/** The elementary type of a variable (for the pin colours); null: not known. */
 	@property({ attribute: false }) varType: ((name: string) => string | null) | null = null;
+	/** Code completion for the expression of an input and the variable of an output (the IDE's). */
+	@property({ attribute: false }) completions: ((ctx: CompletionContext) => Completion[]) | null = null;
 	@state() private sel: Selection = null;
 	@state() private drag: { net: string; node: string; dx: number; dy: number; moved: boolean } | null = null;
 	/** A wire being drawn: from an output pin (to an input) or from an input pin (to an output). */
@@ -536,8 +540,9 @@ export class FbdEditor extends LitElement {
 		const n = net.nodes.find((x) => x.id === s.node);
 		if (!n) return nothing;
 		const field = (label: string, value: string, set: (v: string) => void, hint = "") => html`
-			<label class="fbd-field">${label}<input .value=${value} title=${hint}
-				@change=${(e: Event) => { set((e.target as HTMLInputElement).value.trim()); this.changed(); }} /></label>`;
+			<label class="fbd-field">${label}<plc-st-input .value=${value} label=${hint ? `${hint} (Strg+Leertaste: Vorschläge)` : label}
+				.completions=${this.completions}
+				@value-change=${(e: CustomEvent<string>) => { set(e.detail.trim()); this.changed(); }}></plc-st-input></label>`;
 		if (n.kind === "input") return html`<h4>Eingangsvariable</h4>${field("Ausdruck", n.expr, (v) => (n.expr = v), "eine Variable, eine Konstante (10, T#300ms) oder ein ST-Ausdruck")}
 			<button @click=${() => this.deleteSelected()}>Löschen</button>`;
 		if (n.kind === "output") return html`<h4>Ausgangsvariable</h4>${field("Variable", n.target, (v) => (n.target = v))}

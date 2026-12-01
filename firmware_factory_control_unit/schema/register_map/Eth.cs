@@ -5,6 +5,8 @@ public class Eth
 {
     /// <summary>0 = down, 1 = up</summary>
     [ModbusRegister(Access.ReadOnly, Display = "bool"), ModbusMapping(Address = 80)]
+    [BacnetObject(BacnetObjectType.BinaryInput, 6, Name = "Ethernet Verbindung", ActiveText = "verbunden", InactiveText = "getrennt")]
+    [BacnetAlarm(1, AlarmValue = 0, TimeDelay = 5)]
     public ushort EthLinkStatus;
 
     /// <summary>Verbindungsgeschwindigkeit (0 = kein Link)</summary>

@@ -21,5 +21,8 @@ public class Can
 
     /// <summary>CAN-Bus-Zustand</summary>
     [ModbusRegister(Access.ReadOnly), ModbusMapping(Address = 57)]
+    [BacnetObject(BacnetObjectType.MultiStateInput, 2, Name = "CAN-Bus Zustand",
+        States = ["Error-Active", "Error-Passive", "Bus-Off"])]
+    [BacnetAlarm(1, AlarmStates = [3])]
     public ushort CanBusState;
 }

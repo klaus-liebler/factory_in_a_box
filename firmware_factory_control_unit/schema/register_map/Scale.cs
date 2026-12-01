@@ -5,6 +5,7 @@ public class Scale
 {
     /// <summary>Gewicht Waegezelle A</summary>
     [ModbusRegister(Access.ReadOnly), ModbusMapping(Address = 220)]
+    [BacnetObject(BacnetObjectType.AnalogInput, 10, Name = "Waage", CovIncrement = 10, FaultRegister = nameof(ScaleAStatus))]
     public int ScaleAWeight;
 
     /// <summary>0 = ok, ungleich 0 = Fehler (aktuell: 1 = keine gueltige Messung)</summary>

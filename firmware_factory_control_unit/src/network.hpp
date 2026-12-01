@@ -9,6 +9,8 @@
 //             (ws_protocol.hh, see web.cpp) for logged-in users only
 //   Modbus    TCP port 502, RTU over CDC-ACM: the register map (register_map.hpp)
 //   OPC UA    opc.tcp://<hostname>.local:4840, Objects/FactoryControlUnit (register_map_opcua.hpp)
+//   BACnet    BACnet/IP UDP 47808 on both interfaces, device instance DEVICE_BACNET_INSTANCE: the
+//             objects of register_map_bacnet.hpp, Notification Class 1, Trend Logs (network.cpp)
 //
 // Services reach every interface; the certificates come from the builder (build/assets).
 #pragma once
@@ -26,7 +28,7 @@ namespace fcu::net {
 
 using Pool = rtos::net::PacketPool<36>;  // the 64 KB DMA region also holds USB, UCPD and LED buffers
 struct StackConfig : rtos::net::DefaultStackConfig {
-    static constexpr std::size_t udp_sockets = 8;      // DHCP client+server, mDNS, SNTP, DNS, spare
+    static constexpr std::size_t udp_sockets = 8;      // DHCP client+server, mDNS, SNTP, DNS, BACnet, spare
     static constexpr std::size_t tcp_connections = 12;  // browsers, Modbus TCP, OPC UA, TIME_WAIT
     static constexpr std::size_t tcp_listeners = 3;     // HTTPS, Modbus TCP, OPC UA
     static constexpr std::size_t tcp_bulk_connections = 2;

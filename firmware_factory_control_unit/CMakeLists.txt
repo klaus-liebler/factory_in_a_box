@@ -29,7 +29,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(RTOS_SSH OFF)  # no SSH log terminal: wolfSSL without Ed25519/SHA-512
-add_subdirectory(rto5s)  # rtos_kernel, rtos_tls, rtos_opcua, rtos_filex, rtos_littlefs, rtos_board_fcu
+add_subdirectory(rto5s)  # rtos_kernel, rtos_tls, rtos_opcua, rtos_bacnet, rtos_filex, rtos_littlefs, rtos_board_fcu
 
 set(FCU_ASSETS ${CMAKE_SOURCE_DIR}/build/assets)
 set(FCU_GENERATED ${CMAKE_SOURCE_DIR}/generated)
@@ -58,7 +58,7 @@ message(STATUS "FCU board revision ${FCU_HAL}: ${RTOS_CHIP}, rto5s board revisio
 # 2 x 8 KB on the STM32H563, 2 x 128 KB on the STM32H743); all of it stays outside the image.
 rtos_add_firmware(firmware_factory_control_unit
     SOURCES ${FCU_SOURCES}
-    LIBRARIES rtos_board_fcu rtos_tls rtos_opcua rtos_filex rtos_plc
+    LIBRARIES rtos_board_fcu rtos_tls rtos_opcua rtos_bacnet rtos_filex rtos_plc
     FLASH_DATA_START 0x08180000)
 target_include_directories(firmware_factory_control_unit PRIVATE src src/features src/hal/${FCU_HAL} ${FCU_GENERATED})
 target_compile_options(firmware_factory_control_unit PRIVATE -Wall -Wextra -Werror --embed-dir=${FCU_ASSETS})

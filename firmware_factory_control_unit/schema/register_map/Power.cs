@@ -5,6 +5,8 @@ public class Power
 {
     /// <summary>Busspannung (INA226, 2 mOhm Shunt)</summary>
     [ModbusRegister(Access.ReadOnly, Unit = "mV", I2cBus = "I2C_4"), ModbusMapping(Address = 110)]
+    [BacnetObject(BacnetObjectType.AnalogInput, 3, Name = "Versorgung Spannung", Units = "Volts", Scale = 0.001, CovIncrement = 0.1, FaultRegister = nameof(Power.PwrStatus))]
+    [BacnetAlarm(1, LowLimit = 18, Deadband = 0.5, TimeDelay = 5)]
     public ushort PwrBusVoltageMv;
 
     /// <summary>Shunt-Spannung (INA226, 2 mOhm Shunt)</summary>
@@ -13,10 +15,13 @@ public class Power
 
     /// <summary>Stromaufnahme (INA226, 2 mOhm Shunt)</summary>
     [ModbusRegister(Access.ReadOnly, Unit = "mA", I2cBus = "I2C_4"), ModbusMapping(Address = 112)]
+    [BacnetObject(BacnetObjectType.AnalogInput, 4, Name = "Versorgung Strom", Units = "Amperes", Scale = 0.001, CovIncrement = 0.05, FaultRegister = nameof(Power.PwrStatus))]
     public short PwrCurrentMa;
 
     /// <summary>Leistungsaufnahme (INA226)</summary>
     [ModbusRegister(Access.ReadOnly, Unit = "mW", I2cBus = "I2C_4"), ModbusMapping(Address = 113)]
+    [BacnetObject(BacnetObjectType.AnalogInput, 5, Name = "Versorgung Leistung", Units = "Watts", Scale = 0.001, CovIncrement = 0.5, FaultRegister = nameof(Power.PwrStatus))]
+    [BacnetTrend(2, Name = "Versorgung Leistung Verlauf", IntervalS = 10, Records = 360)]
     public ushort PwrPowerMw;
 
     /// <summary>Aktiv ausgehandelte USB-PD-Spannung, PDSink::activeVoltage</summary>
@@ -30,6 +35,9 @@ public class Power
     /// <summary>0 = verbunden und Spannung eingestellt, 1 = verbunden aber Spannung nicht
     /// einstellbar, 2 = kein USB-PD-Netzteil erkannt</summary>
     [ModbusRegister(Access.ReadOnly, Display = "status"), ModbusMapping(Address = 116)]
+    [BacnetObject(BacnetObjectType.MultiStateInput, 1, Name = "USB-PD Zustand",
+        States = ["Spannung eingestellt", "Spannung nicht einstellbar", "kein USB-PD-Netzteil"])]
+    [BacnetAlarm(1, AlarmStates = [2, 3], TimeDelay = 5)]
     public ushort PwrPdStatus;
 
     /// <summary>0 = ok, ungleich 0 = Fehler (aktuell: 1 = INA226 nicht erkannt/Init

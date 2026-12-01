@@ -54,5 +54,8 @@ public class Diagnostics
     /// <summary>Chip-Temperatur (interner DTS-Sensor, RM0481 Kap. 29, werksseitig je Chip
     /// kalibriert)</summary>
     [ModbusRegister(Access.ReadOnly, Unit = "C"), ModbusMapping(Address = 12)]
+    [BacnetObject(BacnetObjectType.AnalogInput, 1, Name = "Steuerung Temperatur", Units = "DegreesCelsius", CovIncrement = 1)]
+    [BacnetAlarm(1, HighLimit = 80, Deadband = 3, TimeDelay = 10)]
+    [BacnetTrend(3, Name = "Steuerung Temperatur Verlauf", IntervalS = 60, Records = 288)]
     public short CpuTemperatureC;
 }

@@ -5,6 +5,7 @@ public class Color
 {
     /// <summary>Farbsensor TCS34725, Clear-Kanal</summary>
     [ModbusRegister(Access.ReadOnly, I2cBus = "I2C_1", I2cIrqPin = "Rev1 PH0, Rev2 PH1"), ModbusMapping(Address = 160)]
+    [BacnetObject(BacnetObjectType.AnalogInput, 9, Name = "Helligkeit", CovIncrement = 50)]
     public ushort ColorClear;
 
     /// <summary>Farbsensor TCS34725, Rot-Kanal</summary>

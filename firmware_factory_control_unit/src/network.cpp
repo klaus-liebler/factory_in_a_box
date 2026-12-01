@@ -12,9 +12,13 @@
 #include "board/chip.hpp"
 #include "board/fcu.hpp"
 #include "device_ids.hh"
+#include "firmware_constants.hh"
 #include "pins.hpp"
+#include "register_map_bacnet.hpp"
 #include "register_map_opcua.hpp"
+#include "rtos/bacnet/device.hpp"
 #include "rtos/modbus/rtu_service.hpp"
+#include "rtos/net/bacnet_ip.hpp"
 #include "rtos/net/dhcp.hpp"
 #include "rtos/net/dhcp_server.hpp"
 #include "rtos/net/dns_resolver.hpp"
@@ -156,6 +160,72 @@ constexpr auto opcua_endpoint = [] {
 }();
 rn::OpcUaServer<Stack, 2> opcua{stack, ua_space, std::string_view(opcua_endpoint.data())};
 
+// ---- BACnet/IP (UDP 47808): the building automation view of the register map ---------------------
+// The objects come from the schema ([BacnetObject], register_map_bacnet.hpp): sensors as Analog/Binary
+// Inputs, valves and the vacuum pump as Binary Outputs, the conveyor and compressor drives as Analog
+// Outputs (percent), the WS2812 patterns as Multi-state Outputs (lighting scenes). Writes go through
+// the register bank like Modbus and OPC UA writes (the PLC's write filter applies). Configuration
+// written over BACnet (limits, recipients, trend log settings) lives in RAM until the next restart.
+namespace bn = rtos::bacnet;
+namespace rb = register_map::bacnet;
+/// Notification Class 1: every alarm of the schema ([BacnetAlarm(1)]); recipients are written by
+/// the building management system (Recipient_List). To-offnormal and to-fault need an acknowledgment.
+constexpr std::array<bn::NotificationClassDef, 1> bacnet_classes{{
+    {.instance = 1, .name = "Stoerungen", .description = "Stoermeldungen der Factory Control Unit",
+     .priority = {64, 32, 128}, .ack_required = bn::transition::to_offnormal | bn::transition::to_fault},
+}};
+constexpr auto bacnet_firmware_revision = [] {
+    std::array<char, 24> v{};
+    std::size_t n = 0;
+    for (const unsigned part : {unsigned{FW_VERSION_MAJOR}, unsigned{FW_VERSION_MINOR}, unsigned{FW_VERSION_PATCH}}) {
+        if (n != 0) {
+            v[n++] = '.';
+        }
+        char digits[6]{};
+        std::size_t d = 0;
+        unsigned x = part;
+        do {
+            digits[d++] = static_cast<char>('0' + x % 10);
+            x /= 10;
+        } while (x != 0);
+        while (d != 0) {
+            v[n++] = digits[--d];
+        }
+    }
+    return v;
+}();
+constexpr bn::DeviceConfig bacnet_config{
+    .instance = DEVICE_BACNET_INSTANCE,
+    .name = DEVICE_HOSTNAME,
+    .description = "Factory Control Unit",
+    .location = "Factory in a box",
+    .vendor_name = "Klaus Liebler",
+    .vendor_id = 0,  // no ASHRAE vendor identifier of our own yet (like the EtherCAT vendor id 0)
+    .model_name = "FactoryControl Unit",
+    .firmware_revision = std::string_view(bacnet_firmware_revision.data()),
+    .application_software_version = std::string_view(bacnet_firmware_revision.data()),
+    .serial_number = DEVICE_USB_SERIAL_STRING,
+    .utc_offset_min = -60,  // CET
+    .eu_summer_time = true,
+};
+bn::DeviceStorage<rb::points.size(), bacnet_classes.size(), rb::trend_logs.size(), rb::trend_records> bacnet_storage;
+/// The wall clock is SNTP's; a BACnet TimeSynchronization does not set it (set_unix_ms null).
+const bn::Clock bacnet_clock{nullptr, [](void*) noexcept { return unix_ms(); }, nullptr};
+const bn::DeviceHooks bacnet_hooks{nullptr, [](void*, bn::ReinitializeState state) noexcept {
+                                       RTOS_LOG_WARN("bacnet: ReinitializeDevice (%s), resetting",
+                                                     state == bn::ReinitializeState::Coldstart ? "coldstart" : "warmstart");
+                                       kernel.sleep(100);  // the log line goes out first
+                                       Port::system_reset();
+                                   }};
+bn::Device bacnet{bacnet_config, {rb::points, bacnet_classes, rb::trend_logs}, bacnet_storage.view(), registers,
+                  bacnet_clock, bacnet_hooks};
+constexpr std::array<std::string_view, 2> bacnet_port_names{"Ethernet", "USB"};
+float bacnet_link_speed(void*, rn::InterfaceId i) noexcept;
+rn::BacnetIpServer<Stack> bacnet_ip{stack, bacnet,
+                                    {.port_names = bacnet_port_names,
+                                     .link_speed = &bacnet_link_speed,
+                                     .dhcp = rn::InterfaceSet::of({ethernet_interface})}};
+
 // ---- runtime, thread ---------------------------------------------------------------------------
 rn::NetRuntime<Stack> runtime{stack};
 
@@ -258,6 +328,14 @@ struct LinkTasks {
     }
 } link_tasks;
 
+/// Network Port Link_Speed: the negotiated Ethernet speed; USB full speed for CDC-NCM.
+float bacnet_link_speed(void*, rn::InterfaceId i) noexcept {
+    if (i == ethernet_interface) {
+        return link_up ? static_cast<float>(ethernet.speed_mbps()) * 1e6f : 0.0f;
+    }
+    return 12e6f;
+}
+
 bool rng_fill(std::span<std::byte> out) noexcept {
     for (std::size_t i = 0; i < out.size(); i += 4) {
         const std::uint32_t r = board::Rng::next();
@@ -316,6 +394,9 @@ void net_main(void*) {
     if (!opcua.start()) {
         RTOS_LOG_ERROR("opcua: listen failed");
     }
+    if (!bacnet_ip.start()) {  // after both interfaces are attached: one Network Port each
+        RTOS_LOG_ERROR("bacnet: bind failed");
+    }
     outbox.set_wake([](void*) noexcept { kernel.notify(net_tcb, slot_wake, 1, rtos::NotifyAction::SetBits); },
                     nullptr);
 
@@ -333,6 +414,7 @@ void net_main(void*) {
     runtime.add(modbus_tcp, "modbus");
     runtime.add(modbus_rtu, "modbus-rtu");
     runtime.add(opcua, "opcua");
+    runtime.add(bacnet_ip, "bacnet");
     runtime.set_cycle_counter([]() noexcept { return board::CycleCounter::now(); });
     // USB last: the PC sees the device (pull-up on) only now that the loop serves it and the DHCP
     // server answers. Started before the TLS and OPC UA setup (seconds: certificates, RSA key), the
@@ -342,6 +424,7 @@ void net_main(void*) {
     usb_fs.start();
     enable_irq(UsbController::irq, irq_priority_net);
     RTOS_LOG_INFO("net: https://%s.local/, opc.tcp://%s.local:4840, modbus tcp 502", DEVICE_HOSTNAME, DEVICE_HOSTNAME);
+    RTOS_LOG_INFO("net: bacnet/ip udp 47808, device %lu", static_cast<unsigned long>(DEVICE_BACNET_INSTANCE));
     for (;;) {
         const std::uint32_t wake = runtime.run_once(kernel.now());
         (void)kernel.notify_wait(slot_wake, runtime.sleep_ms(wake, kernel.now()));

@@ -1312,6 +1312,13 @@ plc-st-editor {
 .sfc-branch.sfc-sel {
 	outline-style: dashed;
 }
+/* a selected step: its own frame in the accent colour and a soft glow - no extra frame line, which next to the
+   initial step's double frame looked like a third one */
+.sfc-step.sfc-sel:not(.sfc-bad) {
+	outline: none;
+	border-color: var(--ui-color-accent);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-color-accent) 28%, transparent);
+}
 .sfc-bad {
 	border-color: var(--ui-color-error);
 	outline: 2px dashed var(--ui-color-error);

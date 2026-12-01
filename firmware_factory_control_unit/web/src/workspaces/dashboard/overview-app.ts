@@ -19,6 +19,7 @@ import { logEntries, subscribeLog, type LogEntry } from "../../core/log-store.ts
 import * as buildInfo from "../../../generated/build-info.ts";
 import { i2cBusSections } from "../../core/i2c-scan.ts";
 import { ring, sparkline } from "@klaus-liebler/ui-shell/ui/charts.ts";
+import { SCALES } from "../../core/chart-scales.ts";
 import { COLORS } from "@klaus-liebler/ui-shell/ui/colors.ts";
 import { chargeProtocolText } from "./usb-charge.ts";
 import "./overview.css";
@@ -154,7 +155,7 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 	}
 
 	private kv(label: string, value: unknown) {
-		return html`<div class="ov-kv"><span>${label}</span><b>${value}</b></div>`;
+		return html`<div class="ov-kv"><span>${label}</span><b title=${typeof value === "string" ? value : ""}>${value}</b></div>`;
 	}
 
 	private led(on: boolean | undefined, label: string, color = "green") {
@@ -219,7 +220,7 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 					${this.kv("Maximum", h.length ? `${Math.max(...h)} °C` : "–")}
 				</div>
 			</div>
-			${sparkline(h, { color: tempColor(t ?? 0), capacity: HISTORY })}`, { link: "/system" });
+			${sparkline(h, { color: tempColor(t ?? 0), ...SCALES.temperature, capacity: HISTORY })}`, { link: "/system" });
 	}
 
 	private renderCpu() {
@@ -259,7 +260,7 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 				<div><span>Strom</span><b>${i === undefined ? "–" : (i / 1000).toFixed(3)}</b><small>A</small></div>
 				<div><span>Leistung</span><b>${p === undefined ? "–" : (p / 1000).toFixed(2)}</b><small>W</small></div>
 			</div>
-			${sparkline(this.hist.power, { color: COLORS.ledAmber, capacity: HISTORY })}
+			${sparkline(this.hist.power, { color: COLORS.ledAmber, ...SCALES.power, capacity: HISTORY })}
 			${this.kv("USB-PD", pdText)}
 			${this.kv("Ladeprotokoll", chargeProtocolText(v("PWR_PD_PROTOCOL")))}`, { link: "/power" });
 	}
@@ -273,7 +274,7 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 			${this.kv("IP-Adresse", this.info ? this.info.ipAddress.join(".") : "–")}
 			${this.kv("Empfangen / Gesendet", `${this.rates.rx.toFixed(0)} / ${this.rates.tx.toFixed(0)} Pakete/s`)}
 			${this.kv("Fehler", err ?? "–")}
-			${sparkline(this.hist.rx, { color: COLORS.info, min: 0, capacity: HISTORY })}`, { link: "/system" });
+			${sparkline(this.hist.rx, { color: COLORS.info, ...SCALES.packets, capacity: HISTORY })}`, { link: "/system" });
 	}
 
 	private renderPlc() {

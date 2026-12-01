@@ -4,6 +4,9 @@
 // src/web.cpp) in the embedded firmware build, MockRoArmBackend in the Vite dev server (no board needed, see
 // the "import.meta.env.DEV" comment there) - so the workspace stays testable on the PC without hardware,
 // while the real firmware automatically gets the real connection.
+// The arm belongs to the control source switch (docs/plc-iec61131.md 6.2): while the PLC program is the control
+// source the device refuses the teach mode; the bar on top says so and links to the System page
+// (core/direct-operation.ts), and the teach mode starts again as soon as the arm is released.
 import { LitElement, html } from "lit";
 import { customElement, state, query } from "lit/decorators.js";
 import "./roarm-teach.css";
@@ -16,6 +19,8 @@ import { checkJointPath, type PathCheck } from "./3d/collision.ts";
 import { JOINT_NAMES, JOINT_COUNT, JOINT_LIMITS_RAD, centiDegToRad, radToCentiDeg } from "./roarm-kinematics.ts";
 import { kindOf, setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
+import { Poller } from "../../core/poller.ts";
+import { DirectOperation } from "../../core/direct-operation.ts";
 
 // import.meta.env.DEV is Vite's built-in dev/prod flag (true under "npm run dev", false in the real "vite
 // build" that is compiled into the firmware flash as index.html.br, see docs/build-process.md) - no manual
@@ -97,6 +102,7 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 		if (changed.has("steps")) this.stepChecks = missionCollisionChecks(this.steps);
 		setAppStatus(this, { text: this.statusMessage, kind: kindOf(this.statusVariant) });
 		const playing = this.isPlaying;
+		const locked = this.direct.locked;
 		setAppRibbon(this, [
 			{ id: "mission", label: "Mission", groups: [
 				{ label: "Datei", commands: [
@@ -104,7 +110,7 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 					{ id: "save", label: "Speichern", icon: "save", disabled: playing || this.steps.length === 0, title: "Die Mission auf dem Gerät speichern", run: () => this.openSaveDialog() },
 				] },
 				{ label: "Ablauf", commands: [
-					{ id: "play", label: "Abspielen", icon: "run", disabled: playing || this.steps.length === 0, run: () => void this.playMission() },
+					{ id: "play", label: "Abspielen", icon: "run", disabled: playing || locked || this.steps.length === 0, run: () => void this.playMission() },
 					{ id: "stop", label: "Stopp", icon: "stop", disabled: !playing, run: () => this.stopPlayback() },
 				] },
 				{ label: "Schritte", commands: [
@@ -151,8 +157,22 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 	@state() private dialogMissionName = "";
 	@state() private isPlaying = false;
 	private playbackCancelled = false;
+	/** The control source (polled while shown); not in the Vite dev server (mock backend, no device). */
+	private readonly direct = new DirectOperation(this, () => undefined, "diese Seite fährt den Arm im Teach-Modus");
+	private readonly sourcePoller = new Poller(this, () => this.pollSource(), 1000);
+	private wasLocked = false;
+
+	/** Released again (the PLC is no longer the control source): the teach mode the device refused starts now. */
+	private async pollSource(): Promise<void> {
+		await this.direct.refresh();
+		const locked = this.direct.locked;
+		if (this.wasLocked && !locked) void this.backend.startTeachMode();
+		if (locked && this.isPlaying) this.stopPlayback();
+		this.wasLocked = locked;
+	}
 
 	onShow(): void {
+		if (!import.meta.env.DEV) this.sourcePoller.start();
 		this.ensureView();
 		this.unsubscribePose = this.backend.subscribePoseFeedback((feedback) => {
 			this.pose = feedback;
@@ -164,6 +184,7 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 	}
 
 	onHide(): void {
+		this.sourcePoller.stop();
 		this.unsubscribePose?.();
 		this.unsubscribePose = null;
 		void this.backend.stopTeachMode();
@@ -420,6 +441,7 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 	render() {
 		return html`
 			<div class="container roarm-container">
+				${import.meta.env.DEV ? "" : this.direct.bar()}
 
 				<div class="roarm-layout">
 					<div class="panel-section roarm-controls-panel">
@@ -478,7 +500,7 @@ export class RoArmTeachApp extends LitElement implements WorkspaceApp {
 									<button @click=${() => this.openLoadDialog()}>Öffnen</button>
 									${this.isPlaying
 										? html`<button @click=${() => this.stopPlayback()}>Stop</button>`
-										: html`<button ?disabled=${this.steps.length === 0} @click=${() => this.playMission()}>Play</button>`}
+										: html`<button ?disabled=${this.steps.length === 0 || this.direct.locked} @click=${() => this.playMission()}>Play</button>`}
 								</div>
 
 								<div class="panel-label">Schritte hinzufügen</div>

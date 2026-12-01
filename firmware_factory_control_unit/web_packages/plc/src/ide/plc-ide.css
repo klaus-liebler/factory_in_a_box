@@ -1146,7 +1146,14 @@ plc-st-editor {
 .sfc-active .sfc-name {
 	color: #166534;
 }
+/* the active step's time: left of the box, out of the flow - activating a step changes no size (the double
+   frame stays the initial step's, the active one only gets its colours) */
 .sfc-time {
+	position: absolute;
+	right: calc(100% + 10px);
+	top: 50%;
+	transform: translateY(-50%);
+	white-space: nowrap;
 	font: 11px var(--ui-font-mono);
 	color: #15803d;
 }

@@ -164,7 +164,7 @@ export class RegisterPanel extends LitElement {
 			return null;
 		}
 		if (this.iecControlled && reg.kind !== "parameter") {
-			return html`<span class="register-locked" title="Steuerquelle IEC 61131: das SPS-Programm schreibt dieses Register. Umschalten auf Feldbus in der SPS-Seite.">🔒 SPS</span>`;
+			return html`<span class="register-locked" title="Steuerquelle IEC 61131: das SPS-Programm schreibt dieses Register. Umschalten auf der System-Seite.">🔒 SPS</span>`;
 		}
 		switch (reg.display) {
 			case "bool":

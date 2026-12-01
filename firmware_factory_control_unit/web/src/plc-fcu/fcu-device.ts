@@ -10,6 +10,7 @@ import { readValue, writeValue, type Value } from "@fiab/plc/ide/values.ts";
 import { Debugger, type Frame, type StepKind } from "@fiab/plc/ide/debugger.ts";
 import { plc } from "../../generated/ws-protocol.ts";
 import { registerWsProtocolListener, wsRequest } from "../core/ws-client.ts";
+import { openControlSource } from "../core/direct-operation.ts";
 
 /** Watch subscriptions (docs/plc-iec61131.md 10.3): what the device accepts per browser. */
 export const WATCH_MAX_RANGES = 128;
@@ -78,16 +79,37 @@ export class FcuDevice extends EventTarget implements PlcDevice {
 			return lines;
 		}
 		const set = d.setBreakpoints(file, lines);
-		const offsets = d.breakpointOffsets();
-		void (async () => {
-			try {
-				const r = await wsRequest(plc.NAMESPACE_ID, (correlationId) => plc.BreakpointsRequest.encode({ offsets }, correlationId), plc.BreakpointsResponse);
-				if (!r.ok) this.note("error", `breakpoints: ${r.message}`);
-			} catch (e) {
-				this.note("error", `breakpoints: ${(e as Error).message}`);
-			}
-		})();
+		this.breakpointsChanged = true;
+		if (!this.sendingBreakpoints) {
+			this.sendingBreakpoints = true;
+			queueMicrotask(() => void this.sendBreakpoints());
+		}
 		return set;
+	}
+
+	// The breakpoints go to the device as ONE request with every offset (BreakpointsRequest replaces the set),
+	// and one at a time: the IDE sets them file by file (after a download: every POU), and the PLC thread's
+	// request queue holds two - a request per file overflowed it ("plc: request queue full").
+	private breakpointsChanged = false;
+	private sendingBreakpoints = false;
+
+	private async sendBreakpoints(): Promise<void> {
+		try {
+			while (this.breakpointsChanged) {
+				this.breakpointsChanged = false;
+				const d = this.debugger();
+				if (!d) return;
+				const offsets = d.breakpointOffsets();
+				try {
+					const r = await wsRequest(plc.NAMESPACE_ID, (correlationId) => plc.BreakpointsRequest.encode({ offsets }, correlationId), plc.BreakpointsResponse);
+					if (!r.ok) this.note("error", `breakpoints: ${r.message}`);
+				} catch (e) {
+					this.note("error", `breakpoints: ${(e as Error).message}`);
+				}
+			}
+		} finally {
+			this.sendingBreakpoints = false;
+		}
 	}
 
 	async continueRun(): Promise<void> {
@@ -317,9 +339,9 @@ export class FcuDevice extends EventTarget implements PlcDevice {
 	singleCycle(): void {
 		// the FCU runs cycles with the I/O cycle only
 	}
-	async setSource(iec: boolean): Promise<void> {
-		await this.control(iec ? plc.PlcCommand.SourceIec : plc.PlcCommand.SourceFieldbus, iec ? "control source IEC 61131" : "control source fieldbus");
-		void this.poll();
+	/** The control source is switched on the System page only (workspaces/system/control-source-panel.ts). */
+	openControlSource(): void {
+		openControlSource();
 	}
 	async setAutostart(on: boolean): Promise<void> {
 		await this.control(on ? plc.PlcCommand.AutostartOn : plc.PlcCommand.AutostartOff, on ? "autostart on" : "autostart off");

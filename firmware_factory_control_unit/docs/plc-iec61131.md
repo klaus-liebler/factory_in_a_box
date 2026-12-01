@@ -465,7 +465,12 @@ New schema region `Plc` (holding + input registers):
 | `PlcCycleTimeUs`, `PlcCycleTimeMaxUs`, `PlcOverruns` | input | timing |
 | `PlcProgramCrc`, `PlcErrorCode`, `PlcErrorPou`, `PlcErrorLine` | input | diagnostics |
 
-**Who switches (decision from F2):** only the web UI (PLC page, REST `/api/plc/config`) and the
+**Who switches (decision from F2):** only the web UI and the terminal. In the web UI the switch is on the
+**System page** ("Steuerquelle der Ausgänge": "SPS" or "Feldbus und Direktbedienung") and nowhere else. The PLC IDE shows the
+control source (ribbon group "Ausgänge", with autostart) and links to the System page; "Laden und starten" with
+the fieldbus as control source says that the program's outputs are not active and offers that link. The pages that operate the outputs directly - Aktorentest, Druckregelstrecke,
+Schrittmotoren, Register - do not switch: while the PLC is the control source they show a bar "Nicht
+freigegeben" with a link to the System page (`web/src/core/direct-operation.ts`). The
 terminal (new command `plc source fieldbus|iec`, `plc run|stop|reset warm|cold`). Over Modbus/OPC UA the
 mode and state are **read-only** (input registers), so a fieldbus master can never take the outputs away
 from a running program, and a program never takes them from the master. For the same reason RUN/STOP/reset
@@ -488,6 +493,9 @@ Behavior:
     RoArm app says why), and the mission register is a command register of the PLC
     (`FCU_RoArmRunMission`). Viewing, saving and deleting missions stays allowed (it moves nothing).
     Switching to IEC mode stops a running teach mode or mission (RoArm holds its position).
+  - **Steppers** (test bench, `ws::stepper`): belong to the switch as well. In IEC mode manual control and
+    homing from the web page are refused, and switching to IEC mode ends a manual control (the axis stops;
+    then it follows the program's target). Stop and the axis settings stay allowed.
   - **Reading stays allowed everywhere**: Modbus/OPC UA see the outputs set by the PLC (monitoring).
 - **Switching** (in either direction): outputs → safe state, then the new source takes over.
   IEC→fieldbus: the PLC goes to STOP. Fieldbus→IEC: RUN only if *autostart* is set or

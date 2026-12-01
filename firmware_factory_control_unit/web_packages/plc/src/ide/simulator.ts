@@ -59,7 +59,6 @@ export class Simulator extends EventTarget implements PlcDevice {
 	}
 	activate(): void {}
 	deactivate(): void {}
-	setSource(): void {}
 	setAutostart(): void {}
 	readonly data = new Uint8Array(DATA_CAPACITY);
 	private vm = new Vm(this.data);

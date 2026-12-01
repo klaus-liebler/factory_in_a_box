@@ -1,6 +1,7 @@
 // System: board identity and build (compile-time constants from build-info.ts), and the live system
 // information - uptime, network, Ethernet PHY diagnostics, EtherCAT (ESC, ports, SyncManagers), I2C scans -
-// refreshed every 10 s while shown.
+// refreshed every 10 s while shown - and the control source of the outputs (control-source-panel.ts), the
+// only place where it is switched for the plant pages.
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import type { system } from "../../../generated/ws-protocol.ts";
@@ -11,6 +12,8 @@ import { i2cBusSections } from "../../core/i2c-scan.ts";
 import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { openWorkspace, setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import { Poller, pollingGroup } from "../../core/poller.ts";
+import "./control-source-panel.ts";
+import type { ControlSourcePanel } from "./control-source-panel.ts";
 import { dateTimeOfEpoch, formatUptime } from "@klaus-liebler/ui-shell/ui/format.ts";
 import { fetchSystemInfo, RESET_CAUSE_NAMES, type SystemInfo } from "../../core/system.ts";
 import {
@@ -88,12 +91,24 @@ export class SystemInfoApp extends LitElement implements WorkspaceApp {
 		this.ecat = await fetchEthercatStatus();
 	}, 10_000);
 
+	private get sourcePanel(): ControlSourcePanel | null {
+		return this.querySelector("control-source-panel");
+	}
+
+	private shown = false;
+
 	onShow(): void {
+		this.shown = true;
 		this.poller.start();
+		void this.updateComplete.then(() => {
+			if (this.shown) this.sourcePanel?.start();  // rendered after the first update
+		});
 	}
 
 	onHide(): void {
+		this.shown = false;
 		this.poller.stop();
+		this.sourcePanel?.stop();
 	}
 
 	private row(name: string, value: string | number) {
@@ -256,6 +271,11 @@ export class SystemInfoApp extends LitElement implements WorkspaceApp {
 			<div class="container">
 
 				<div class="region-grid">
+					<div class="panel-section" id="control-source">
+						<div class="panel-label">Steuerquelle der Ausgänge</div>
+						<control-source-panel></control-source-panel>
+					</div>
+
 					<!-- Board/Hostname/Chip-UID/MAC/Zertifikat sind Compile-Zeit-Konstanten
 					     (s. builder/Phases/ReadGitStatus.cs) -- kommen direkt aus build-info.ts, keine
 					     Laufzeit-Abfrage noetig, deshalb ohne "Aktualisieren"-Button/Ladezustand. -->

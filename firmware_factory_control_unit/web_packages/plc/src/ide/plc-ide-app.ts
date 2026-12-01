@@ -223,7 +223,7 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 			kind,
 			extra: html`
 				<span class="sb-chip">${this.online ? "online: Werte" : "keine Werte"}</span>
-				<span class="sb-chip">Ausgänge: <b>${dev.iec ? "IEC 61131" : "Feldbus"}</b></span>
+				<span class="sb-chip">Ausgänge: <b>${dev.iec ? "SPS" : "Feldbus"}</b></span>
 				<span class="sb-chip">Zyklus ${dev.cycleMs} ms · ${dev.cycles}</span>
 				<span class="sb-chip" title="ausgeführte Befehle der VM pro Zyklus (Budget 2 000 000)">Befehle ${dev.lastInstructions} (max ${dev.maxInstructions})</span>
 				${errors ? html`<span class="sb-warn" title="siehe Meldungen">✖ ${errors} Fehler im Projekt</span>` : html`<span class="sb-chip">Projekt übersetzt</span>`}
@@ -370,9 +370,25 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 			}
 			if (start && dev.iec && !(await confirmDialog({
 				title: "Laden und starten",
-				message: ["Das Programm übernimmt die Ausgänge des FCU (Steuerquelle IEC 61131).", "Ventile, Motoren und Achsen können sich bewegen."],
+				message: ["Das Programm übernimmt die Ausgänge des FCU (Steuerquelle SPS).", "Ventile, Motoren und Achsen können sich bewegen."],
 				confirm: "Laden und starten", danger: true,
 			}))) return;
+			if (start && !dev.iec) {
+				// the program runs, but the fieldbus switches the outputs: say so, offer the switch (System page)
+				const c = await choiceDialog({
+					title: "Ausgänge nicht aktiv",
+					message: [
+						"Steuerquelle ist „Feldbus und Direktbedienung“: das Programm läuft, seine Ausgänge werden aber nicht geschrieben.",
+						"Die SPS übernimmt die Ausgänge erst, wenn die Steuerquelle auf der System-Seite auf „SPS“ steht.",
+					],
+					choices: [
+						...(dev.openControlSource ? [{ id: "source", label: "Zur Steuerquelle (System)" }] : []),
+						{ id: "start", label: "Trotzdem laden und starten", primary: true },
+					],
+				});
+				if (c === "source") dev.openControlSource?.();
+				if (c !== "start") return;
+			}
 		}
 		if (await dev.download(b.result)) {
 			this.sendBreakpoints();  // the new program's statement offsets
@@ -821,10 +837,10 @@ export class PlcIdeApp extends LitElement implements WorkspaceApp {
 					{ id: "reset", label: "Reset warm", icon: "reset", size: "small", disabled: s === "NO_PROGRAM", title: "Variablen auf Initialwerte", run: () => void d.reset("warm") },
 				] },
 				...(d.hasControlSource ? [{ label: "Ausgänge", commands: [
-					{ id: "fieldbus", label: "Feldbus", icon: "fieldbus" as IconName, active: !d.iec, disabled: !d.connected,
-						title: "Modbus, OPC UA und Web-UI schalten die Ausgänge", run: () => void d.setSource(false) },
-					{ id: "iec", label: "IEC 61131", icon: "iec" as IconName, active: d.iec, disabled: !d.connected,
-						title: "Das Programm schaltet die Ausgänge (externe Schreibzugriffe werden abgewiesen)", run: () => void d.setSource(true) },
+					{ id: "source", label: d.iec ? "SPS" : "Feldbus", icon: (d.iec ? "iec" : "fieldbus") as IconName, disabled: !d.openControlSource,
+						title: d.iec ? "Steuerquelle SPS: das Programm schaltet die Ausgänge - umschalten auf der System-Seite"
+							: "Steuerquelle Feldbus und Direktbedienung: die Ausgänge des Programms sind nicht aktiv - umschalten auf der System-Seite",
+						run: () => d.openControlSource?.() },
 					{ id: "autostart", label: "Autostart", icon: "autostart" as IconName, active: d.autostart, disabled: !d.connected,
 						title: "Das Programm startet nach dem Einschalten von selbst", run: () => void d.setAutostart(!d.autostart) },
 				] }] : []),

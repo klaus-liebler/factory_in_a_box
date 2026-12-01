@@ -19,7 +19,9 @@ export interface PlcDevice extends EventTarget {
 	readonly canForce: boolean;
 	readonly canSingleCycle: boolean;
 	readonly hasPlant: boolean;
-	/** The FCU: control source and autostart are device settings. */
+	/** The FCU: control source and autostart are device settings. The IDE shows the control source and
+	 *  sets autostart; it does not switch the control source (one switch for the whole device, see
+	 *  openControlSource). */
 	readonly hasControlSource: boolean;
 	state: PlcState;
 	error: PlcError | null;
@@ -54,7 +56,8 @@ export interface PlcDevice extends EventTarget {
 	write(path: string, v: Value): boolean | Promise<boolean>;
 	force(path: string, v: Value | null): void;
 	unforceAll(): void;
-	setSource(iec: boolean): void | Promise<void>;
+	/** Opens the page where the device's control source is switched (the FCU: its System page). */
+	openControlSource?(): void;
 	setAutostart(on: boolean): void | Promise<void>;
 	/** The IDE's current build: its debug information is used when the device runs that program. */
 	attach(build: CompileResult | null): void;

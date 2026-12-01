@@ -54,6 +54,9 @@ void init() noexcept;
 /// refused request is logged. Network thread.
 [[nodiscard]] Decision authorize(SessionId id, Permission need, const char* what) noexcept;
 
+/// WebAuth:PlcDownloadWithoutPresence of this build: the PLC download needs the Programmer role only.
+[[nodiscard]] bool plc_download_without_presence() noexcept;
+
 /// The WebSocket of `id` closed.
 void websocket_closed(SessionId id) noexcept;
 

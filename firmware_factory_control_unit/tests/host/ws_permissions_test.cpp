@@ -83,4 +83,20 @@ TEST(WsPermissions, RolesAndPresenceTogether) {
               Decision::PasswordChangeRequired);
 }
 
+// WebAuth:PlcDownloadWithoutPresence: download and commit need the Programmer role only, from the LAN too;
+// forcing keeps the presence rule, and nothing else changes.
+TEST(WsPermissions, PlcDownloadWithoutPresence) {
+    const auto relaxed = [](std::uint16_t type) { return ws_permission(w::plc::NAMESPACE_ID, type, false); };
+    EXPECT_TRUE(same(relaxed(w::plc::UploadRequest::TYPE_ID), perm::program));
+    EXPECT_TRUE(same(relaxed(w::plc::CommitRequest::TYPE_ID), perm::program));
+    EXPECT_TRUE(same(relaxed(w::plc::ForceRequest::TYPE_ID), perm::program_critical));
+    EXPECT_EQ(decide({.role = Role::Programmer}, relaxed(w::plc::UploadRequest::TYPE_ID)), Decision::Allowed);  // LAN
+    EXPECT_EQ(decide({.role = Role::Operator}, relaxed(w::plc::UploadRequest::TYPE_ID)), Decision::RoleTooLow);
+    EXPECT_EQ(decide({.role = Role::Programmer}, relaxed(w::plc::ForceRequest::TYPE_ID)), Decision::PresenceRequired);
+    for (const Row& r : rows) {
+        if (r.ns == w::plc::NAMESPACE_ID && (r.type == w::plc::UploadRequest::TYPE_ID || r.type == w::plc::CommitRequest::TYPE_ID)) continue;
+        EXPECT_TRUE(same(ws_permission(r.ns, r.type, false), r.need)) << r.name;
+    }
+}
+
 }  // namespace

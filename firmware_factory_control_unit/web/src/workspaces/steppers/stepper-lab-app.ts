@@ -1,7 +1,9 @@
 // Schrittmotoren: test bench of both TMC2209 axes (ws::stepper, src/io.cpp). Manual control (the
 // register targets rest), moves of N full steps with a ramp or a sigmoid, sensorless homing with
 // its own parameters, every TMC2209 setting, and the driver's live view - current, StallGuard,
-// StealthChop amplitude, speed - as curves, to see what a setting does.
+// StealthChop amplitude, speed - as curves, to see what a setting does. Manual control and homing only while
+// the axes are released for direct operation (control source fieldbus, switched on the System page); the
+// bar on top says so (core/direct-operation.ts), the firmware refuses them otherwise. Stop always works.
 import { LitElement, html, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import "./stepper-lab.css";
@@ -11,6 +13,7 @@ import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.t
 import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import { Poller } from "../../core/poller.ts";
+import { DirectOperation, openControlSource } from "../../core/direct-operation.ts";
 import { drawLineChart } from "@klaus-liebler/ui-shell/ui/line-chart.ts";
 import {
 	currentShare, decodeDrvStatus, decodePwmScale, delayUnitMs, fullStepsPerSecond, moveCurve, profileProblem, tstepOf, type Shape,
@@ -18,6 +21,12 @@ import {
 
 const NS = stepper.NAMESPACE_ID;
 const POLL_MS = 200;
+/** The control source is read every this many polls (once a second). */
+const SOURCE_EVERY = 5;
+/** SG_RESULT of the TMC2209: 0..510 (datasheet, 10 bits, even values). */
+const SG_RESULT_MAX = 510;
+/** PWM_SCALE_SUM: 8 bits. */
+const PWM_SCALE_SUM_MAX = 255;
 const HISTORY_S = 60;
 const MICROSTEPS = [1, 2, 4, 8, 16, 32, 64, 128, 256];
 
@@ -49,6 +58,8 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	@state() private busy = false;
 	private history: Sample[][] = [[], []];
 	private readonly poller = new Poller(this, () => this.poll(), POLL_MS);
+	private readonly direct = new DirectOperation(this, () => undefined, "der Handbetrieb dieser Seite fährt die Achsen");
+	private polls = 0;
 	@query("#c-cs") private cCs?: HTMLCanvasElement;
 	@query("#c-sg") private cSg?: HTMLCanvasElement;
 	@query("#c-pwm") private cPwm?: HTMLCanvasElement;
@@ -63,6 +74,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	protected willUpdate(): void {
 		const s = this.status;
 		const name = `Stepper ${this.axis + 1}`;
+		const locked = this.blocked;
 		setAppStatus(this, {
 			text: !s ? `${name}: keine Antwort` : s.homing ? `${name}: Referenzfahrt` : s.moving ? `${name}: fährt` : s.manual ? `${name}: Handbetrieb` : `${name}: Registerbetrieb`,
 			kind: !s ? "error" : s.homing || s.moving ? "busy" : s.tmcOk ? "ok" : "warning",
@@ -77,8 +89,10 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			{ id: "axis", label: "Achse", groups: [
 				{ label: "Achse", commands: [0, 1].map((a) => ({ id: `axis${a}`, label: `Stepper ${a + 1}`, icon: "stepper" as const, active: this.axis === a, run: () => selectAxis(a) })) },
 				{ label: "Betrieb", commands: [
-					{ id: "manual", label: "Handbetrieb", icon: "keyboard", active: s?.manual ?? false, disabled: !s,
-						title: "Die Register-Ziele (Modbus, OPC UA, SPS) ruhen, diese Seite fährt die Achse", run: () => void this.setManual(!(s?.manual ?? false)) },
+					{ id: "manual", label: "Handbetrieb", icon: "keyboard", active: s?.manual ?? false, disabled: !s || (locked && !s.manual),
+						title: "Die Register-Ziele (Modbus, OPC UA) ruhen, diese Seite fährt die Achse", run: () => void this.setManual(!(s?.manual ?? false)) },
+					{ id: "source", label: this.direct.locked ? "SPS" : "Feldbus", icon: this.direct.locked ? "iec" : "fieldbus", size: "small",
+						title: "Wer die Achsen fährt - umschalten auf der System-Seite", run: openControlSource },
 				] },
 				{ label: "Fahren", commands: [
 					{ id: "minus", label: `−${this.move.steps}`, icon: "left", disabled: !this.settings, title: "Fahrt rückwärts (Vollschritte, Profil der Seite)", run: () => void this.drive(-1) },
@@ -86,7 +100,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 					{ id: "stop", label: "Stopp", icon: "stop", disabled: !s, run: () => void this.stop() },
 				] },
 				{ label: "Referenz", commands: [
-					{ id: "home", label: "Referenzfahrt", icon: "home", disabled: !s || s.homing, title: "Sensorlose Referenzfahrt (StallGuard) mit den Parametern der Seite", run: () => void this.startHoming() },
+					{ id: "home", label: "Referenzfahrt", icon: "home", disabled: !s || s.homing || locked, title: "Sensorlose Referenzfahrt (StallGuard) mit den Parametern der Seite", run: () => void this.startHoming() },
 				] },
 				{ label: "Parameter", commands: [
 					{ id: "apply", label: "Übernehmen", icon: "apply", disabled: !this.settings || this.busy, title: "TMC2209-Einstellungen und Fahrprofil schreiben", run: () => void this.apply() },
@@ -188,7 +202,21 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			speed: h.speed, sgThrs: h.sgThrs, timeoutMs: h.timeoutMs }, correlationId), stepper.HomeResponse));
 	}
 
+	/** The speed axis [full steps/s]: the profile's cruise speed with a margin, rounded up to 1, 2 or 5 x 10^n -
+	 *  it changes with the setting, never with the measured values. */
+	private speedScaleMax(): number {
+		const want = Math.max(1, this.move.cruiseFs * 1.2);
+		const decade = 10 ** Math.floor(Math.log10(want));
+		return ([1, 2, 5, 10].map((m) => m * decade).find((v) => v >= want)) ?? 10 * decade;
+	}
+
+	/** The axes are not released for this page (the PLC program is the control source) or that is unknown. */
+	private get blocked(): boolean {
+		return this.direct.locked || !this.direct.plc;
+	}
+
 	private async poll(): Promise<void> {
+		if (this.polls++ % SOURCE_EVERY === 0) await this.direct.refresh().catch(() => undefined);
 		const axis = this.axis;
 		try {
 			const s = await wsRequest(NS, (correlationId) => stepper.StatusRequest.encode({ axis }, correlationId), stepper.StatusResponse);
@@ -209,16 +237,20 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	protected updated(): void {
 		const h = this.history[this.axis];
 		const series = (f: (s: Sample) => number) => h.map((s) => ({ t: s.t * 1000, v: f(s) }));  // wall-clock ms
-		if (this.cCs) drawLineChart(this.cCs, series((s) => s.cs), { color: "#dc2626", unit: "%", decimals: 0 });
-		if (this.cSg) drawLineChart(this.cSg, series((s) => s.sg), { color: "#2563eb", unit: "", decimals: 0 });
-		if (this.cPwm) drawLineChart(this.cPwm, series((s) => s.pwm), { color: "#7c3aed", unit: "", decimals: 0 });
-		if (this.cSpeed) drawLineChart(this.cSpeed, series((s) => s.speed), { color: "#16a34a", unit: "VS/s", decimals: 0 });
+		// fixed scales (the register ranges; the speed up to the profile's cruise speed, a setting) and a fixed
+		// time axis of HISTORY_S: the curves never rescale while they are watched
+		const windowMs = HISTORY_S * 1000;
+		const speedMax = this.speedScaleMax();
+		if (this.cCs) drawLineChart(this.cCs, series((s) => s.cs), { color: "#dc2626", unit: "%", decimals: 0, min: 0, max: 100, windowMs });
+		if (this.cSg) drawLineChart(this.cSg, series((s) => s.sg), { color: "#2563eb", unit: "", decimals: 0, min: 0, max: SG_RESULT_MAX, windowMs });
+		if (this.cPwm) drawLineChart(this.cPwm, series((s) => s.pwm), { color: "#7c3aed", unit: "", decimals: 0, min: 0, max: PWM_SCALE_SUM_MAX, windowMs });
+		if (this.cSpeed) drawLineChart(this.cSpeed, series((s) => s.speed), { color: "#16a34a", unit: "VS/s", decimals: 0, min: 0, max: speedMax, windowMs });
 		if (this.cProfile) {
 			const p = this.profile();
 			const ok = profileProblem({ startHz: p.startHz, cruiseHz: p.cruiseHz, accel: p.accel, shape: this.move.shape }) === null;
 			const curve = ok ? moveCurve({ startHz: p.startHz, cruiseHz: p.cruiseHz, accel: p.accel, shape: this.move.shape }, Math.max(1, this.move.steps * this.micro)) : [];
 			drawLineChart(this.cProfile, curve.map((c) => ({ t: c.t, v: c.v / this.micro })),
-				{ color: "#0f766e", unit: "VS/s", decimals: 0, formatTime: (t) => `${t.toFixed(2)} s`, showLast: false });
+				{ color: "#0f766e", unit: "VS/s", decimals: 0, min: 0, max: speedMax, formatTime: (t) => `${t.toFixed(2)} s`, showLast: false });
 		}
 	}
 
@@ -229,6 +261,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 		const pwm = s?.tmcOk ? decodePwmScale(s.pwmScale) : null;
 		return html`
 			<div class="container stepper-lab">
+				${this.direct.bar()}
 				<div class="stepper-head">
 					<div class="stp-seg" role="group" aria-label="Achse">
 						${[0, 1].map((a) => html`<button class=${this.axis === a ? "on" : ""} @click=${() => {
@@ -237,8 +270,8 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 							void this.loadSettings();
 						}}>Stepper ${a + 1}</button>`)}
 					</div>
-					<label class="stepper-toggle" title="Die Register-Ziele (Modbus, OPC UA, SPS) ruhen, diese Seite fährt die Achse - auch ohne Referenzfahrt">
-						<input type="checkbox" .checked=${s?.manual ?? false} ?disabled=${!s} @change=${(e: Event) => this.setManual((e.target as HTMLInputElement).checked)} /> Handbetrieb
+					<label class="stepper-toggle" title="Die Register-Ziele (Modbus, OPC UA) ruhen, diese Seite fährt die Achse - auch ohne Referenzfahrt">
+						<input type="checkbox" .checked=${s?.manual ?? false} ?disabled=${!s || (this.blocked && !s.manual)} @change=${(e: Event) => this.setManual((e.target as HTMLInputElement).checked)} /> Handbetrieb
 					</label>
 					${s ? html`
 						<span class="chip ${s.tmcOk ? "chip-ok" : "chip-bad"}">${s.tmcOk ? "TMC2209 antwortet" : "TMC2209 antwortet nicht"}</span>
@@ -342,7 +375,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 				${this.num("Timeout", h.timeoutMs, (v) => set({ timeoutMs: Math.max(500, Math.round(v)) }), { min: 500, step: 500, unit: "ms" })}
 			</div>
 			<div class="stepper-actions">
-				<button class="stp-primary" ?disabled=${!s || s.moving || s.homing} @click=${() => this.startHoming()}>⌂ Referenzfahrt starten</button>
+				<button class="stp-primary" ?disabled=${!s || s.moving || s.homing || this.blocked} @click=${() => this.startHoming()}>⌂ Referenzfahrt starten</button>
 				<button class="stepper-stop" ?disabled=${!s?.homing} @click=${() => this.stop()}>■ Abbrechen</button>
 			</div>`;
 	}

@@ -1,25 +1,35 @@
-// Direct operation: workspaces that operate actuators by hand (Aktorentest, Druckregelstrecke) write the
-// output registers themselves. That only works while the fieldbus is the control source - in IEC 61131 mode
-// the PLC program owns the outputs and the device refuses the writes (docs/plc-iec61131.md 6.2). This
-// controller knows the control source (polled with the workspace), takes the outputs over (switches to the
-// fieldbus after asking: the program stops), writes registers with a readable error, and renders the bar that
-// says who switches the outputs.
-//
-// The steppers have their own per-axis manual mode in the firmware (stepper-lab-app.ts) and do not need it.
+// Direct operation: workspaces that operate actuators by hand (Aktorentest, Druckregelstrecke, Schrittmotoren)
+// and the register console only work while the fieldbus is the control source - in IEC 61131 mode the PLC
+// program owns the outputs and the device refuses the writes (docs/plc-iec61131.md 6.2). The control source is
+// switched on the System page only (workspaces/system/control-source-panel.ts). This controller knows the
+// control source (polled with the workspace), writes registers with a readable error, and renders the bar that
+// says who switches the outputs, with the link to the System page when they are not released for this page.
 import { html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
-import { confirmDialog } from "@klaus-liebler/ui-shell/shell/dialogs.ts";
-import { fetchPlcStatus, isIec, PLC_STATE_NAMES, setControlSource, type PlcStatus } from "./plc.ts";
+import { openWorkspace } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
+import { fetchPlcStatus, isIec, PLC_STATE_NAMES, type PlcStatus } from "./plc.ts";
 import { writeRegister } from "./registers.ts";
 import type { RegisterDef } from "../../generated/register-map.ts";
 import "./direct-operation.css";
 
+/** The workspace that switches the control source. */
+export const CONTROL_SOURCE_PAGE = "/system";
+
+/** Opens the System page at its control source panel. */
+export function openControlSource(): void {
+	openWorkspace(CONTROL_SOURCE_PAGE);
+}
+
 export class DirectOperation implements ReactiveController {
 	plc: PlcStatus | null = null;
-	/** The last refused write or failed take-over (cleared by the next success). */
+	/** The last refused write (cleared by the next success). */
 	error: string | null = null;
-	private busy = false;
 
-	constructor(private readonly host: ReactiveControllerHost, private readonly afterWrite: () => void = () => undefined) {
+	/** `what`: what this page does with the outputs, for the bar ("diese Seite schreibt sie unmittelbar"). */
+	constructor(
+		private readonly host: ReactiveControllerHost,
+		private readonly afterWrite: () => void = () => undefined,
+		private readonly what = "diese Seite schreibt sie unmittelbar",
+	) {
 		host.addController(this);
 	}
 
@@ -53,43 +63,19 @@ export class DirectOperation implements ReactiveController {
 		}
 	}
 
-	/** Switches the control source to the fieldbus after asking (the PLC program stops). */
-	async takeOver(): Promise<void> {
-		if (this.busy) return;
-		const run = this.plc?.state === 2;
-		const ok = await confirmDialog({
-			title: "Ausgänge übernehmen",
-			message: [
-				"Die Steuerquelle wechselt von IEC 61131 auf Feldbus: alle Ausgänge gehen zuerst in den sicheren Zustand, dann gehören sie der Direktbedienung (und Modbus/OPC UA).",
-				run ? "Das laufende SPS-Programm wird dabei gestoppt." : "",
-			].filter(Boolean),
-			confirm: "Übernehmen", danger: run,
-		});
-		if (!ok) return;
-		this.busy = true;
-		try {
-			await setControlSource(false);
-			this.error = null;
-		} catch (e) {
-			this.error = `Übernehmen abgelehnt: ${(e as Error).message}`;
-		} finally {
-			this.busy = false;
-			await this.refresh().catch(() => undefined);
-		}
-	}
-
-	/** The bar above the controls: who switches the outputs, and the take-over. */
+	/** The bar above the controls: who switches the outputs; locked, the link to the System page. */
 	bar(): TemplateResult {
 		const p = this.plc;
 		if (!p) return html`<div class="direct-bar direct-unknown">Steuerquelle unbekannt (keine Verbindung)</div>`;
 		if (this.locked) {
 			return html`<div class="direct-bar direct-locked" role="status">
-				<span><b>Gesperrt:</b> Das SPS-Programm (${PLC_STATE_NAMES[p.state] ?? "?"}) schaltet die Ausgänge - Direktbedienung wird vom Gerät abgewiesen.</span>
-				<button class="direct-take" ?disabled=${this.busy} @click=${() => void this.takeOver()}>Ausgänge übernehmen (Feldbus)</button>
+				<span><b>Nicht freigegeben:</b> Die SPS ist Steuerquelle (${PLC_STATE_NAMES[p.state] ?? "?"}) und schaltet die Ausgänge - das Gerät weist die Befehle dieser Seite ab.
+					Freigeben auf der System-Seite: Steuerquelle „Feldbus und Direktbedienung“.</span>
+				<button class="direct-take" @click=${openControlSource}>Zur Steuerquelle (System)</button>
 			</div>`;
 		}
 		return html`<div class="direct-bar direct-free" role="status">
-			<span><b>Direktbedienung:</b> Die Ausgänge schaltet der Feldbus - diese Seite schreibt sie unmittelbar.</span>
+			<span><b>Direktbedienung:</b> Die Ausgänge sind für Feldbus und Direktbedienung freigegeben - ${this.what}.</span>
 			${this.error ? html`<span class="direct-error">${this.error}</span>` : nothing}
 		</div>`;
 	}

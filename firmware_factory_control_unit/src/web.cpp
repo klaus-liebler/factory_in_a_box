@@ -277,7 +277,8 @@ void on_message(void*, SessionId id, std::span<const std::byte> message, bool bi
     std::array<char, 24> what{};
     std::snprintf(what.data(), what.size(), "ws %u/%u", static_cast<unsigned>(header.namespaceId),
                   static_cast<unsigned>(header.messageTypeId));
-    switch (auth::authorize(id, auth::ws_permission(header.namespaceId, header.messageTypeId), what.data())) {
+    const auto need = auth::ws_permission(header.namespaceId, header.messageTypeId, !auth::plc_download_without_presence());
+    switch (auth::authorize(id, need, what.data())) {
         case auth::Decision::Allowed: break;
         case auth::Decision::NotAuthenticated:
             reply.Error(static_cast<ws::ErrorCode>(auth::error_not_authenticated), "not logged in");

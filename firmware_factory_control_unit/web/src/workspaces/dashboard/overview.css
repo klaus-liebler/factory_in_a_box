@@ -67,7 +67,10 @@
 .ov-col { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .ov-tile-body > .ui-spark, .ov-tile-body > .ui-spark-empty { margin-top: auto; }
 .ov-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ui-color-text-muted); }
-.ov-kv b { color: var(--ui-color-text-primary); font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* one line each, whatever the value: the label keeps its width, a long value is cut (full text in its title) -
+   a changing value never changes the tile's height */
+.ov-kv > span { flex-shrink: 0; white-space: nowrap; }
+.ov-kv b { min-width: 0; color: var(--ui-color-text-primary); font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ov-bars { gap: 6px; }
 .ov-bar-row, .ov-pool { display: grid; grid-template-columns: minmax(70px, 1.2fr) 2fr auto; gap: 8px; align-items: center; font-size: var(--ui-font-size-sm); color: var(--ui-color-text-secondary); }

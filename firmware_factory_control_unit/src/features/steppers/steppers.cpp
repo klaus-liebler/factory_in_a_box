@@ -7,6 +7,7 @@
 #include <type_traits>
 
 #include "hardware.hpp"
+#include "plc.hpp"
 #include "rtos/devices/tmc2209.hpp"
 #include "system.hpp"
 #include "web.hpp"
@@ -262,7 +263,15 @@ void on_settings(Responder& respond, auto& a, const wst::SettingsRequest::Payloa
                                                                                .settings = a.settings, .profile = a.profile});
 }
 
+/// Refusal of the test bench while the IEC 61131 program is the control source (docs/plc-iec61131.md 6.2):
+/// the program owns the axes then, as every other output.
+constexpr const char* plc_owns_axes = "the PLC program is the control source (switch on the System page)";
+
 void on_manual(Responder& respond, auto& a, const wst::ManualRequest::Payload& q) noexcept {
+    if (q.on && plc::iec_controls()) {
+        respond.Send(wst::ManualResponse::Encode, wst::ManualResponse::Payload{.ok = false, .message = plc_owns_axes});
+        return;
+    }
     if (!q.on && a.manual) {
         a.set_target(registers, a.stepper.position());  // the register control again: from where the axis is
     }
@@ -286,7 +295,10 @@ void on_stop(Responder& respond, auto& a, const wst::StopRequest::Payload&) noex
 }
 
 void on_home(Responder& respond, auto& a, const wst::HomeRequest::Payload& q) noexcept {
-    const char* e = a.stepper.moving() || a.homing ? "the axis is moving" : q.speed == 0 ? "speed 0" : nullptr;
+    const char* e = plc::iec_controls()                ? plc_owns_axes
+                    : a.stepper.moving() || a.homing ? "the axis is moving"
+                    : q.speed == 0                     ? "speed 0"
+                                                       : nullptr;
     if (e == nullptr) {
         a.home_params = {.speed = q.speed, .stall_threshold = q.sgThrs, .timeout_ms = q.timeoutMs};
         a.last_homing = Homed::none;                   // the result of this one, not of the last
@@ -377,6 +389,14 @@ void setup(bool supply_up) noexcept {
 
 void cycle(std::uint32_t now) noexcept {
     requests.drain(answer, handle);
+    if (plc::iec_controls()) {  // switched to IEC: the test bench gives the axes to the program
+        for_each_axis([](auto& a) {
+            if (!a.manual) return;
+            a.stepper.stop();
+            a.manual = false;
+            RTOS_LOG_INFO("stepper %u: manual control ended (the PLC program is the control source)", a.number());
+        });
+    }
     tick_homings(now);
     const bool enabled = drivers_enabled();
     write(pins::stepper_enable, !enabled);  // active low

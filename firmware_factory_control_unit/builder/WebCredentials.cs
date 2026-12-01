@@ -110,6 +110,14 @@ public static class WebCredentials
                               "ohne USB-Kabel am Geraet (nur Labor/Demo/Renode, docs/security.md).");
             Console.ForegroundColor = color;
         }
+        if (settings.PlcDownloadWithoutPresence)
+        {
+            var color = Console.ForegroundColor;
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine("WARNUNG: WebAuth:PlcDownloadWithoutPresence = true -- jeder Programmierer laedt SPS-Programme " +
+                              "ohne physische Anwesenheit, von jeder Schnittstelle (nur Labor/Demo/Renode, docs/security.md).");
+            Console.ForegroundColor = color;
+        }
         static string Cpp(bool b) => b ? "true" : "false";
         var text = $$"""
             #pragma once
@@ -126,6 +134,8 @@ public static class WebCredentials
             inline constexpr bool DEVICE_WEB_USB_NCM_OPEN = {{Cpp(usbOpen)}};
             // WebAuth:PresenceViaEthernet: Ethernet counts as physical presence too (src/auth_mode.hpp)
             inline constexpr bool DEVICE_WEB_ETHERNET_PRESENCE = {{Cpp(presenceViaEthernet)}};
+            // WebAuth:PlcDownloadWithoutPresence: the PLC download needs the Programmer role only (src/ws_permissions.hpp)
+            inline constexpr bool DEVICE_WEB_PLC_DOWNLOAD_WITHOUT_PRESENCE = {{Cpp(settings.PlcDownloadWithoutPresence)}};
 
             """;
         var file = Path.Combine(ctx.FirmwareGeneratedDir, "device_credentials.hh");

@@ -43,7 +43,10 @@ print(f"""
 elf = ROOT / "build" / PRESET / "firmware_factory_control_unit.elf"
 if not args.no_build:
     print("Baue die Firmware (Generatoren, Web-App, Firmware; etwa eine Minute) ...", flush=True)
-    build = subprocess.run(["dotnet", "run", "--project", "builder", "--", "PipelineRenode", "--", "--board", BOARD, "--preset", PRESET],
+    # --presence-via-ethernet: Renode has no USB to the PC, so Ethernet stands in for the cable at the
+    # device (PLC download, forcing; WebAuth:PresenceViaEthernet for this build only, docs/security.md)
+    build = subprocess.run(["dotnet", "run", "--project", "builder", "--", "PipelineRenode", "--", "--board", BOARD, "--preset", PRESET,
+                            "--presence-via-ethernet"],
                            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if build.returncode != 0:
         print(build.stdout[-4000:], build.stderr[-2000:], sep="\n")

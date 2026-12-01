@@ -179,9 +179,10 @@ void json_error(ApiResponse& out, std::string_view status, std::string_view mess
 const char* tf(bool b) noexcept { return b ? "true" : "false"; }
 
 void write_relaxed(ApiResponse& out) noexcept {
-    std::array<char, 96> j{};
-    const int k = std::snprintf(j.data(), j.size(), R"(,"relaxed":{"ethernetOpen":%s,"usbOpen":%s,"ethernetPresence":%s}})", tf(modes.open(false)),
-                                tf(modes.open(true)), tf(modes.ethernet_presence));
+    std::array<char, 128> j{};
+    const int k = std::snprintf(j.data(), j.size(), R"(,"relaxed":{"ethernetOpen":%s,"usbOpen":%s,"ethernetPresence":%s,"plcDownload":%s}})",
+                                tf(modes.open(false)), tf(modes.open(true)), tf(modes.ethernet_presence),
+                                tf(DEVICE_WEB_PLC_DOWNLOAD_WITHOUT_PRESENCE));
     out.write({j.data(), static_cast<std::size_t>(std::max(k, 0))});
 }
 
@@ -667,7 +668,12 @@ void init() noexcept {
     if (modes.open(false)) RTOS_LOG_WARN("auth: Ethernet is OPEN - programmer without login (WebAuth:Modes)");
     if (modes.open(true)) RTOS_LOG_WARN("auth: USB-NCM is OPEN - programmer without login (WebAuth:Modes)");
     if (modes.ethernet_presence) RTOS_LOG_WARN("auth: Ethernet counts as PRESENCE - PLC download and forcing over the network (WebAuth:PresenceViaEthernet)");
+    if (DEVICE_WEB_PLC_DOWNLOAD_WITHOUT_PRESENCE) {
+        RTOS_LOG_WARN("auth: PLC download WITHOUT PRESENCE - programmer role only (WebAuth:PlcDownloadWithoutPresence)");
+    }
 }
+
+bool plc_download_without_presence() noexcept { return DEVICE_WEB_PLC_DOWNLOAD_WITHOUT_PRESENCE; }
 
 const Server::ApiHandler& api_handler() noexcept { return handler; }
 

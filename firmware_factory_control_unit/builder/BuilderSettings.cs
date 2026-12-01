@@ -34,6 +34,10 @@ public sealed class WebAuthOptions
     /// forcing and password resets over the network. Default false: only USB-NCM proves presence. For a
     /// lab, a demo and the Renode emulation (no USB to a PC there).
     public bool PresenceViaEthernet { get; set; } = false;
+    /// The PLC download (upload + commit of a program) needs no physical presence (docs/security.md
+    /// "Physical presence"): the Programmer role is enough, from any interface. Forcing and password
+    /// resets still need presence. Default false. For a lab, a demo and the Renode emulation.
+    public bool PlcDownloadWithoutPresence { get; set; } = false;
 
     public static readonly string[] Interfaces = ["Ethernet", "UsbNcm"];
 

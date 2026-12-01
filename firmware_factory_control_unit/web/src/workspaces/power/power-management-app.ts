@@ -9,6 +9,7 @@ import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.t
 import { drawLineChart } from "@klaus-liebler/ui-shell/ui/line-chart.ts";
 import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { openWorkspace, setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
+import { SCALES } from "../../core/chart-scales.ts";
 
 // The longest selectable window is also the buffer size: up to 60 minutes are always kept, so switching to a
 // longer window shows more history at once.
@@ -89,14 +90,15 @@ export class PowerManagementApp extends LitElement implements WorkspaceApp {
 
 	private redraw(): void {
 		const visible = this.visibleSamples();
+		const windowMs = this.durationSeconds * 1000;  // a fixed time axis: the chosen duration, also while it fills
 		if (this.voltageCanvas) {
-			drawLineChart(this.voltageCanvas, visible.map((s) => ({ t: s.t, v: s.voltage })), { color: "#2a78d6", unit: "V", decimals: 2 });
+			drawLineChart(this.voltageCanvas, visible.map((s) => ({ t: s.t, v: s.voltage })), { color: "#2a78d6", unit: "V", decimals: 2, ...SCALES.voltage, windowMs });
 		}
 		if (this.currentCanvas) {
-			drawLineChart(this.currentCanvas, visible.map((s) => ({ t: s.t, v: s.current })), { color: "#e34948", unit: "A", decimals: 3 });
+			drawLineChart(this.currentCanvas, visible.map((s) => ({ t: s.t, v: s.current })), { color: "#e34948", unit: "A", decimals: 3, ...SCALES.current, windowMs });
 		}
 		if (this.powerCanvas) {
-			drawLineChart(this.powerCanvas, visible.map((s) => ({ t: s.t, v: s.power })), { color: "#008300", unit: "W", decimals: 2 });
+			drawLineChart(this.powerCanvas, visible.map((s) => ({ t: s.t, v: s.power })), { color: "#008300", unit: "W", decimals: 2, ...SCALES.power, windowMs });
 		}
 	}
 

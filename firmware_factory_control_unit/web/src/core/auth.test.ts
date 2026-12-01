@@ -93,5 +93,10 @@ describe("auth", () => {
 		expect(all?.title).toMatch(/Anwesenheit/);
 		expect(relaxedWarning({ ...base, relaxed: { ethernetOpen: false, usbOpen: false, ethernetPresence: true } })?.text).toBe("Unsicher: SPS-Download übers Netz");
 		expect(relaxedWarning({ ...base, relaxed: { ethernetOpen: false, usbOpen: true, ethernetPresence: false } })?.text).toBe("Unsicher: USB offen");
+		// WebAuth:PlcDownloadWithoutPresence
+		expect(relaxedWarning({ ...base, relaxed: { ethernetOpen: false, usbOpen: false, ethernetPresence: false, plcDownload: false } })).toBeNull();
+		const download = relaxedWarning({ ...base, relaxed: { ethernetOpen: true, usbOpen: false, ethernetPresence: false, plcDownload: true } });
+		expect(download?.text).toBe("Unsicher: Ethernet offen, SPS-Download ohne Anwesenheit");
+		expect(download?.title).toMatch(/ohne physische Anwesenheit/);
 	});
 });

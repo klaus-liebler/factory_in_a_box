@@ -1,7 +1,8 @@
 // Aktorentest: direct operation of the plant's actuators - conveyor, compressor, valves (with vacuum) and the RGB
 // lighting - with the feedback that belongs to them (light barriers, pressure). A direct-operation page
 // (core/direct-operation.ts): it writes the output registers itself, which the device only accepts while the
-// fieldbus is the control source; the bar on top says who switches the outputs and takes them over.
+// fieldbus is the control source; the bar on top says who switches the outputs and links to the System page,
+// where the control source is switched.
 import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "./actuator-test.css";
@@ -9,7 +10,7 @@ import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.t
 import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { openWorkspace, setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import { Poller, pollingGroup } from "../../core/poller.ts";
-import { DirectOperation } from "../../core/direct-operation.ts";
+import { DirectOperation, openControlSource } from "../../core/direct-operation.ts";
 import { fetchRegisters, register, regBool, regValue, type RegisterValues } from "../../core/registers.ts";
 
 /** The PWM outputs (per mille). */
@@ -107,7 +108,7 @@ export class ActuatorTestApp extends LitElement implements WorkspaceApp {
 		setAppRibbon(this, [
 			{ id: "actuators", label: "Aktoren", groups: [
 				{ label: "Steuerquelle", commands: [
-					{ id: "take", label: "Ausgänge übernehmen", icon: "fieldbus", disabled: !locked, title: "Steuerquelle auf Feldbus schalten (das SPS-Programm stoppt)", run: () => void this.direct.takeOver() },
+					{ id: "source", label: locked ? "SPS" : "Feldbus", icon: locked ? "iec" : "fieldbus", title: "Wer die Ausgänge schaltet - umschalten auf der System-Seite", run: openControlSource },
 					{ id: "plc", label: "SPS-Entwicklung", icon: "plc", size: "small", run: () => openWorkspace("/plc") },
 				] },
 				{ label: "Sicherheit", commands: [

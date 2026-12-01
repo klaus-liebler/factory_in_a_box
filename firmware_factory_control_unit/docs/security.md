@@ -105,8 +105,15 @@ one.
 resets over the network, without a USB cable. For a lab, a demo and the Renode emulation, where no USB
 reaches a PC. The login and the roles stay as they are. The builder warns at every build, the firmware
 at boot (`auth: Ethernet counts as PRESENCE`), and `/api/session` reports the relaxed settings
-(`"relaxed":{"ethernetOpen","usbOpen","ethernetPresence"}`), which the web UI shows as a red warning in
-the status bar ("Unsicher: ..."; its tooltip explains it). Firmware update and certificate changes have no web API yet; they will get `admin_critical`.
+(`"relaxed":{"ethernetOpen","usbOpen","ethernetPresence","plcDownload"}`), which the web UI shows as a red
+warning in the status bar ("Unsicher: ..."; its tooltip explains it).
+
+`WebAuth:PlcDownloadWithoutPresence: true` is narrower: only the PLC download and commit drop the presence
+rule and need the Programmer role alone, from any interface (`src/ws_permissions.hpp`,
+`DEVICE_WEB_PLC_DOWNLOAD_WITHOUT_PRESENCE`). Forcing and password resets keep it. Together with an open
+interface (`WebAuth:Modes`) anyone who reaches the device loads PLC programs - again only for a lab, a demo
+and Renode. The builder warns at every build, the firmware at boot (`auth: PLC download WITHOUT PRESENCE`),
+and the status bar says "Unsicher: SPS-Download ohne Anwesenheit". Firmware update and certificate changes have no web API yet; they will get `admin_critical`.
 
 ## Audit
 
@@ -117,7 +124,7 @@ interface (console, the Terminal page).
 ## Tests
 
 - rto5s host tests: `auth_test.cpp`, `Http.*Body*`, `HttpsApi.*` (see rto5s docs/security.md).
-- `tests/host/ws_permissions_test.cpp`: the role table.
+- `tests/host/ws_permissions_test.cpp`: the role table, also with `WebAuth:PlcDownloadWithoutPresence`.
 - `tests/host/auth_mode_test.cpp`: open Ethernet/USB-NCM with the role table (rto5s: `Access.OpenPath...`);
   `tests/builder/WebAuthModeTests.cs`: `WebAuth:Modes` parsing.
 - `web/src/core/auth.test.ts`: the UI's session mirror.

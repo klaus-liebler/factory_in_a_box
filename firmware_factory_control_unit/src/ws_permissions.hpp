@@ -8,6 +8,9 @@
 //   program           Programmer  PLC project, online changes, debugging, missions, axis settings
 //   program_critical  + presence  PLC download/commit, forcing
 //   admin             Admin       the terminal (its commands reach everything)
+//
+// plc_download_needs_presence = false (WebAuth:PlcDownloadWithoutPresence of the builder): the PLC
+// download and commit need the Programmer role only; forcing keeps the presence rule.
 #pragma once
 
 #include <cstdint>
@@ -19,7 +22,8 @@ namespace fcu::auth {
 
 namespace perm = rtos::auth::permission;
 
-[[nodiscard]] constexpr rtos::auth::Permission ws_permission(std::uint16_t ns, std::uint16_t type) noexcept {
+[[nodiscard]] constexpr rtos::auth::Permission ws_permission(std::uint16_t ns, std::uint16_t type,
+                                                             bool plc_download_needs_presence = true) noexcept {
     namespace w = WsProtocol;
     switch (ns) {
         case w::system::NAMESPACE_ID:
@@ -53,7 +57,7 @@ namespace perm = rtos::auth::permission;
                 case w::plc::BreakpointsRequest::TYPE_ID:
                 case w::plc::HaltRequest::TYPE_ID: return perm::program;
                 case w::plc::UploadRequest::TYPE_ID:  // the program download
-                case w::plc::CommitRequest::TYPE_ID:
+                case w::plc::CommitRequest::TYPE_ID: return plc_download_needs_presence ? perm::program_critical : perm::program;
                 case w::plc::ForceRequest::TYPE_ID: return perm::program_critical;
                 default: break;
             }

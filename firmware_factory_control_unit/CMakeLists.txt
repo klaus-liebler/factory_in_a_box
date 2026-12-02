@@ -29,7 +29,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(RTOS_SSH OFF)  # no SSH log terminal: wolfSSL without Ed25519/SHA-512
-add_subdirectory(rto5s)  # rtos_kernel, rtos_tls, rtos_opcua, rtos_bacnet, rtos_filex, rtos_littlefs, rtos_board_fcu
+add_subdirectory(rto5s)  # rtos_kernel, rtos_tls, rtos_opcua, rtos_bacnet, rtos_littlefs, rtos_board_fcu
 
 set(FCU_ASSETS ${CMAKE_SOURCE_DIR}/build/assets)
 set(FCU_GENERATED ${CMAKE_SOURCE_DIR}/generated)
@@ -50,10 +50,6 @@ endforeach()
 # that only some revisions have (src/features/malibotti) only what the revision's hal.cmake lists.
 file(GLOB_RECURSE FCU_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 list(FILTER FCU_SOURCES EXCLUDE REGEX "/src/(hal|features/malibotti)/")
-# a HAL may replace shared sources (FCU_HAL_REPLACED_SOURCES, relative to the source dir)
-foreach(replaced IN LISTS FCU_HAL_REPLACED_SOURCES)
-    list(REMOVE_ITEM FCU_SOURCES ${CMAKE_SOURCE_DIR}/${replaced})
-endforeach()
 list(APPEND FCU_SOURCES ${FCU_HAL_SOURCES})
 message(STATUS "FCU board revision ${FCU_HAL}: ${RTOS_CHIP}, rto5s board revision ${RTOS_FCU_REVISION}")
 
@@ -67,7 +63,7 @@ if(NOT DEFINED FCU_FLASH_DATA_START)
 endif()
 rtos_add_firmware(firmware_factory_control_unit
     SOURCES ${FCU_SOURCES}
-    LIBRARIES rtos_board_fcu rtos_tls rtos_opcua rtos_bacnet rtos_filex rtos_plc
+    LIBRARIES rtos_board_fcu rtos_tls rtos_opcua rtos_bacnet rtos_plc
     FLASH_DATA_START ${FCU_FLASH_DATA_START})
 target_include_directories(firmware_factory_control_unit PRIVATE src src/features src/hal/${FCU_HAL} ${FCU_GENERATED})
 target_compile_options(firmware_factory_control_unit PRIVATE -Wall -Wextra -Werror --embed-dir=${FCU_ASSETS})

@@ -1,6 +1,6 @@
 """FAT16 SD card images for the Renode runs of the FCU firmware (sysbus.sdmmc1 InsertCard <image> false):
-an empty card, or one with files in directories under long file names (VFAT entries, as FileX reads
-them).
+an empty card, or one with files in directories under long file names (VFAT entries, as
+rtos::fs::Fat reads them).
 
   from sd_image import make_card
   make_card(Path("card.img"), {"PLC/PROJECTS/Blinki.fcuplc.json": data})

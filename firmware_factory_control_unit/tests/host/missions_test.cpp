@@ -1,4 +1,4 @@
-// RoArm missions on the (simulated) SD card: src/features/roarm/missions.cpp against sim/sd_card_sim.cpp.
+// RoArm missions on the (simulated) SD card: src/features/roarm/missions.cpp against sim/storage_sim.cpp.
 #include <gtest/gtest.h>
 
 #include <array>
@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "roarm/missions.hpp"
-#include "sd_card_sim.hpp"
+#include "storage_sim.hpp"
 #include "ws_protocol.hh"
 
 namespace {
@@ -44,7 +44,7 @@ std::vector<MissionSummary> list_all() {
 
 class Missions : public ::testing::Test {
 protected:
-    void SetUp() override { fcu::sd::sim::insert_blank_card(); }
+    void SetUp() override { fcu::storage::sim::insert_blank_card(); }
 };
 
 TEST_F(Missions, SaveThenLoadRoundTripsNameAndSteps) {
@@ -134,7 +134,7 @@ TEST_F(Missions, RemoveDeletesTheMission) {
 }
 
 TEST_F(Missions, WithoutCardThereAreNoMissions) {
-    fcu::sd::sim::remove_card();
+    fcu::storage::sim::remove_card();
     Steps steps;
     steps.gpio(1, true);
     EXPECT_FALSE(missions::save(1, "x", steps.span(), steps.count));
@@ -147,9 +147,9 @@ TEST_F(Missions, MissionsSurviveRemovingAndReinsertingTheCard) {
     Steps steps;
     steps.gpio(1, true);
     ASSERT_TRUE(missions::save(9, "bleibt", steps.span(), steps.count));
-    fcu::sd::sim::remove_card();
+    fcu::storage::sim::remove_card();
     EXPECT_TRUE(list_all().empty());
-    fcu::sd::sim::reinsert_card();
+    fcu::storage::sim::reinsert_card();
     const auto all = list_all();
     ASSERT_EQ(all.size(), 1u);
     EXPECT_STREQ(all[0].name.data(), "bleibt");
@@ -159,7 +159,7 @@ TEST_F(Missions, ANewCardGetsTheMissionDirectory) {
     Steps steps;
     steps.gpio(1, true);
     ASSERT_TRUE(missions::save(1, "erste Karte", steps.span(), steps.count));
-    fcu::sd::sim::insert_blank_card();  // another, empty card: /MISSIONS must be created again
+    fcu::storage::sim::insert_blank_card();  // another, empty card: /MISSIONS must be created again
     EXPECT_TRUE(list_all().empty());
     ASSERT_TRUE(missions::save(2, "zweite Karte", steps.span(), steps.count));
     const auto all = list_all();
@@ -192,7 +192,7 @@ TEST_F(Missions, FileInTheOldFormatIsSkipped) {
     u16(1);                         // one step
     u16(ws::DelayStep::CLASS_ID);   // DelayStep{durationMs}
     u16(500);
-    ASSERT_TRUE(fcu::sd::sim::write_file("/MISSIONS/5.MSN", old));
+    ASSERT_TRUE(fcu::storage::sim::write_file("/MISSIONS/5.MSN", old));
 
     const auto all = list_all();
     ASSERT_EQ(all.size(), 1u);

@@ -5,7 +5,7 @@ built as a subproject for its host libraries; hardware is replaced by simulation
 
 | Simulation | Replaces | What it is |
 |---|---|---|
-| `sim/sd_card_sim.cpp` | `src/sd_card.cpp` (SDMMC + `rtos::storage::SdCard`) | the SD card as a FAT-formatted FileX RAM disk; the test inserts, removes and swaps cards (`fcu::sd::sim`) |
+| `sim/storage_sim.cpp`, `sim/storage_device.hpp` | `src/storage.cpp` and the HAL's `storage_device.hpp` (SDMMC + `rtos::storage::SdCard`) | the file volume (`rtos::fs::Fat`) on a FAT-formatted RAM card; the test inserts, removes and swaps cards (`fcu::storage::sim`) |
 
 `stubs/` replaces headers the code under test includes but does not use on the host
 (`board/fcu.hpp`, `system.hpp`).

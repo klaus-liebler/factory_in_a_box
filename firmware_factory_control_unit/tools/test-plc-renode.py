@@ -69,8 +69,8 @@ fcu_auth.use_device_ids(ids_path)  # its one-time password logs in
 
 
 def fat16_image(path, total_sectors=65536):
-    """An empty FAT16 file system without a partition table (FileX mounts sector 0 as the boot
-    sector): 512-byte sectors, 4 per cluster, 2 FATs, 512 root entries - 32 MB."""
+    """An empty FAT16 file system without a partition table (a "superfloppy": rtos::fs::Fat
+    mounts sector 0 as the boot sector): 512-byte sectors, 4 per cluster, 2 FATs, 512 root entries - 32 MB."""
     spc, reserved, fats, root_entries = 4, 1, 2, 512
     root_sectors = root_entries * 32 // 512
     fat_sectors = 64  # (65536 - 1 - 32) / 4 clusters, 2 bytes each: 63.96 sectors

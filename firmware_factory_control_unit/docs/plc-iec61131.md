@@ -265,7 +265,7 @@ firmware (2026-11-09).
   takes a long time, the net thread must not be blocked by it (rto5s fairness rule). The upload is
   answered only after the commit or with an error.
 
-**SD card:** FileX belongs to the `io` thread (like the missions); the PLC asks for reads/writes
+**SD card:** the file volume (`src/storage.hpp`, rto5s `rtos::fs::Fat`) belongs to the `io` thread (like the missions); the PLC asks for reads/writes
 through requests to `io`. Without a card: the PLC runs; the device's projects are not available
 (the IDE says so); RETAIN variables start with their initial values, with a warning in the log and
 a status bit.
@@ -780,8 +780,7 @@ The IDE (ribbon "Projekt", group "Datei"):
   missing card is only a warning: the program runs without it); the HMI loads its pages from there.
 
 Card handling (mount, retry every 5 s, a lost card) is shared with the RoArm missions
-(`src/sd_card.hpp`); the directory search of the project list sets FileX's default directory back to
-the missions' afterwards (host test `tests/host/plc_project_store_test.cpp`).
+(`src/storage.hpp`; host test `tests/host/plc_project_store_test.cpp`).
 
 **I/O check at the commit:** the image's `ioMapHash` must equal `register_map::map_hash`, a CRC-32 the
 register generator computes over the map's layout (bank, address, width, name, signedness, bool, class

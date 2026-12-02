@@ -1,8 +1,8 @@
-// RoArm missions on the SD card (sd_card.hpp): one file "/MISSIONS/<index>.MSN" per mission
-// holding the encoded WsProtocol::roarm::Mission (name and steps), written as "<index>.TMP" and
+// RoArm missions on the file volume (storage.hpp): one file "/MISSIONS/<index>.msn" per mission
+// holding the encoded WsProtocol::roarm::Mission (name and steps), written as "<index>.tmp" and
 // renamed, so a power loss keeps the old or the new one. The card is mounted at the start and, if it
 // is missing or fails, again at the next request (at most every 5 s): a card inserted later is
-// found. Without a card there are no missions. Owned by the I/O thread (FileX has no locks).
+// found. Without a card there are no missions. Owned by the I/O thread (the volume has no locks).
 #pragma once
 
 #include <array>

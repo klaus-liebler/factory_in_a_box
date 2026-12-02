@@ -91,7 +91,7 @@ bool post(net::Server::SessionId id, WsProtocol::Responder& reply, std::span<con
 }
 
 void cycle() noexcept {
-    // one request per cycle: a chunk is one FileX write of 1 KB
+    // one request per cycle: a chunk is one file write of 1 KB
     requests.drain(answer, handle, 1);
 }
 

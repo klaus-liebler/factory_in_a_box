@@ -1,4 +1,4 @@
-// PLC project sources on the (simulated) SD card: src/plc_project_store.cpp against sim/sd_card_sim.cpp.
+// PLC project sources on the (simulated) SD card: src/plc_project_store.cpp against sim/storage_sim.cpp.
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -9,7 +9,7 @@
 
 #include "plc_project_store.hpp"
 #include "roarm/missions.hpp"
-#include "sd_card_sim.hpp"
+#include "storage_sim.hpp"
 #include "ws_protocol.hh"
 
 namespace {
@@ -66,7 +66,7 @@ std::vector<std::string> names(std::uint16_t page_size = 16) {
 
 class PlcProjects : public ::testing::Test {
 protected:
-    void SetUp() override { fcu::sd::sim::insert_blank_card(); }
+    void SetUp() override { fcu::storage::sim::insert_blank_card(); }
 };
 
 TEST_F(PlcProjects, NamedProjectsAndTheProgramSourceAreSeparateFiles) {
@@ -141,7 +141,7 @@ TEST_F(PlcProjects, NamesAreChecked) {
 }
 
 TEST_F(PlcProjects, NoCardIsReported) {
-    fcu::sd::sim::remove_card();
+    fcu::storage::sim::remove_card();
     std::array<project::Entry, 4> page{};
     std::size_t n = 0;
     std::uint16_t total = 0;
@@ -149,10 +149,10 @@ TEST_F(PlcProjects, NoCardIsReported) {
     EXPECT_NE(store("Demo", "x"), nullptr);
 }
 
-// Combination of causes: the directory search of FileX runs in the media's default directory, the
-// RoArm missions keep /MISSIONS as their default directory (relative file names) and the project list
-// needs /PLC/PROJECTS as default for its search. Without setting the default back, missions saved after a
-// project list would land in /PLC/PROJECTS and the missions list would be empty.
+// Regression from the FileX era (combination of causes: FileX searched directories in the media's one
+// default directory, the missions kept /MISSIONS as theirs, the project list needed /PLC/PROJECTS): missions
+// saved after a project list landed in /PLC/PROJECTS. rtos::fs has no default directory; the test stays as
+// a guard that the two stores keep apart.
 TEST_F(PlcProjects, ListingProjectsLeavesTheMissionsDirectoryAlone) {
     std::array<std::uint8_t, 64> steps_bytes{};
     std::size_t size = WsProtocol::roarm::AppendMissionStepsDelayStepElement(WsProtocol::roarm::DelayStep::Payload{.durationMs = 100},

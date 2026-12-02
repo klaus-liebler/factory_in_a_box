@@ -8,9 +8,6 @@ set(RTOS_FCU_REVISION 0 CACHE STRING "Factory Control Unit hardware revision" FO
 set(RTOS_STM32H563_PACKAGE LQFP144 CACHE STRING "STM32H563 package" FORCE)
 set(FCU_HAL_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/power_delivery.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/flash_volume.cpp
     ${CMAKE_SOURCE_DIR}/src/features/malibotti/malibotti_absent.cpp)
-# No SD slot: flash_volume.cpp is the "SD card" (a FAT volume in bank 2 from 0x08100000), so the image
-# ends below it.
-set(FCU_HAL_REPLACED_SOURCES src/sd_card.cpp)
+# No SD slot: the file volume is in bank 2 from 0x08100000 (storage_device.hpp), so the image ends below it.
 set(FCU_FLASH_DATA_START 0x08100000)

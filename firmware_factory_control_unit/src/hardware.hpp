@@ -16,7 +16,7 @@
 //   TIM2        stepper 1 (sorter), TIM3 stepper 2 (elevator): STEP = compare output, 1 MHz
 //               ticks, periods by DMA (rtos TimerStepper: no interrupt per step)
 //   ADC1        pressure sensor (INP18), FDCAN1 500 kbit/s
-//   SDMMC1      SD card: the RoArm missions (FAT, FileX)
+//   SDMMC1      SD card: the file volume (storage.hpp)
 #pragma once
 
 #include <algorithm>

@@ -1,8 +1,8 @@
 # Host unit tests of the Factory Control Unit's application code (src/), with GCC 16 on the PC.
 #
-# rto5s is pulled in as a subproject for its host libraries (rtos_kernel, rtos_filex); hardware is
-# replaced by simulations, e.g. sim/sd_card_sim.cpp: the SD card as a FileX RAM disk instead of
-# src/sd_card.cpp + SDMMC. Build only through the presets (CMakePresets.json in this directory):
+# rto5s is pulled in as a subproject for its host libraries (rtos_kernel; rtos::fs is header only);
+# hardware is replaced by simulations, e.g. sim/storage_sim.cpp: the file volume on a RAM card instead of
+# src/storage.cpp + SDMMC. Build only through the presets (CMakePresets.json in this directory):
 #   cmake --preset host && cmake --build --preset host && ctest --preset host
 cmake_minimum_required(VERSION 3.28)
 project(fcu_host_tests LANGUAGES C CXX)
@@ -38,17 +38,18 @@ add_executable(fcu_host_tests
     ws2812_test.cpp  # src/ws2812.hpp, header only
     ws_permissions_test.cpp  # src/ws_permissions.hpp, header only
     auth_mode_test.cpp  # src/auth_mode.hpp, header only
-    sim/sd_card_sim.cpp
+    sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp
     ${FCU_DIR}/src/plc_project_store.cpp)
-# stubs/ first: replaces board/fcu.hpp and system.hpp (hardware, kernel instance) for the code under test
+# stubs/ first: replaces board/fcu.hpp and system.hpp (hardware, kernel instance) for the code under test;
+# sim/ has storage_device.hpp, the HAL's block device
 target_include_directories(fcu_host_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/stubs
     ${CMAKE_CURRENT_SOURCE_DIR}/sim
     ${FCU_DIR}/src
     ${FCU_DIR}/src/features
     ${FCU_GENERATED})
-target_link_libraries(fcu_host_tests PRIVATE rtos_kernel rtos_filex GTest::gtest_main)
+target_link_libraries(fcu_host_tests PRIVATE rtos_kernel GTest::gtest_main)
 
 enable_testing()
 include(GoogleTest)

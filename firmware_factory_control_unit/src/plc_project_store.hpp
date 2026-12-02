@@ -4,7 +4,7 @@
 //   /PLC/PROJECTS/<name>.fcuplc.json     the device's project list (open, save, save as, delete)
 // The program itself lives in the flash slots (plc.hpp) and runs without a card; the sources are only
 // for the IDE. A project is written in chunks into a .tmp file and renamed once complete (a power loss
-// keeps the old project or the new one). I/O thread only (it owns the card, sd_card.hpp).
+// keeps the old project or the new one). I/O thread only (it owns the volume, storage.hpp).
 #pragma once
 
 #include <array>

@@ -81,7 +81,7 @@ Revision 2 (STM32H563 mit CH224K; wird nicht gefertigt), `rev3`/`rev3-debug` = R
 (STM32H743VIT6, aktuelle Platine `pcb_factory_control_unit`), `nucleoH563`/`nucleoH563-debug` = das
 NUCLEO-H563ZI als Testaufbau (`src/hal/nucleoH563`, rto5s-Board-Revision 0): LD1-LD3 sind die Ventile,
 der Taster B1 ist Lichtschranke 1, alle anderen Prozesswerte bleiben in Ruhe. Statt einer SD-Karte ein
-FAT-Laufwerk im internen Flash (512 KB ab 0x08100000, `flash_volume.cpp`). Ohne DHCP-Server am
+FAT-Laufwerk im internen Flash (512 KB ab 0x08100000, `src/hal/nucleoH563/storage_device.hpp`). Ohne DHCP-Server am
 Ethernet ist er ueber den User-USB-C (CN13, USB-NCM) erreichbar. Ein Board vom Typ `NUCLEO-H563ZI` im
 Board-Archiv (beim ersten Build mit diesem Preset eingetragen, `builder/NucleoBoard.cs`) bekommt das
 Preset auch ohne `--preset`. Die Unique-ID liest der Builder je nach Chip an

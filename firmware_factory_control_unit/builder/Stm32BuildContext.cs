@@ -34,7 +34,8 @@ public sealed class Stm32BuildContext : Stm32BuildContextBase
     // das Preset dem Board (--board bzw. build/.last-board-id): boardTypeName muss
     // "FactoryControlUnit" sein, die Major-Version von boardTypeVersion ist die Revision
     // (1.x.y -> rev1, 3.x.y -> rev3; ohne Eintrag im Board-Archiv gilt DefaultBoardTypeVersion).
-    // Ist gar kein Board bekannt, die Revision der Platine, die es real gibt (Revision 1).
+    // Ist gar kein Board bekannt, die Revision der Platine, die es real gibt (Revision 1). Ein Board vom
+    // Typ NUCLEO-H563ZI (der Testaufbau, NucleoBoard.cs) bekommt das Preset "nucleoH563".
     protected override string DefaultPreset => PresetForBoard(BoardArchiveContext.ResolveBoardId(ExplicitBoardId, BoardIdCacheFile));
 
     private const string FallbackPreset = "rev1";
@@ -44,6 +45,10 @@ public sealed class Stm32BuildContext : Stm32BuildContextBase
         if (boardId is null)
         {
             return FallbackPreset;
+        }
+        if (BoardTypeName == NucleoBoard.TypeName)
+        {
+            return NucleoBoard.Preset;  // the NUCLEO-H563ZI test rig (NucleoBoard.cs)
         }
         if (BoardTypeName != BuilderSettings.Current.BoardDefaults.DefaultBoardTypeName)
         {

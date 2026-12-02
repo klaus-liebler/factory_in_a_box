@@ -70,6 +70,9 @@ void configure_led_burst() noexcept {
 /// The STM32H563 has no PC2_C/PC3_C analog switches.
 inline void close_analog_switches() noexcept {}
 
+/// A real FCU, not the NUCLEO-H563ZI test rig (src/hal/nucleoH563).
+inline constexpr bool test_rig = false;
+
 // ---- USB Power Delivery -------------------------------------------------------------------------
 /// The CH224K negotiates alone; the firmware sees the result on the INA226 only.
 inline constexpr bool mcu_power_delivery = false;

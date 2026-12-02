@@ -50,15 +50,24 @@ endforeach()
 # that only some revisions have (src/features/malibotti) only what the revision's hal.cmake lists.
 file(GLOB_RECURSE FCU_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 list(FILTER FCU_SOURCES EXCLUDE REGEX "/src/(hal|features/malibotti)/")
+# a HAL may replace shared sources (FCU_HAL_REPLACED_SOURCES, relative to the source dir)
+foreach(replaced IN LISTS FCU_HAL_REPLACED_SOURCES)
+    list(REMOVE_ITEM FCU_SOURCES ${CMAKE_SOURCE_DIR}/${replaced})
+endforeach()
 list(APPEND FCU_SOURCES ${FCU_HAL_SOURCES})
 message(STATUS "FCU board revision ${FCU_HAL}: ${RTOS_CHIP}, rto5s board revision ${RTOS_FCU_REVISION}")
 
 # The last 256 KB of the flash (0x081C0000, both chips) hold the PLC's program slots
 # (src/plc.cpp, docs/plc-iec61131.md 4.5), the two sectors below them the web accounts (src/auth.cpp:
-# 2 x 8 KB on the STM32H563, 2 x 128 KB on the STM32H743); all of it stays outside the image.
+# 2 x 8 KB on the STM32H563, 2 x 128 KB on the STM32H743); all of it stays outside the image. A HAL
+# that keeps more flash for data moves the image's end down (FCU_FLASH_DATA_START: the NUCLEO-H563ZI's
+# flash volume).
+if(NOT DEFINED FCU_FLASH_DATA_START)
+    set(FCU_FLASH_DATA_START 0x08180000)
+endif()
 rtos_add_firmware(firmware_factory_control_unit
     SOURCES ${FCU_SOURCES}
     LIBRARIES rtos_board_fcu rtos_tls rtos_opcua rtos_bacnet rtos_filex rtos_plc
-    FLASH_DATA_START 0x08180000)
+    FLASH_DATA_START ${FCU_FLASH_DATA_START})
 target_include_directories(firmware_factory_control_unit PRIVATE src src/features src/hal/${FCU_HAL} ${FCU_GENERATED})
 target_compile_options(firmware_factory_control_unit PRIVATE -Wall -Wextra -Werror --embed-dir=${FCU_ASSETS})

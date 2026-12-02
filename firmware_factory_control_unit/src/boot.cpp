@@ -126,12 +126,17 @@ void update_pd_registers() noexcept {
 }
 
 void poll_pd_events() noexcept {
+    if constexpr (hw::test_rig) return;  // no supply monitor
     pd::poll();
     update_pd_registers();
 }
 
 bool wait_for_supply() noexcept {
     chip::gpio::configure<pins::supply_pins>();
+    if constexpr (hw::test_rig) {
+        RTOS_LOG_INFO("supply: NUCLEO-H563ZI test rig - no supply monitor (USB powered)");
+        return true;
+    }
     hw::I2cSupply::init();
     hw::enable_i2c_irqs<hw::I2cSupply>();
     if (!hw::Supply::probe() || !hw::Supply::init()) {

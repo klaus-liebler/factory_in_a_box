@@ -290,7 +290,9 @@ struct LinkTasks {
             link_up = link;
             RTOS_LOG_INFO("net: ethernet link %s", link ? "up" : "down");
         }
-        if (const bool v = pins::gpio::read(pins::usb_vsense); v != vbus) {
+        // Without a digital VBUS sense (the Nucleo) the device is always connected: without a host
+        // that is only the D+ pull-up.
+        if (const bool v = !pins::usb_vbus_sensed || pins::gpio::read(pins::usb_vsense); v != vbus) {
             vbus = v;
             if (v) {
                 usb_device.connect();

@@ -70,6 +70,9 @@ void configure_led_burst() noexcept {
 /// The STM32H563 has no PC2_C/PC3_C analog switches.
 inline void close_analog_switches() noexcept {}
 
+/// A real FCU, not the NUCLEO-H563ZI test rig (src/hal/nucleoH563).
+inline constexpr bool test_rig = false;
+
 // ---- USB Power Delivery: the MCU's UCPD1 sink (power_delivery.cpp) ------------------------------
 inline constexpr bool mcu_power_delivery = true;
 inline constexpr std::string_view pd_controller = "UCPD1";

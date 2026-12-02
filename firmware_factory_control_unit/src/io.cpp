@@ -162,6 +162,22 @@ void outputs() noexcept {
     hw::MotorPwm::set_duty_permille<4>(rm::compressor_pwm(registers));
 }
 
+// ---- the NUCLEO-H563ZI test rig (hw::test_rig) -------------------------------------------------------
+/// The valves are the user LEDs; nothing else is driven (the motor, WS2812 and stepper registers are
+/// written and read back like on the plant, but reach no hardware).
+void outputs_test_rig() noexcept {
+    write(pins::valve1, rm::valve1(registers) != 0);
+    write(pins::valve2, rm::valve2(registers) != 0);
+    write(pins::valve3, rm::valve3(registers) != 0);
+}
+
+/// Light barrier 1 is the user button B1 (pressed = high = the beam interrupted), a press latched by EXTI
+/// like a short interruption; every other input keeps its rest value (0: not interrupted, no pressure, no
+/// distance, no weight, no colour).
+void inputs_test_rig() noexcept {
+    rm::set_lightbarrier1(registers, read(pins::light_barrier1) || barrier_interrupted[0].exchange(false) ? 1 : 0);
+}
+
 void inputs() noexcept {
     // NPN: active low. An interruption since the last cycle counts too, however short it was
     // (EXTI latches it): one cycle of 1 for an object that passed between two looks.
@@ -231,7 +247,7 @@ void health(std::uint32_t now) noexcept {
     namespace bit = rm::input::health_state_bit;
     std::uint16_t h = 0;
     if (!s.ethernet_link) h |= 1u << bit::eth_link_down;
-    if (!supply_present) h |= 1u << bit::power_fault;
+    if (!supply_present && !hw::test_rig) h |= 1u << bit::power_fault;  // the test rig has no supply monitor
     if (rm::can_bus_state(registers) == 2) h |= 1u << bit::can_error;
     if (rm::cpu_temperature_c(registers) > 85) h |= 1u << bit::overtemperature;
     if (h == 0) h = 1u << bit::ok;
@@ -246,7 +262,9 @@ void heartbeat(std::uint32_t now) noexcept {
         return;
     }
     next_heartbeat = now + 3'000;
-    if (supply_present) {
+    if (hw::test_rig) {
+        RTOS_LOG_INFO("heartbeat: CPU %d C (NUCLEO-H563ZI test rig)", rm::cpu_temperature_c(registers));
+    } else if (supply_present) {
         RTOS_LOG_INFO("heartbeat: CPU %d C, bus %u mV, %d mA", rm::cpu_temperature_c(registers),
                       rm::pwr_bus_voltage_mv(registers), static_cast<std::int16_t>(rm::pwr_current_ma(registers)));
     } else {
@@ -273,7 +291,28 @@ void pneumatics_broadcast(std::uint32_t now) noexcept {
 
 }  // namespace
 
+/// The test rig: the pins at rest, the button's EXTI, the internal sensor (CPU temperature) and the
+/// modules whose web pages expect answers (steppers, RoArm: their buses run, nobody answers). No I2C, no
+/// SPI, no ADC, no CAN, no motor or WS2812 timers.
+void setup_test_rig(bool supply_up) noexcept {
+    chip::gpio::configure<pins::io_pins>();
+    hw::Barrier1::init();
+    hw::Barrier1::enable();
+    enable_irq(hw::Barrier1::irq, irq_priority_net);
+    hw::CpuTemperature::init();
+    set_pixel_ready(rm::holding::ws2812_ch1_pixel);
+    set_pixel_ready(rm::holding::ws2812_ch2_pixel);
+    steppers::setup(supply_up);
+    roarm::setup();
+    malibotti::setup();
+    RTOS_LOG_INFO("NUCLEO-H563ZI test rig: valves 1-3 = LD1-LD3, light barrier 1 = button B1, every other process value at rest");
+}
+
 void setup(bool supply_up) noexcept {
+    if constexpr (hw::test_rig) {
+        setup_test_rig(supply_up);
+        return;
+    }
     hw::close_analog_switches();
     chip::gpio::configure<pins::io_pins>();
     hw::I2c1::init();
@@ -372,6 +411,20 @@ void events(std::uint32_t bits) noexcept {
 }
 
 void cycle(std::uint32_t now) noexcept {
+    if constexpr (hw::test_rig) {
+        inputs_test_rig();
+        cpu_temperature();
+        steppers::cycle(now);
+        roarm::cycle(now);
+        malibotti::cycle(now);
+        plc::project::cycle();
+        terminal::cycle();
+        outputs_test_rig();
+        health(now);
+        heartbeat(now);
+        pneumatics_broadcast(now);
+        return;
+    }
     inputs();
     power(now);
     tof<hw::Tof1>(0, rm::input::tof1_distance_mm, rm::input::tof1_status);
@@ -435,7 +488,8 @@ void exti_irq() noexcept {
         }
     }
     if constexpr (hw::Barrier1::irq == Irq) {
-        if (hw::Barrier1::take().falling) barrier_interrupted[0] = true;
+        const auto edge = hw::Barrier1::take();
+        if (hw::test_rig ? edge.rising : edge.falling) barrier_interrupted[0] = true;  // test rig: the button
     }
     if constexpr (hw::Barrier2::irq == Irq) {
         if (hw::Barrier2::take().falling) barrier_interrupted[1] = true;

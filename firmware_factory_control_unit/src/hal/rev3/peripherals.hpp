@@ -83,6 +83,9 @@ inline void close_analog_switches() noexcept {
     PMCR::write(PMCR::read() & ~((1u << 26) | (1u << 27)));  // PC2SO, PC3SO
 }
 
+/// A real FCU, not the NUCLEO-H563ZI test rig (src/hal/nucleoH563).
+inline constexpr bool test_rig = false;
+
 // ---- USB Power Delivery -------------------------------------------------------------------------
 /// The CH224Q negotiates alone (20 V by CFG1); the MCU is no sink itself.
 inline constexpr bool mcu_power_delivery = false;

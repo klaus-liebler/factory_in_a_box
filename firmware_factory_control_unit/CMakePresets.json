@@ -77,6 +77,24 @@
         "CMAKE_BUILD_TYPE": "MinSizeRel",
         "FCU_HAL": "rev3"
       }
+    },
+    {
+      "name": "nucleoH563",
+      "displayName": "NUCLEO-H563ZI test rig (LEDs = valves, button = light barrier 1), release",
+      "inherits": "gcc16",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "FCU_HAL": "nucleoH563"
+      }
+    },
+    {
+      "name": "nucleoH563-debug",
+      "displayName": "NUCLEO-H563ZI test rig, debug",
+      "inherits": "gcc16",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "FCU_HAL": "nucleoH563"
+      }
     }
   ],
   "buildPresets": [
@@ -107,6 +125,14 @@
     {
       "name": "rev3-renode",
       "configurePreset": "rev3-renode"
+    },
+    {
+      "name": "nucleoH563",
+      "configurePreset": "nucleoH563"
+    },
+    {
+      "name": "nucleoH563-debug",
+      "configurePreset": "nucleoH563-debug"
     }
   ]
 }

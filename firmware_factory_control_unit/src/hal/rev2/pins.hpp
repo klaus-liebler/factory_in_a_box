@@ -66,6 +66,8 @@ inline constexpr Pin ws2812_1{GpioPort::E, 5};  ///< TIM15_CH1
 inline constexpr Pin ws2812_2{GpioPort::E, 6};  ///< TIM15_CH2
 inline constexpr Pin can_rx{GpioPort::D, 0}, can_tx{GpioPort::D, 1};  ///< FDCAN1
 inline constexpr Pin usb_vsense{GpioPort::C, 0};
+/// VBUS of the USB device port reads on usb_vsense (network.cpp connects on it).
+inline constexpr bool usb_vbus_sensed = true;
 inline constexpr Pin ethercat_reset{GpioPort::D, 3};  ///< ESC held in reset
 /// UEXT connector (J15) SPI chip select, active low (PB13, UCPD1_CC1 pin). The SPI itself (SPI4,
 /// PE12-PE14) is unused so far: only the select is driven, inactive.

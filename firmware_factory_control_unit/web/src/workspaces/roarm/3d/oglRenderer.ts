@@ -8,7 +8,7 @@
 // per ghost part) and reused every frame — only transforms and the
 // ghost's visibility are updated per frame, not the graph itself.
 
-import { Renderer as GLRenderer, Camera as GLCamera, Transform, Mesh as GLMesh, Program, Geometry } from 'ogl'
+import { Renderer as GLRenderer, Camera as GLCamera, Transform, Mesh as GLMesh, Program, Geometry, Texture } from 'ogl'
 import type { Camera as AppCamera } from './renderer.ts'
 import type { Pose } from './math.ts'
 import type { Mesh as AppMesh } from './robot-data.ts'
@@ -151,6 +151,36 @@ const LINE_FRAGMENT = `
   }
 `
 
+// Textured, unlit quad (front panel print, display, labels): the canvas is drawn by the caller, the shader
+// only darkens it slightly away from the key light so it sits in the scene. Used by the weighing
+// transmitter's 3D view (workspaces/scale/wt-3d.ts).
+const TEX_VERTEX = `
+  attribute vec3 position;
+  attribute vec2 uv;
+  uniform mat4 modelViewMatrix;
+  uniform mat4 projectionMatrix;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`
+const TEX_FRAGMENT = `
+  precision mediump float;
+  uniform sampler2D tMap;
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying vec2 vUv;
+  void main() {
+    vec4 c = texture2D(tMap, vUv);
+    gl_FragColor = vec4(c.rgb * uColor, c.a * uOpacity);
+  }
+`
+
+export interface TexturedHandle extends PartHandle {
+  texture: InstanceType<typeof Texture>
+}
+
 export interface MaterialOptions {
   metallic?: number
   roughness?: number
@@ -259,6 +289,34 @@ export class OglRenderer {
     const glMesh = new GLMesh(gl, { geometry, program, mode: gl.LINES })
     glMesh.setParent(this.scene)
     return { glMesh }
+  }
+
+  /** A flat rectangle `width` x `height` (meters) in its local XY plane (normal +Z) showing `canvas`;
+   *  after drawing on the canvas again, call refreshTexture(). `uColor` (setColor) tints it (255 = as drawn). */
+  createTexturedQuad(canvas: HTMLCanvasElement, width: number, height: number, transparent = false): TexturedHandle {
+    const gl = this.renderer.gl
+    const w = width / 2
+    const h = height / 2
+    const geometry = new Geometry(gl, {
+      position: { size: 3, data: new Float32Array([-w, -h, 0, w, -h, 0, w, h, 0, -w, h, 0]) },
+      uv: { size: 2, data: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]) },
+      index: { data: new Uint16Array([0, 1, 2, 0, 2, 3]) },
+    })
+    const texture = new Texture(gl, { image: canvas, generateMipmaps: false })
+    const program = new Program(gl, {
+      vertex: TEX_VERTEX,
+      fragment: TEX_FRAGMENT,
+      uniforms: { tMap: { value: texture }, uColor: { value: [1, 1, 1] }, uOpacity: { value: 1 } },
+      transparent,
+      cullFace: false,
+    })
+    const glMesh = new GLMesh(gl, { geometry, program })
+    glMesh.setParent(this.scene)
+    return { glMesh, texture }
+  }
+
+  refreshTexture(handle: TexturedHandle) {
+    handle.texture.needsUpdate = true
   }
 
   setPose(handle: PartHandle, pose: Pose) {

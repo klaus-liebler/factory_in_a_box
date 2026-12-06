@@ -143,7 +143,6 @@ export class WeighingTransmitter {
 	private powerOnDone = false;
 	private powerOnMs = 0;
 	private held: { gross: number; net: number } | null = null;
-	private lastIn: CycleInput | null = null;
 	out: CycleOutput;
 
 	constructor(cfg: Config = defaultConfig(), cal?: Calibration) {
@@ -216,7 +215,6 @@ export class WeighingTransmitter {
 	calWeightCleared = false;
 
 	cycle(inp: CycleInput): CycleOutput {
-		this.lastIn = inp;
 		const c = this.cfg;
 		const dt = inp.dtMs / 1000;
 		let status = 0;

@@ -98,3 +98,10 @@ message plc.ListProjectsRequest 28
 message plc.ListProjectsResponse 29
 message plc.DeleteProjectRequest 30
 message plc.DeleteProjectResponse 31
+message mqtt.StatusRequest 1
+message mqtt.StatusResponse 2
+message mqtt.SettingsRequest 3
+message mqtt.SettingsResponse 4
+message mqtt.SetSettingsRequest 5
+message mqtt.SetSettingsResponse 6
+namespace mqtt 11

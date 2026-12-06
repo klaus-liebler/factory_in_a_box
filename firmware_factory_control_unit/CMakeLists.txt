@@ -55,11 +55,12 @@ message(STATUS "FCU board revision ${FCU_HAL}: ${RTOS_CHIP}, rto5s board revisio
 
 # The last 256 KB of the flash (0x081C0000, both chips) hold the PLC's program slots
 # (src/plc.cpp, docs/plc-iec61131.md 4.5), the two sectors below them the web accounts (src/auth.cpp:
-# 2 x 8 KB on the STM32H563, 2 x 128 KB on the STM32H743); all of it stays outside the image. A HAL
+# 2 x 8 KB on the STM32H563, 2 x 128 KB on the STM32H743), the two below those the MQTT settings
+# (src/mqtt.cpp); all of it stays outside the image. A HAL
 # that keeps more flash for data moves the image's end down (FCU_FLASH_DATA_START: the NUCLEO-H563ZI's
 # flash volume).
 if(NOT DEFINED FCU_FLASH_DATA_START)
-    set(FCU_FLASH_DATA_START 0x08180000)
+    set(FCU_FLASH_DATA_START 0x08140000)
 endif()
 rtos_add_firmware(firmware_factory_control_unit
     SOURCES ${FCU_SOURCES}

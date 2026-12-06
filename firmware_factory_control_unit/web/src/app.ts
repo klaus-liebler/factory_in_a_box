@@ -18,6 +18,7 @@ import "./workspaces/roarm/roarm-teach-app.ts";
 import "./workspaces/tasks/task-manager-app.ts";
 import "./workspaces/druckregelstrecke/druckregelstrecke-app.ts";
 import "./workspaces/terminal/terminal-app.ts";
+import "./workspaces/mqtt/mqtt-app.ts";
 import "./workspaces/users/user-admin-app.ts";
 import "./plc-fcu/setup.ts";
 import "@fiab/plc/ide/plc-ide-app.ts";
@@ -62,6 +63,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 	add("observer", "/system", "System", "chip", "system-info-app", "Gerät", "Board, Build, Netzwerk, I²C");
 	add("observer", "/power", "Power Management", "power", "power-management-app", "Gerät", "Spannung, Strom, Leistung im Verlauf");
 	add("observer", "/tasks", "Task Manager", "tasks", "task-manager-app", "Gerät", "Threads, CPU-Last, Stacks, Speicherpools");
+	add("programmer", "/mqtt", "MQTT", "fieldbus", "mqtt-app", "Gerät", "Broker, und welche Werte bei Änderung veröffentlicht werden");
 	add("admin", "/terminal", "Terminal", "terminal", "terminal-app", "Gerät", "Testkommandos und Firmware-Log");
 	add("admin", "/users", "Benutzer", "user", "user-admin-app", "Gerät", "Konten und Rollen der Web-Oberfläche");
 

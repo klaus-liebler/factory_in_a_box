@@ -66,5 +66,5 @@ extern fcu::Kernel kernel;
 extern fcu::Registers registers;
 extern fcu::Journal journal;
 /// The flash interface (erase, program) has one user at a time: the PLC's program slots (PLC thread)
-/// and the web accounts (log thread) take this before they write.
+/// and the web accounts and MQTT settings (log thread) take this before they write.
 extern rtos::Semaphore<fcu::Kernel> flash_lock;

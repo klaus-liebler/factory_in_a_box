@@ -38,6 +38,7 @@ add_executable(fcu_host_tests
     ws2812_test.cpp  # src/ws2812.hpp, header only
     ws_permissions_test.cpp  # src/ws_permissions.hpp, header only
     auth_mode_test.cpp  # src/auth_mode.hpp, header only
+    mqtt_settings_test.cpp  # src/mqtt_settings.hpp, src/mqtt_variables.hpp, header only
     sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp
     ${FCU_DIR}/src/plc_project_store.cpp)

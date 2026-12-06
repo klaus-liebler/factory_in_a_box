@@ -13,6 +13,7 @@
 #include "board/fcu.hpp"
 #include "device_ids.hh"
 #include "firmware_constants.hh"
+#include "mqtt.hpp"
 #include "pins.hpp"
 #include "register_map_bacnet.hpp"
 #include "register_map_opcua.hpp"
@@ -21,7 +22,6 @@
 #include "rtos/net/bacnet_ip.hpp"
 #include "rtos/net/dhcp.hpp"
 #include "rtos/net/dhcp_server.hpp"
-#include "rtos/net/dns_resolver.hpp"
 #include "rtos/net/mdns.hpp"
 #include "rtos/net/modbus_tcp_server.hpp"
 #include "rtos/net/opcua_server.hpp"
@@ -83,7 +83,9 @@ static_assert(Pool::capacity() >= eth_rx_descriptors + StackConfig::rx_reserve +
 
 RTOS_DMA_BUFFER Pool packet_pool;
 RTOS_DMA_BUFFER Ethernet ethernet{packet_pool, mac(DEVICE_ETH_MAC), board::phy_address};
+}  // namespace
 Stack stack{packet_pool};
+namespace {
 constexpr rn::InterfaceId eth_if = ethernet_interface;  // first attach(): unconfigured until DHCP
 
 // ---- USB: CDC-NCM (interfaces 0, 1) + CDC-ACM for Modbus RTU (interfaces 2, 3) -----------------
@@ -119,7 +121,9 @@ rtos::modbus::RtuService<usb::CdcAcm<>, Stack> modbus_rtu{acm, stack, registers,
 // ---- name services, time ------------------------------------------------------------------------
 rn::MdnsResponder<Stack> mdns{stack, DEVICE_HOSTNAME};
 rn::SntpClient<Stack> sntp{stack, rn::Ipv4Address::any(), 123, 3'600'000};
-rn::DnsResolver<Stack> dns{stack};
+}  // namespace
+rtos::net::DnsResolver<Stack> dns{stack};
+namespace {
 constexpr std::string_view sntp_host = "pool.ntp.org";
 
 // ---- TLS + HTTPS ------------------------------------------------------------------------------
@@ -383,6 +387,7 @@ void net_main(void*) {
     }
     ua::registers::Bind(registers);
     auth::init();
+    mqtt::init();
     server.set_api(auth::api_handler());
 
     mdns.start(rn::InterfaceSet::all(), &on_mdns_renamed);
@@ -417,6 +422,7 @@ void net_main(void*) {
     runtime.add(modbus_rtu, "modbus-rtu");
     runtime.add(opcua, "opcua");
     runtime.add(bacnet_ip, "bacnet");
+    runtime.add(mqtt::service(), "mqtt");
     runtime.set_cycle_counter([]() noexcept { return board::CycleCounter::now(); });
     // USB last: the PC sees the device (pull-up on) only now that the loop serves it and the DHCP
     // server answers. Started before the TLS and OPC UA setup (seconds: certificates, RSA key), the

@@ -17,6 +17,7 @@
 #include "rtos/auth/credentials.hpp"
 #include "rtos/auth/session.hpp"
 #include "rtos/auth/throttle.hpp"
+#include "rtos/json/json.hpp"
 #include "rtos/time.hpp"
 #include "system.hpp"
 
@@ -131,32 +132,12 @@ const char* via(bool local) noexcept { return local ? "usb" : "lan"; }
 
 // ---- JSON (the API's tiny bodies) -----------------------------------------------------------------------
 
-/// The string value of "key" in a flat JSON object, unescaped into `out` (\" \\ \/ only).
+/// The string member `key` of a JSON object, copied into `out`. No control characters: user names go into the audit log.
 std::optional<std::string_view> json_string(std::string_view body, std::string_view key, std::span<char> out) noexcept {
-    std::array<char, 24> quoted{};
-    if (key.size() + 2 > quoted.size()) return std::nullopt;
-    quoted[0] = '"';
-    std::copy(key.begin(), key.end(), quoted.begin() + 1);
-    quoted[key.size() + 1] = '"';
-    const std::string_view q(quoted.data(), key.size() + 2);
-    std::size_t at = body.find(q);
-    if (at == std::string_view::npos) return std::nullopt;
-    at += q.size();
-    while (at < body.size() && (body[at] == ' ' || body[at] == ':' || body[at] == '\t')) ++at;
-    if (at >= body.size() || body[at] != '"') return std::nullopt;
-    std::size_t n = 0;
-    for (++at; at < body.size(); ++at) {
-        char c = body[at];
-        if (c == '"') return std::string_view(out.data(), n);
-        if (c == '\\') {
-            if (++at >= body.size()) return std::nullopt;
-            c = body[at];
-            if (c != '"' && c != '\\' && c != '/') return std::nullopt;  // \uXXXX etc.: not for passwords here
-        }
-        if (static_cast<unsigned char>(c) < 0x20 || n == out.size()) return std::nullopt;
-        out[n++] = c;
-    }
-    return std::nullopt;
+    const auto object = rtos::json::parse(body);
+    const auto value = object ? object->find(key) : std::nullopt;
+    const auto text = value ? value->string(out) : std::nullopt;
+    return text && std::ranges::none_of(*text, [](unsigned char c) { return c < 0x20 || c == 0x7F; }) ? text : std::nullopt;
 }
 
 void json_error(ApiResponse& out, std::string_view status, std::string_view message, std::uint32_t retry_s = 0) noexcept {

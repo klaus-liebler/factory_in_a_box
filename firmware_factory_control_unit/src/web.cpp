@@ -10,6 +10,7 @@
 #include "boot.hpp"
 #include "ethercat.hpp"
 #include "io.hpp"
+#include "mqtt.hpp"
 #include "plc.hpp"
 #include "plc_project.hpp"
 #include "roarm/roarm.hpp"
@@ -306,6 +307,7 @@ void on_message(void*, SessionId id, std::span<const std::byte> message, bool bi
         case ws::ethercat::NAMESPACE_ID:
             if (type == ws::ethercat::StatusRequest::TYPE_ID) return dispatch(ws::ethercat::StatusRequest::Decode, ethercat_status);
             return unknown(reply);
+        case ws::mqtt::NAMESPACE_ID: return mqtt::on_message(reply, frame);
         case ws::terminal::NAMESPACE_ID: {
             const auto with_session = [id](auto handler) { return [id, handler](Responder& r, const auto& q) { handler(id, r, q); }; };
             if (type == ws::terminal::LookupRequest::TYPE_ID) return dispatch(ws::terminal::LookupRequest::Decode, with_session(terminal_lookup));

@@ -40,6 +40,7 @@ import "./system/system-info-app.ts";
 import "./tasks/task-manager-app.ts";
 import "./druckregelstrecke/druckregelstrecke-app.ts";
 import "./steppers/stepper-lab-app.ts";
+import "./mqtt/mqtt-app.ts";
 import "./terminal/terminal-app.ts";
 import "./roarm/roarm-teach-app.ts";
 import "../plc-fcu/setup.ts";
@@ -56,6 +57,7 @@ const WORKSPACES: [string, boolean][] = [
 	["task-manager-app", true],
 	["druckregelstrecke-app", true],
 	["stepper-lab-app", true],
+	["mqtt-app", true],
 	["terminal-app", false],
 	["roarm-teach-app", false],
 	["plc-ide-app", false],

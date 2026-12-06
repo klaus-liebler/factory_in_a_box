@@ -10,6 +10,7 @@
 #include "board/fcu.hpp"
 #include "boot.hpp"
 #include "io.hpp"
+#include "mqtt.hpp"
 #include "network.hpp"
 #include "plc.hpp"
 #include "steppers/steppers.hpp"
@@ -47,6 +48,7 @@ void log_main(void*) {
             board::print({line.data(), n});
         }
         fcu::auth::store_pending_changes();  // between two log passes: may block for a flash erase
+        fcu::mqtt::store_pending_changes();
         kernel.sleep(20);
     }
 }

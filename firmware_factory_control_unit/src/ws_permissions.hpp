@@ -5,7 +5,7 @@
 //
 //   read              Observer    status, values, logs, lists
 //   operate           Operator    write registers, move actuators, robots and axes
-//   program           Programmer  PLC project, online changes, debugging, missions, axis settings
+//   program           Programmer  PLC project, online changes, debugging, missions, axis settings, MQTT
 //   program_critical  + presence  PLC download/commit, forcing
 //   admin             Admin       the terminal (its commands reach everything)
 //
@@ -35,6 +35,10 @@ namespace perm = rtos::auth::permission;
             break;
         case w::ethercat::NAMESPACE_ID:
             if (type == w::ethercat::StatusRequest::TYPE_ID) return perm::read;
+            break;
+        case w::mqtt::NAMESPACE_ID:
+            if (type == w::mqtt::StatusRequest::TYPE_ID) return perm::read;
+            if (type == w::mqtt::SettingsRequest::TYPE_ID || type == w::mqtt::SetSettingsRequest::TYPE_ID) return perm::program;
             break;
         case w::tasks::NAMESPACE_ID:
             if (type == w::tasks::TaskManagerRequest::TYPE_ID || type == w::tasks::PoolListRequest::TYPE_ID) return perm::read;

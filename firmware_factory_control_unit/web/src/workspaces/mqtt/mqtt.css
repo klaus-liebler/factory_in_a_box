@@ -1,0 +1,11 @@
+/* MQTT (mqtt-app.ts): the broker form and the registers with their checkboxes. */
+mqtt-app[hidden] { display: none; }
+mqtt-app .container { display: grid; gap: 12px; }
+.mqtt-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+.mqtt-form label { display: grid; gap: 3px; font-size: 12px; }
+.mqtt-form input { min-width: 0; font: inherit; font-size: 14px; padding: 5px 8px; }
+.mqtt-regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.mqtt-region { display: flex; flex-direction: column; gap: 6px; }
+.mqtt-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; }
+.mqtt-check input { flex-shrink: 0; margin: 2px 0 0; }
+.mqtt-check small { display: block; color: var(--ui-color-text-muted); }

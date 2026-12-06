@@ -2,7 +2,8 @@
 // the internal flash as 512-byte blocks (rtos::storage::FlashDisk).
 //
 //   0x08100000 .. 0x0817FFFF   the volume: 64 sectors of 8 KB, bank 2 (FAT12, 1 KB clusters)
-//   0x08180000 .. 0x081BBFFF   unused
+//   0x08180000 .. 0x081B7FFF   unused
+//   0x081B8000 .. 0x081BBFFF   MQTT settings (src/mqtt.cpp)
 //   0x081BC000 .. 0x081BFFFF   the web accounts (auth.cpp)
 //   0x081C0000 .. 0x081FFFFF   the PLC's program slots (plc.cpp)
 //

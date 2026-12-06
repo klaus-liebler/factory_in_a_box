@@ -11,6 +11,7 @@
 //   OPC UA    opc.tcp://<hostname>.local:4840, Objects/FactoryControlUnit (register_map_opcua.hpp)
 //   BACnet    BACnet/IP UDP 47808 on both interfaces, device instance DEVICE_BACNET_INSTANCE: the
 //             objects of register_map_bacnet.hpp, Notification Class 1, Trend Logs (network.cpp)
+//   MQTT      client of a broker, if one is set up (mqtt.hpp)
 //
 // Services reach every interface; the certificates come from the builder (build/assets).
 #pragma once
@@ -19,6 +20,7 @@
 #include <span>
 
 #include "rtos/net/address.hpp"
+#include "rtos/net/dns_resolver.hpp"
 #include "rtos/net/https_server.hpp"
 #include "rtos/net/stack.hpp"
 #include "rtos/net/websocket_outbox.hpp"
@@ -29,7 +31,7 @@ namespace fcu::net {
 using Pool = rtos::net::PacketPool<36>;  // the 64 KB DMA region also holds USB, UCPD and LED buffers
 struct StackConfig : rtos::net::DefaultStackConfig {
     static constexpr std::size_t udp_sockets = 8;      // DHCP client+server, mDNS, SNTP, DNS, BACnet, spare
-    static constexpr std::size_t tcp_connections = 12;  // browsers, Modbus TCP, OPC UA, TIME_WAIT
+    static constexpr std::size_t tcp_connections = 12;  // browsers, Modbus TCP, OPC UA, MQTT, TIME_WAIT
     static constexpr std::size_t tcp_listeners = 3;     // HTTPS, Modbus TCP, OPC UA
     static constexpr std::size_t tcp_bulk_connections = 2;
 };
@@ -45,6 +47,8 @@ using Outbox = rtos::net::WebSocketOutbox<Server, 4096, Kernel::Lock>;
 inline constexpr rtos::net::InterfaceId ethernet_interface = 0;
 inline constexpr rtos::net::InterfaceId usb_interface = 1;
 
+extern Stack stack;
+extern rtos::net::DnsResolver<Stack> dns;
 extern Server server;
 extern Outbox outbox;
 

@@ -55,7 +55,7 @@ policy of the Factory Control Unit (`src/auth.hpp`, `src/auth.cpp`, `src/ws_perm
 ## On the device
 
 - Accounts: up to 8, in two flash sectors right below the PLC's program slots (A/B, `CredentialStore`;
-  2 x 8 KB on the STM32H563, 2 x 128 KB on the STM32H743; `FLASH_DATA_START` 0x08180000). The log thread
+  2 x 8 KB on the STM32H563, 2 x 128 KB on the STM32H743). The log thread
   writes them (a flash erase may block; the network thread must not), under `flash_lock`, which the PLC
   thread takes for its slots too. A new provisioning (new label password) replaces the stored table.
 - First login with the label password: the session may do nothing but `POST /api/password`; the WebSocket
@@ -85,7 +85,7 @@ table does not know needs the admin role.
 |---|---|
 | Beobachter (observer) | read: values, status, PLC status/watch/project, missions, task list, log |
 | Bediener (operator) | + write registers, actuators, steppers, RoArm (jog, teach, play) |
-| Programmierer (programmer) | + PLC project, RUN/STOP, online changes, debugging, unforce, missions and axis settings; PLC download and forcing with presence |
+| Programmierer (programmer) | + PLC project, RUN/STOP, online changes, debugging, unforce, missions, axis and MQTT settings; PLC download and forcing with presence |
 | Administrator (admin) | + accounts, terminal; password reset of others with presence |
 
 Refusals answer with the WebSocket error codes 0x101 (not logged in), 0x102 (role), 0x103 (presence),

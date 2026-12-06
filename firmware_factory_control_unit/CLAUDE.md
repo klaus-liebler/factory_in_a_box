@@ -2,6 +2,10 @@
 
 The firmware runs on rto5s (submodule `rto5s/`); its rules (`rto5s/CLAUDE.md`) apply here too.
 
+## Which tests run (binding)
+- Changed packages run all their tests, unchanged ones only basic tests; everything runs only when the user asks for a full test.
+- rto5s: `python rto5s/tools/test.py` selects them. Web: `npm run typecheck` for all workspaces, `npm test -w <workspace>` for the changed ones. `src/`: the host tests in `tests/host` (seconds).
+
 ## Regression tests (binding)
 - A fix that is not obvious, because the bug came from a combination of individual causes, always gets an automated regression test. The test must fail without the fix (check this once) and pass with it.
 - Firmware and driver bugs: a test in rto5s (host test or emulator self-test). Bugs in the application code (`src/`): a host test in `tests/host` (simulated hardware such as the SD card, see its README). Web UI bugs: a test in the npm workspace that has the bug - `web/`, `web_sim/` or `web_packages/plc` (`npm test` in `firmware_factory_control_unit/` runs them all); for the shell, a test in `npm-packages/@klaus-liebler/ui-shell` (shared with sensact and labathome, `npm test` there).

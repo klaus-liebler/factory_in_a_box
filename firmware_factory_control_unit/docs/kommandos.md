@@ -170,6 +170,7 @@ Treiber, Netzwerk-Stack, OPC UA, SPS-VM, Stepper-Rampen - auf dem PC übersetzt,
 
 ```
 cd rto5s
+python tools/test.py                        # nur was die Änderungen brauchen (auch im Emulator); --all: alles
 cmake --preset host                         # einmalig
 cmake --build --preset host
 ctest --preset host                         # alle (über 800)
@@ -202,6 +203,7 @@ python tools/test-plc-renode.py --revision 1     # SPS, Watch, Forcen, Haltepunk
 python tools/test-plc-renode.py --revision 3     # dasselbe auf dem H743 (ohne Fahrten: Renode fehlt dort das Timer-DMA)
 python tools/test-missions-sd-renode.py          # RoArm-Missionen auf der SD-Karte (Revision 3)
 python tools/test-usb-renode.py                  # USB (Revision 3)
+python tools/test-mqtt-renode.py                 # MQTT: Einstellungen, Schreiben, Lesen, Neustart (--revision 1|3)
 python tools/pentest-renode.py                   # Black-Box-Pentest: Ports, TLS, HTTP, WebSocket, Modbus, OPC UA, mDNS, ICMP (--revision 1|3)
 python tools/test-plant-renode.py                # Anlagen-UI (Revision 3): Sensoren -> Register, Aktoren -> Seite, Homing beim Start
 python tools/test-auth-renode.py --open-ethernet --presence-via-ethernet   # Anmeldung, passend zur Einstellung WebAuth der Firmware

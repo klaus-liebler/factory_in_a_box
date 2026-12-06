@@ -40,6 +40,7 @@ add_executable(fcu_host_tests
     auth_mode_test.cpp  # src/auth_mode.hpp, header only
     mqtt_settings_test.cpp  # src/mqtt_settings.hpp, src/mqtt_variables.hpp, header only
     register_space_test.cpp  # src/register_space.hpp, header only
+    weighing_transmitter_test.cpp  # src/features/weighing/weighing_transmitter.hpp, header only
     sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp
     ${FCU_DIR}/src/plc_project_store.cpp)
@@ -53,6 +54,8 @@ target_include_directories(fcu_host_tests PRIVATE
     ${FCU_GENERATED}
     ${FCU_DIR}/rto5s/tests)  # nor_flash.hpp: a simulated flash for the NVS of the MQTT settings
 target_link_libraries(fcu_host_tests PRIVATE rtos_kernel GTest::gtest_main)
+# the scenarios shared with the web UI's TypeScript twin (web/src/workspaces/scale/wt-core.test.ts)
+target_compile_definitions(fcu_host_tests PRIVATE WT_SCENARIOS="${FCU_DIR}/web/src/workspaces/scale/wt-scenarios.txt")
 
 enable_testing()
 include(GoogleTest)

@@ -17,6 +17,7 @@
 #include "rtos/time.hpp"
 #include "system.hpp"
 #include "terminal.hpp"
+#include "weighing/weighing.hpp"
 #include "web.hpp"
 #include "ws2812.hpp"
 #include "ws_protocol.hh"
@@ -305,6 +306,7 @@ void setup_test_rig(bool supply_up) noexcept {
     steppers::setup(supply_up);
     roarm::setup();
     malibotti::setup();
+    weighing::setup();
     RTOS_LOG_INFO("NUCLEO-H563ZI test rig: valves 1-3 = LD1-LD3, light barrier 1 = button B1, every other process value at rest");
 }
 
@@ -391,6 +393,7 @@ void setup(bool supply_up) noexcept {
 
     roarm::setup();
     malibotti::setup();
+    weighing::setup();
     ethercat::start();  // its own thread: releases the ESC from reset (until now it was held there)
 }
 
@@ -417,6 +420,7 @@ void cycle(std::uint32_t now) noexcept {
         steppers::cycle(now);
         roarm::cycle(now);
         malibotti::cycle(now);
+        weighing::cycle(now);  // no load cell on the test rig: signal source simulation
         plc::project::cycle();
         terminal::cycle();
         outputs_test_rig();
@@ -432,6 +436,7 @@ void cycle(std::uint32_t now) noexcept {
     tof<hw::Tof3>(2, rm::input::tof3_distance_mm, rm::input::tof3_status);
     color();
     scale(now);
+    weighing::cycle(now);  // after scale(): the new HX711 average in ScaleAWeight
     cpu_temperature();
     can();
     boot::poll_pd_events();

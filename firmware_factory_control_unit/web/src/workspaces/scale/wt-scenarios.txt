@@ -1,0 +1,256 @@
+# Test scenarios of the weighing transmitter, run by BOTH implementations:
+#   web/src/workspaces/scale/wt-core.test.ts        (TypeScript twin, offline simulator)
+#   tests/host/weighing_transmitter_test.cpp         (C++, firmware)
+# Lines:
+#   scenario <name>                      a fresh transmitter with the default settings, cell, 50 ms cycles
+#   cell zero=<mV/V> sens=<mV/V> cap=<g> noise=<counts>   simulated load cell (noise: uniform +-, xorshift32 seed 1)
+#   load <g>                             weight on the cell (dead load included)
+#   set <field>=<int> ...                setting as in the registers (fullScale sensitivity division unit maxCapacity filter
+#                                        stabRange stabTime zeroRange zeroTracking powerOnZero underload sp1 sp2 sp3 hy1 hy2 hy3
+#                                        out1 out2 out3 inCfg analogCfg analogZero analogFull)
+#   fault <bits> | terminals <bits> | remote <bits>
+#   cmd <code> [calWeight=<int>] [exchange=<int>] [presetTare=<int>]
+#   run <ms>                             cycles of 50 ms
+#   expect <key>=<int> ...               gross net result outputs analog raw signal exchange tare zeroOffset calSpan calZero
+#   status <+Bit|-Bit> ...               St bits: CellError AdError MaxExceeded Over110 GrossNeg NetNeg NetMode Stable CenterZero RefMissing
+#                                        Ext bits: Underload Hold Busy RealCal NotStored
+
+scenario wrong_sensitivity_reads_half
+cell zero=0 sens=1.0 cap=1000 noise=0
+load 500
+run 2000
+# default sensitivity 2.0 mV/V: the real 1.0 mV/V cell shows half the weight (division 0.1 g -> x10)
+expect gross=2500 net=2500 result=0
+set sensitivity=100000
+run 2000
+expect gross=5000 calSpan=2147484
+status +Stable -RealCal
+
+scenario zero_calibration_removes_dead_load
+cell zero=0.0213 sens=1.0 cap=1000 noise=0
+set sensitivity=100000
+load 186
+run 2000
+expect gross=2073
+cmd 100
+run 200
+expect gross=0 result=0
+status +CenterZero +NotStored
+load 386
+run 2000
+expect gross=2000
+
+scenario real_calibration_corrects_sensitivity
+cell zero=0.01 sens=0.9968 cap=1000 noise=0
+set sensitivity=100000
+load 0
+run 2000
+cmd 100
+run 200
+load 500
+run 2000
+# theoretical 1.0 mV/V vs real 0.9968: 498.4 g
+expect gross=4984
+cmd 101 calWeight=5000
+run 200
+expect gross=5000 result=0
+status +RealCal
+load 200
+run 2000
+expect gross=2000
+cmd 104
+run 2000
+expect gross=1994
+status -RealCal
+
+scenario calibration_rejected_without_weight
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000
+run 2000
+cmd 101 calWeight=5000
+run 200
+expect result=5
+status -RealCal
+
+scenario tare_and_net
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000
+load 100
+run 2000
+cmd 7
+run 200
+expect gross=1000 net=0 tare=1000 result=0
+status +NetMode
+load 350
+run 2000
+expect gross=3500 net=2500
+cmd 9
+run 100
+expect net=3500 tare=0
+status -NetMode
+
+scenario tare_refused_at_zero
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000
+run 2000
+cmd 7
+run 200
+expect result=3 tare=0
+
+scenario zero_only_within_range
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 zeroRange=200
+load 15
+run 2000
+cmd 8
+run 200
+expect gross=0 result=0 zeroOffset=150
+load 40
+run 2000
+cmd 8
+run 200
+# 15 g + 25 g = 40 g > 20 g zero range
+expect result=3 gross=250
+
+scenario no_stability_times_out
+cell zero=0 sens=1.0 cap=1000 noise=20000
+set sensitivity=100000 filter=0 stabRange=1
+load 100
+run 2000
+cmd 8
+run 3500
+expect result=2
+status -Stable
+
+scenario setpoint_with_hysteresis
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 sp1=2000 hy1=100 filter=0
+load 199
+run 500
+expect outputs=4
+load 200
+run 500
+expect outputs=5
+load 195
+run 500
+expect outputs=5
+load 189
+run 500
+expect outputs=4
+
+scenario output_delay_and_nc
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 sp1=2000 hy1=0 filter=0 out1=2081
+load 300
+run 400
+# 0x0821: weight, NC, 0.8 s delay -> still closed (below setpoint state)
+expect outputs=5
+run 600
+expect outputs=4
+
+scenario overload_opens_outputs
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 sp1=2000 filter=0
+load 1002
+run 500
+expect gross=10020 outputs=0 analog=3500
+status +MaxExceeded -Over110
+load 1200
+run 500
+status +MaxExceeded +Over110
+
+scenario underload_without_platform
+cell zero=0.0213 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 filter=0
+load 186
+run 1500
+cmd 100
+run 200
+load 0
+run 500
+expect gross=-1860 outputs=0
+status +Underload +GrossNeg
+
+scenario excitation_fault
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000
+load 300
+run 1000
+fault 1
+run 500
+status +CellError +RefMissing
+expect outputs=0 analog=3500
+cmd 8
+expect result=4
+
+scenario signal_open_is_ad_error
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000
+load 300
+run 1000
+fault 2
+run 500
+status +AdError -Stable
+expect raw=8388607
+
+scenario analog_output_4_20
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 filter=0 analogZero=0 analogFull=10000
+load 250
+run 500
+expect analog=8000
+set analogCfg=2
+run 100
+expect analog=2500
+
+scenario exchange_register
+cell zero=0 sens=1.0 cap=1000 noise=0
+cmd 6504
+expect exchange=200000 result=0
+cmd 6503 exchange=100000
+expect result=0
+cmd 6504
+expect exchange=100000
+cmd 6519 exchange=12
+expect result=7
+cmd 6519 exchange=65538
+expect result=0
+cmd 6520
+expect exchange=2
+cmd 4711
+expect result=6
+
+scenario inputs_zero_and_hold
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 inCfg=65 filter=0
+load 10
+run 1500
+terminals 1
+run 1500
+expect gross=0 result=0
+terminals 0
+load 50
+run 300
+terminals 2
+run 100
+load 80
+run 300
+expect gross=400
+status +Hold
+terminals 0
+run 100
+expect gross=700
+
+scenario power_on_zero
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 powerOnZero=500
+load 30
+run 2000
+expect gross=0 zeroOffset=300
+
+scenario zero_tracking_follows_drift
+cell zero=0 sens=1.0 cap=1000 noise=0
+set sensitivity=100000 zeroTracking=2 filter=0
+load 0.1
+run 6000
+expect gross=0

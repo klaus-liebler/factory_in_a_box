@@ -6,6 +6,7 @@ setup-tap.ps1): the settings come over the WebSocket like from the web page, thi
   set / get   a written register is published on change, an unselected one on request
   errors      an invalid base topic is refused, the stored password does not go to another broker
   reset       the settings are still there (flash)
+  registers   the register page of the web page reads a page, refuses a range beyond a table
 
   cmake --build --preset rev3 && python tools/test-mqtt-renode.py [--revision 1]
 
@@ -96,6 +97,20 @@ def wait_log(text: str, seconds: float, times: int = 1) -> bool:
 MQTT, STATUS, SETTINGS, SET = 11, 1, 3, 5  # schema/best_binary_buffers/ids.txt
 OK, INVALID, PASSWORD_NEEDED = 0, 1, 2
 VALVE1 = 20  # holding register, generated/register_map.hpp
+MODBUS, GET_REGISTERS = 4, 1  # schema/best_binary_buffers/ids.txt
+
+
+def registers(holding_start: int, holding_count: int, input_start: int, input_count: int) -> tuple[int, int, list[int], int, int, list[int]] | int:
+    """A page of the registers (modbus.cs, src/register_space.hpp); the error code if refused."""
+    answer = fa.ws_request(ws, MODBUS, GET_REGISTERS, 9, struct.pack("<HHHH", holding_start, holding_count, input_start, input_count))
+    if (code := fa.ws_error_code(answer)) is not None:
+        return code
+    p, at, out = answer[4], 0, []
+    for _ in range(2):
+        start, total, n = struct.unpack_from("<HHH", p, at)
+        out += [start, total, list(struct.unpack_from(f"<{n}H", p, at + 6))]
+        at += 6 + 2 * n
+    return tuple(out)
 
 
 def settings(host: str = net_test.HOST_IP, base: str = "fcu", keep_password: bool = False, password: str = "pw") -> bytes:
@@ -124,6 +139,15 @@ try:
     check("stored in the flash", wait_log("mqtt: settings saved", 20), log[-5:])
     broker.send("fcu/set/Valve1", "1")
     check("set: the change is published", broker.wait_for("fcu/value/Valve1", '{"value":1', 10), broker.published)
+    page = registers(0, 300, 0, 300)
+    check("registers: a page holds the table, Valve1 written", isinstance(page, tuple) and len(page[2]) == page[1]
+          and len(page[5]) == page[4] and page[2][VALVE1] == 1, page)
+    if isinstance(page, tuple):
+        tail = registers(VALVE1, 300, page[4] - 2, 300)  # from Valve1; the last two input registers
+        check("registers: a page from a start to the end", isinstance(tail, tuple) and tail[0] == VALVE1 and tail[2][0] == 1
+              and tail[2] == page[2][VALVE1:] and len(tail[5]) == 2, tail)
+        check("registers: a start beyond the table is refused", registers(page[1] + 1, 1, 0, 0) == 4, page[1])
+        check("registers: more than a page is refused", registers(0, 301, 0, 0) == 4)
     broker.send("fcu/get/FwVersionMajor", "")
     check("get: an unselected value once", broker.wait_for("fcu/value/FwVersionMajor", '{"value":', 10), broker.published)
     broker.send("fcu/set/FwVersionMajor", "1")

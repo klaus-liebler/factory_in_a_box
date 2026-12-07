@@ -11,9 +11,45 @@ export interface RegisterValues {
 	input: number[];
 }
 
+/** Registers per table and request: fcu::register_space::page_size (src/register_space.hpp), the bound of
+ *  RegistersMessage.holding/input in schema/best_binary_buffers/modbus.cs. More is refused by the device. */
+export const REGISTER_PAGE = 300;
+
+type Bank = RegisterDef["bank"];
+
+/** How many registers a page from `start` asks for: a page, but one that does not end inside a value of two or
+ *  more registers (its words would come from two reads). */
+export function pageCount(bank: Bank, start: number): number {
+	let count = REGISTER_PAGE;
+	for (const d of MULTI_WORD[bank]) {
+		const end = start + count;
+		if (d.address < end && end < d.address + (d.combine?.count ?? 1) && d.address > start) count = d.address - start;
+	}
+	return count;
+}
+
+/** All registers of both tables, read page by page until each table's size (the device says it in every
+ *  answer). */
 export async function fetchRegisters(): Promise<RegisterValues> {
-	const resp = await wsRequest(modbus.NAMESPACE_ID, (correlationId) => modbus.GetRegistersRequest.encode({}, correlationId), modbus.RegistersMessage);
-	return { holding: resp.holding, input: resp.input };
+	const values: RegisterValues = { holding: [], input: [] };
+	let total: Record<Bank, number> | null = null;
+	for (;;) {
+		const want = (bank: Bank) => (total === null || values[bank].length < total[bank] ? pageCount(bank, values[bank].length) : 0);
+		const holdingCount = want("holding"), inputCount = want("input");
+		if (holdingCount === 0 && inputCount === 0) return values;
+		const resp = await wsRequest(
+			modbus.NAMESPACE_ID,
+			(correlationId) => modbus.GetRegistersRequest.encode({ holdingStart: values.holding.length, holdingCount, inputStart: values.input.length, inputCount }, correlationId),
+			modbus.RegistersMessage,
+		);
+		const progress = resp.holding.length + resp.input.length;
+		values.holding.push(...resp.holding);
+		values.input.push(...resp.input);
+		total = { holding: resp.holdingTotal, input: resp.inputTotal };
+		if (progress === 0 && (values.holding.length < total.holding || values.input.length < total.input)) {
+			throw new Error("Register: das Gerät liefert keine weiteren Werte");
+		}
+	}
 }
 
 /** Writes consecutive holding registers from `address` in one write (a 32-bit value never arrives half);
@@ -52,6 +88,10 @@ export function rgb565ToHex(c: number): string {
 }
 
 const BY_NAME = new Map<string, RegisterDef>(REGIONS.flatMap((r) => r.registers.map((x) => [x.name, x] as const)));
+const MULTI_WORD: Record<Bank, RegisterDef[]> = {
+	holding: [...BY_NAME.values()].filter((d) => d.bank === "holding" && (d.combine?.count ?? 1) > 1),
+	input: [...BY_NAME.values()].filter((d) => d.bank === "input" && (d.combine?.count ?? 1) > 1),
+};
 
 /** A register of the map by name (e.g. "COMPRESSOR_PWM"); throws for an unknown name (a programming error). */
 export function register(name: string): RegisterDef {

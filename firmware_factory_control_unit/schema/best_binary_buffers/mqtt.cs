@@ -63,9 +63,10 @@ public class SettingsResponse
 	[BinaryMaxEncodedByteLength(63)] public string host = "";
 	[BinaryMaxEncodedByteLength(31)] public string user = "";
 	[BinaryMaxEncodedByteLength(47)] public string baseTopic = "";
-	/// <summary>Registers to publish when they change: bit (address % 8) of byte (address / 8).</summary>
-	[BinaryMaxItemCount(32)] public byte[] holding = [];
-	[BinaryMaxItemCount(64)] public byte[] input = [];
+	/// <summary>Registers to publish when they change: bit (address % 8) of byte (address / 8); 75 bytes =
+	/// the addresses 0..599 (fcu::register_space::address_space, src/register_space.hpp).</summary>
+	[BinaryMaxItemCount(75)] public byte[] holding = [];
+	[BinaryMaxItemCount(75)] public byte[] input = [];
 }
 
 /// <summary>Stores the settings and connects again if the connection changed.</summary>
@@ -82,8 +83,8 @@ public class SetSettingsRequest
 	[BinaryMaxEncodedByteLength(31)] public string user = "";
 	[BinaryMaxEncodedByteLength(63)] public string password = "";
 	[BinaryMaxEncodedByteLength(47)] public string baseTopic = "";
-	[BinaryMaxItemCount(32)] public byte[] holding = [];
-	[BinaryMaxItemCount(64)] public byte[] input = [];
+	[BinaryMaxItemCount(75)] public byte[] holding = [];
+	[BinaryMaxItemCount(75)] public byte[] input = [];
 }
 
 [BinaryType]

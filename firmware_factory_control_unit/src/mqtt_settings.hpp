@@ -10,6 +10,7 @@
 #include <span>
 #include <string_view>
 
+#include "register_space.hpp"
 #include "rtos/net/mqtt_registers.hpp"
 
 namespace fcu::mqtt {
@@ -30,6 +31,14 @@ template <std::size_t N>
     return true;
 }
 
+/// One bit per address of a table: 0 .. fcu::register_space::address_space - 1 (schema mqtt.cs: 75 bytes).
+inline constexpr std::size_t selection_bytes = (register_space::address_space + 7) / 8;
+
+/// The settings' NVS key. Its value is the struct as it is: settings of an older layout (other size,
+/// e.g. the 32/64 selection bytes before the address space grew) count as not there - the defaults
+/// apply (rtos::storage::Nvs::get(), tests/host/mqtt_settings_test.cpp).
+inline constexpr std::string_view settings_name = "mqtt.settings";
+
 struct Settings {
     std::array<char, 64> host{};
     std::array<char, 32> user{};
@@ -37,8 +46,8 @@ struct Settings {
     std::array<char, rtos::net::mqtt_max_base> base{};
     /// Registers to publish when they change, by address (bit address % 8 of byte address / 8): a
     /// new register map keeps the selection.
-    std::array<std::uint8_t, 32> holding{};
-    std::array<std::uint8_t, 64> input{};
+    std::array<std::uint8_t, selection_bytes> holding{};
+    std::array<std::uint8_t, selection_bytes> input{};
     std::uint16_t port = 1883;
     std::uint16_t interval_ms = 100;
     bool enabled = false;

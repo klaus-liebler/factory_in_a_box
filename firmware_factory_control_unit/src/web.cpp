@@ -13,6 +13,7 @@
 #include "mqtt.hpp"
 #include "plc.hpp"
 #include "plc_project.hpp"
+#include "register_space.hpp"
 #include "roarm/roarm.hpp"
 #include "steppers/steppers.hpp"
 #include "rtos/time.hpp"
@@ -25,6 +26,7 @@ namespace fcu::web {
 namespace {
 
 namespace ws = WsProtocol;
+namespace rs = fcu::register_space;
 using SessionId = net::Server::SessionId;
 using ws::Responder;
 
@@ -53,28 +55,41 @@ std::array<std::uint8_t, net::max_ws_message> answer;
 
 // ---- modbus ---------------------------------------------------------------------------------
 
-// The register answer carries every register: its schema bounds (schema/best_binary_buffers/modbus.cs)
-// must hold the register map, and the message must fit a WebSocket message. Header, two array lengths
-// of 2 each, 2 bytes per register.
-static_assert(ws::modbus::RegistersMessage::RegistersMessage_MAX_SIZE >=
-                  ws::HEADER_SIZE + 2 * 2 + (register_map::holding_count + register_map::input_count) * 2,
-              "RegistersMessage too small for the register map: raise the bounds in modbus.cs");
+// The registers in pages (src/register_space.hpp, rs): a page of each table per answer. The page size
+// is the schema bound (modbus.cs [BinaryMaxItemCount(300)]): the largest answer must fit a WebSocket
+// message - header, start and size of each table, two array lengths, 2 bytes per register.
+static_assert(ws::modbus::RegistersMessage::RegistersMessage_MAX_SIZE ==
+                  ws::HEADER_SIZE + 2 * (3 * 2) + 2 * rs::page_size * ws::modbus::RegistersMessageHolding_ELEMENT_SIZE,
+              "RegistersMessage bounds (modbus.cs) differ from fcu::register_space::page_size");
 static_assert(ws::modbus::RegistersMessage::RegistersMessage_MAX_SIZE <= net::max_ws_message,
-              "RegistersMessage larger than a WebSocket message");
+              "RegistersMessage larger than a WebSocket message: a smaller page_size");
 
-void get_registers(Responder& reply, const ws::modbus::GetRegistersRequest::Payload&) {
-    constexpr std::size_t holding_count = register_map::holding_count, input_count = register_map::input_count;
-    std::array<std::uint16_t, holding_count> holding{};
-    std::array<std::uint16_t, input_count> input{};
-    registers.read_holdings(0, holding);
-    registers.read_inputs(0, input);
-    std::array<std::uint8_t, holding_count * ws::modbus::RegistersMessageHolding_ELEMENT_SIZE> holding_bytes{};
-    std::array<std::uint8_t, input_count * ws::modbus::RegistersMessageInput_ELEMENT_SIZE> input_bytes{};
-    (void)ws::modbus::EncodeRegistersMessageHoldingElements(holding, holding_bytes.data(), holding_bytes.size());
-    (void)ws::modbus::EncodeRegistersMessageInputElements(input, input_bytes.data(), input_bytes.size());
+// one page of each table; the network thread answers one request at a time, like `answer`
+std::array<std::uint16_t, rs::page_size> page_values;
+std::array<std::uint8_t, rs::page_size * ws::modbus::RegistersMessageHolding_ELEMENT_SIZE> holding_bytes;
+std::array<std::uint8_t, rs::page_size * ws::modbus::RegistersMessageInput_ELEMENT_SIZE> input_bytes;
+
+void get_registers(Responder& reply, const ws::modbus::GetRegistersRequest::Payload& req) {
+    const auto holding = rs::page(req.holdingStart, req.holdingCount, register_map::holding_count);
+    const auto input = rs::page(req.inputStart, req.inputCount, register_map::input_count);
+    if (!holding || !input) {
+        return reply.Error(ws::ErrorCode::Failed, "register range");
+    }
+    const std::span<std::uint16_t> h{page_values.data(), holding->count};
+    registers.read_holdings(holding->start, h);
+    (void)ws::modbus::EncodeRegistersMessageHoldingElements(h, holding_bytes.data(), holding_bytes.size());
+    const std::span<std::uint16_t> i{page_values.data(), input->count};
+    registers.read_inputs(input->start, i);
+    (void)ws::modbus::EncodeRegistersMessageInputElements(i, input_bytes.data(), input_bytes.size());
     reply.Send(ws::modbus::RegistersMessage::Encode,
-               ws::modbus::RegistersMessage::Payload{.holdingData = holding_bytes.data(), .holdingCount = holding_count,
-                                                     .inputData = input_bytes.data(), .inputCount = input_count});
+               ws::modbus::RegistersMessage::Payload{.holdingStart = holding->start,
+                                                     .holdingTotal = register_map::holding_count,
+                                                     .holdingData = holding_bytes.data(),
+                                                     .holdingCount = holding->count,
+                                                     .inputStart = input->start,
+                                                     .inputTotal = register_map::input_count,
+                                                     .inputData = input_bytes.data(),
+                                                     .inputCount = input->count});
 }
 
 void write_holding(Responder& reply, const ws::modbus::WriteHoldingRequest::Payload& req) {

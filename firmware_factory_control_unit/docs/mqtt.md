@@ -43,4 +43,4 @@ mosquitto_pub -h <broker> -t '<base>/set/Valve1' -m 1
 | Web page | `web/src/workspaces/mqtt/`, `web/src/core/mqtt.ts` |
 | End to end in Renode, with a broker | `tools/test-mqtt-renode.py` |
 
-The settings are one NVS record (`mqtt.settings`) in two sectors below the web accounts: 0x081B8000 (STM32H563), 0x08140000 (STM32H743).
+The settings are one NVS record (`mqtt.settings`) in two sectors below the web accounts: 0x081B8000 (STM32H563), 0x08140000 (STM32H743). The selection is one bit per address, 0..599 in both tables (`fcu::register_space::address_space`, `src/register_space.hpp`). The record is the settings struct as it is: one stored by a firmware with another layout (before the address space grew: 32/64 selection bytes) counts as not there, the defaults apply and the settings must be entered again.

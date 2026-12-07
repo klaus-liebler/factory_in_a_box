@@ -39,6 +39,7 @@ add_executable(fcu_host_tests
     ws_permissions_test.cpp  # src/ws_permissions.hpp, header only
     auth_mode_test.cpp  # src/auth_mode.hpp, header only
     mqtt_settings_test.cpp  # src/mqtt_settings.hpp, src/mqtt_variables.hpp, header only
+    register_space_test.cpp  # src/register_space.hpp, header only
     sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp
     ${FCU_DIR}/src/plc_project_store.cpp)
@@ -49,7 +50,8 @@ target_include_directories(fcu_host_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/sim
     ${FCU_DIR}/src
     ${FCU_DIR}/src/features
-    ${FCU_GENERATED})
+    ${FCU_GENERATED}
+    ${FCU_DIR}/rto5s/tests)  # nor_flash.hpp: a simulated flash for the NVS of the MQTT settings
 target_link_libraries(fcu_host_tests PRIVATE rtos_kernel GTest::gtest_main)
 
 enable_testing()

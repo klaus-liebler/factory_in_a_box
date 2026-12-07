@@ -40,7 +40,7 @@ beforeEach(async () => {
 	vi.useFakeTimers();
 	dev.sent = [];
 	dev.result = 0;
-	dev.settings = { enabled: true, port: 1883, intervalMs: 100, hasPassword: true, host: "broker", user: "fcu", baseTopic: "fcu", holding: Array(32).fill(0), input: Array(64).fill(0) };
+	dev.settings = { enabled: true, port: 1883, intervalMs: 100, hasPassword: true, host: "broker", user: "fcu", baseTopic: "fcu", holding: Array(75).fill(0), input: Array(75).fill(0) };
 	app = document.createElement("mqtt-app") as MqttApp;
 	document.body.appendChild(app);
 	app.onShow();

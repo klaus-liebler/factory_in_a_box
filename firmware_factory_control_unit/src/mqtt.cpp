@@ -36,7 +36,7 @@ consteval Settings default_settings() {
     return s;
 }
 static_assert(valid(default_settings()));
-constexpr rtos::storage::NvsKey<Settings> settings_key{"mqtt.settings", default_settings()};
+constexpr rtos::storage::NvsKey<Settings> settings_key{settings_name, default_settings()};
 
 Settings settings;  // network thread; the gateway's configuration points into it
 Settings staged;    // the copy the log thread writes: under the kernel lock

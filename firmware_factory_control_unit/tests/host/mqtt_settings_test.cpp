@@ -4,6 +4,8 @@
 
 #include "mqtt_settings.hpp"
 #include "mqtt_variables.hpp"
+#include "nor_flash.hpp"
+#include "rtos/storage/nvs.hpp"
 
 namespace {
 
@@ -84,6 +86,67 @@ TEST(MqttSettings, SelectionByAddress) {
     EXPECT_EQ(selection(s, v).to_ulong(), 0b001u);
     s.input.fill(0xFF);
     EXPECT_EQ(selection(s, v).to_ulong(), 0b011u);
+}
+
+TEST(MqttSettings, TheWholeAddressSpaceCanBeSelected) {
+    // FU-20 300..399, scale 400..499, IO-Link sensor 500..599: the last address of each table
+    const std::array<rtos::net::MqttVariable, 4> v{{
+        {.name = "H300", .table = Table::Holding, .address = 300},
+        {.name = "H599", .table = Table::Holding, .address = 599},
+        {.name = "I500", .table = Table::Input, .address = 500},
+        {.name = "I599", .table = Table::Input, .address = 599},
+    }};
+    static_assert(selection_bytes * 8 >= fcu::register_space::address_space);
+    Settings s;
+    s.holding[599 / 8] = 1 << (599 % 8);
+    s.input[599 / 8] = 1 << (599 % 8);
+    EXPECT_EQ(selection(s, v).to_ulong(), 0b1010u);
+    s.holding.fill(0xFF);
+    s.input.fill(0xFF);
+    EXPECT_TRUE(selection(s, v).all());
+}
+
+TEST(MqttSettings, SettingsOfTheOldLayoutAreDiscarded) {
+    // The layout before the address space grew to 600: 32 + 64 selection bytes. Stored by an older
+    // firmware under the same key, they must not be read as the new layout - the defaults apply.
+    struct OldSettings {
+        std::array<char, 64> host{};
+        std::array<char, 32> user{};
+        std::array<char, 64> password{};
+        std::array<char, rtos::net::mqtt_max_base> base{};
+        std::array<std::uint8_t, 32> holding{};
+        std::array<std::uint8_t, 64> input{};
+        std::uint16_t port = 1883;
+        std::uint16_t interval_ms = 100;
+        bool enabled = false;
+        std::uint8_t reserved = 0;
+    };
+    static_assert(sizeof(OldSettings) != sizeof(Settings));
+    using Flash = test::Nor<8192, 2, 16>;
+    Flash flash;
+    {
+        rtos::storage::Nvs<Flash> nvs{flash};
+        nvs.mount();
+        OldSettings old;
+        old.enabled = true;
+        old.holding.fill(0xFF);
+        (void)assign(old.host, "old.broker");
+        constexpr rtos::storage::NvsKey<OldSettings> old_key{settings_name};
+        ASSERT_EQ(nvs.set(old_key, old), rtos::storage::NvsStatus::Ok);
+    }
+    static constexpr Settings fallback = [] {
+        Settings s;
+        (void)assign(s.base, "fcu");
+        return s;
+    }();
+    constexpr rtos::storage::NvsKey<Settings> key{settings_name, fallback};
+    rtos::storage::Nvs<Flash> nvs{flash};
+    nvs.mount();
+    EXPECT_EQ(nvs.get(key), fallback);
+    Settings stored = broker();
+    stored.holding[599 / 8] = 0x80;
+    ASSERT_EQ(nvs.set(key, stored), rtos::storage::NvsStatus::Ok);  // the new layout replaces the old
+    EXPECT_EQ(nvs.get(key), stored);
 }
 
 TEST(MqttVariables, NamesTypesAndAccessOfTheRegisterMap) {

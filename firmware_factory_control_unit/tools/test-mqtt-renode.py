@@ -140,12 +140,15 @@ try:
     broker.send("fcu/set/Valve1", "1")
     check("set: the change is published", broker.wait_for("fcu/value/Valve1", '{"value":1', 10), broker.published)
     page = registers(0, 300, 0, 300)
-    check("registers: a page holds the table, Valve1 written", isinstance(page, tuple) and len(page[2]) == page[1]
-          and len(page[5]) == page[4] and page[2][VALVE1] == 1, page)
+    check("registers: a page of each table (at most 300), Valve1 written", isinstance(page, tuple)
+          and len(page[2]) == min(300, page[1]) and len(page[5]) == min(300, page[4]) and page[2][VALVE1] == 1, page)
     if isinstance(page, tuple):
-        tail = registers(VALVE1, 300, page[4] - 2, 300)  # from Valve1; the last two input registers
-        check("registers: a page from a start to the end", isinstance(tail, tuple) and tail[0] == VALVE1 and tail[2][0] == 1
-              and tail[2] == page[2][VALVE1:] and len(tail[5]) == 2, tail)
+        tail = registers(page[1] - 3, 300, page[4] - 2, 300)  # the last three holding, the last two input registers
+        check("registers: a page from a start to the end", isinstance(tail, tuple) and tail[0] == page[1] - 3
+              and len(tail[2]) == 3 and len(tail[5]) == 2, tail)
+        second = registers(VALVE1, 300, 0, 0)
+        check("registers: from a start, the values of the first page", isinstance(second, tuple) and second[2][0] == 1
+              and second[2][:280 - VALVE1] == page[2][VALVE1:280] and second[5] == [], second if not isinstance(second, tuple) else second[:2])
         check("registers: a start beyond the table is refused", registers(page[1] + 1, 1, 0, 0) == 4, page[1])
         check("registers: more than a page is refused", registers(0, 301, 0, 0) == 4)
     broker.send("fcu/get/FwVersionMajor", "")

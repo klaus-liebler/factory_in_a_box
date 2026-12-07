@@ -122,9 +122,10 @@ describe("FCU library: command registers", () => {
 	it("binds the schema's command registers (kind command), and they are no I/O variables", () => {
 		expect(COMMAND_VARS.map((c) => [c.name, c.register, c.type])).toEqual([
 			["__Stepper1StartHoming", 69, "UINT"], ["__Stepper2StartHoming", 70, "UINT"], ["__Ws2812Ch1Pixel", 102, "UDINT"],
-			["__Ws2812Ch2Pixel", 104, "UDINT"], ["__RoArmMissionControl", 110, "INT"], ["__MalibottiMissionControl", 111, "INT"], ["__WtCommand", 405, "UINT"]]);
+			["__Ws2812Ch2Pixel", 104, "UDINT"], ["__RoArmMissionControl", 110, "INT"], ["__MalibottiMissionControl", 111, "INT"],
+			["__Fu20BopCmd", 303, "INT"], ["__Fu20ConnMacro", 360, "INT"], ["__Fu20AppMacro", 361, "INT"], ["__WtCommand", 405, "UINT"]]);
 		const commands = ioBindings().filter((b) => b.kind === "command");
-		expect(commands.map((b) => b.register)).toEqual([69, 70, 102, 104, 110, 111, 405]);
+		expect(commands.map((b) => b.register)).toEqual([69, 70, 102, 104, 110, 111, 303, 360, 361, 405]);
 	});
 
 	it("FCU_StepperHome: the start reaches the register once, the answer 0 is Done", () => {

@@ -184,6 +184,51 @@ constexpr const ParamDef& param_def(std::size_t i) noexcept {
     return i < param_table.size() ? param_table[i] : param_table_tail[i - param_table.size()];
 }
 
+/// Die Parameter, wie sie im Flash liegen (NVS-Schlüssel "fu20.params", fu20.cpp): die Registerwerte in
+/// Registerreihenfolge und eine Kennung der Tabelle. Ändert eine neue Firmware die Tabelle (andere
+/// Parameter, Reihenfolge oder Skalierung), passt die Kennung nicht mehr: die gespeicherten Werte
+/// werden verworfen statt falsch zugeordnet (eine andere Parameterzahl verwirft schon die NVS).
+struct StoredParams {
+    std::uint16_t layout = 0;  ///< 0: nichts gespeichert
+    std::array<std::uint16_t, param_count> values{};
+    friend constexpr bool operator==(const StoredParams&, const StoredParams&) = default;
+};
+
+/// Kennung der Parametertabelle: FNV-1a über Nummer, Nachkommastellen und Vorzeichen, nie 0.
+consteval std::uint16_t params_layout() {
+    std::uint32_t h = 2166136261u;
+    const auto mix = [&h](std::uint32_t byte) { h = (h ^ (byte & 0xFFu)) * 16777619u; };
+    for (std::size_t i = 0; i < param_count; ++i) {
+        const ParamDef& d = param_def(i);
+        mix(d.number), mix(d.number >> 8), mix(d.decimals), mix(d.is_signed ? 1 : 0);
+    }
+    const auto folded = static_cast<std::uint16_t>(h ^ (h >> 16));
+    return folded == 0 ? 1 : folded;
+}
+
+/// Verzögertes Speichern: erst wenn sich die Parameter delay_ms lang nicht mehr geändert haben (das MOP
+/// verstellt P1040 in schneller Folge, jedes Speichern kostet Flash).
+class SaveDelay {
+public:
+    static constexpr std::uint32_t delay_ms = 2000;
+
+    void changed(std::uint32_t now_ms) noexcept {
+        pending_ = true;
+        last_ms_ = now_ms;
+    }
+    /// True einmal, sobald delay_ms seit der letzten Änderung vergangen sind.
+    [[nodiscard]] bool due(std::uint32_t now_ms) noexcept {
+        if (!pending_ || now_ms - last_ms_ < delay_ms) return false;
+        pending_ = false;
+        return true;
+    }
+    [[nodiscard]] bool pending() const noexcept { return pending_; }
+
+private:
+    bool pending_ = false;
+    std::uint32_t last_ms_ = 0;
+};
+
 /// Makros (Auswahl wie im Web-Simulator, src/.../fu20/params.js CONN_MACROS / APP_MACROS).
 struct MacroSet {
     std::uint16_t number;
@@ -241,15 +286,21 @@ public:
         return nullptr;
     }
 
-    /// Einen Parameter setzen, Regeln wie im Web-Simulator (model.js Drive.set).
-    ParamError set(const ParamDef& d, float v) noexcept {
-        Params& p = model.p;
+    /// Wert und Auswahlliste: ParamError::None, NotInList oder Range.
+    [[nodiscard]] static ParamError check(const ParamDef& d, float v) noexcept {
         if (d.list[0] != -1) {
             bool found = false;
             for (const auto x : d.list) found = found || (x >= 0 && static_cast<float>(x) == v);
             if (!found) return ParamError::NotInList;
         }
         if (v < d.min - 1e-4f || v > d.max + 1e-4f) return ParamError::Range;
+        return ParamError::None;
+    }
+
+    /// Einen Parameter setzen, Regeln wie im Web-Simulator (model.js Drive.set).
+    ParamError set(const ParamDef& d, float v) noexcept {
+        Params& p = model.p;
+        if (const ParamError e = check(d, v); e != ParamError::None) return e;
         if (d.offline && p.P0010 != 1) return ParamError::NeedsSetup;
         if (d.offline && model.pulses) return ParamError::NeedsStandstill;
         if (d.number == 10 && v != 0 && model.pulses) return ParamError::NeedsStandstill;
@@ -419,6 +470,26 @@ public:
         const float rated = std::max(1.0f, model.p.P0311);
         const float duty = n > 0 ? n / rated * static_cast<float>(std::min<std::uint16_t>(hold[hold::pwm_at_rated], 1000)) : 0.0f;
         return static_cast<std::uint16_t>(std::clamp(std::round(duty), 0.0f, 1000.0f));
+    }
+
+    /// Die Parameter zum Speichern im Flash.
+    [[nodiscard]] StoredParams stored() const noexcept {
+        StoredParams out{.layout = params_layout()};
+        for (std::size_t i = 0; i < param_count; ++i) out.values[i] = to_register(param_def(i), get(model.p, param_def(i)));
+        return out;
+    }
+
+    /// Gespeicherte Parameter übernehmen (beim Start, vor dem ersten cycle()). False: nichts oder eine
+    /// andere Parametertabelle gespeichert - die Werkseinstellung bleibt. Ein einzelner Wert außerhalb
+    /// von Bereich oder Auswahlliste bleibt auf Werkseinstellung; das zählt nicht als Änderung.
+    bool restore(const StoredParams& s) noexcept {
+        if (s.layout != params_layout()) return false;
+        for (std::size_t i = 0; i < param_count; ++i) {
+            const ParamDef& d = param_def(i);
+            const float v = from_register(d, s.values[i]);
+            if (check(d, v) == ParamError::None) put(model.p, d, v);
+        }
+        return true;
     }
 
     /// Haben sich Parameter geändert (für das Speichern im Flash)? Setzt das Merkmal zurück.

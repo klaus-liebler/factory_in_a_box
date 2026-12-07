@@ -1,6 +1,6 @@
 // MQTT (docs/mqtt.md): the register map as topics of a broker. Values are published when they change -
 // which ones is chosen on the web page "MQTT" -, written with <base>/set and read with <base>/get.
-// The settings lie in the flash (rtos::storage::Nvs, two sectors below the web accounts).
+// The settings lie in the flash (settings_store.hpp: rtos::storage::Nvs, two sectors below the web accounts).
 #pragma once
 
 #include <cstdint>

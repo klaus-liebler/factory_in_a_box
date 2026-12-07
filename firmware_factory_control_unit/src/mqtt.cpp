@@ -9,11 +9,10 @@
 #include "board/chip.hpp"
 #include "board/fcu.hpp"
 #include "device_ids.hh"
-#include "mcu.h"  // the revision's MCU: its flash_program.hpp
 #include "mqtt_settings.hpp"
 #include "mqtt_variables.hpp"
 #include "network.hpp"
-#include "rtos/storage/nvs.hpp"
+#include "settings_store.hpp"
 #include "system.hpp"
 
 namespace fcu::mqtt {
@@ -22,13 +21,7 @@ namespace {
 namespace rn = rtos::net;
 namespace ws = WsProtocol::mqtt;
 
-// ---- settings in the flash ----------------------------------------------------------------------------
-// Two sectors right below the web accounts (auth.cpp), which have two below the PLC's slots;
-// FLASH_DATA_START in CMakeLists.txt keeps the image out of all of them.
-constexpr std::uintptr_t nvs_base = 0x081C'0000 - 4 * board::chip::flash::sector_bytes;
-using NvsFlash = board::chip::flash::Region<nvs_base, 2 * board::chip::flash::sector_bytes, board::sysclk_hz>;
-NvsFlash nvs_flash;
-rtos::storage::Nvs<NvsFlash> nvs{nvs_flash};  // init(): network thread; afterwards the log thread's
+// ---- settings in the flash (settings_store.hpp) --------------------------------------------------------
 
 consteval Settings default_settings() {
     Settings s;
@@ -125,8 +118,7 @@ Service instance;
 }  // namespace
 
 void init() noexcept {
-    nvs.mount();
-    settings = nvs.get(settings_key);
+    settings = fcu::settings::get(settings_key);
     apply();
 }
 
@@ -153,10 +145,7 @@ void store_pending_changes() noexcept {
         const Kernel::Lock lock;
         copy = staged;
     }
-    flash_lock.take();
-    const bool ok = nvs.set(settings_key, copy) == rtos::storage::NvsStatus::Ok;
-    flash_lock.give();
-    if (ok) {
+    if (fcu::settings::set(settings_key, copy)) {
         RTOS_LOG_INFO("mqtt: settings saved");
     } else {
         RTOS_LOG_ERROR("mqtt: settings could not be written to the flash");

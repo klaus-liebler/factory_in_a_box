@@ -3,10 +3,12 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <span>
 
 #include "fu20/fu20_device.hpp"
+#include "settings_store.hpp"
 #include "system.hpp"
 
 namespace fcu::fu20 {
@@ -29,11 +31,18 @@ std::array<std::uint16_t, input::count> in_now{};
 std::uint32_t last_ms = 0;
 bool started = false;
 
+// ---- Parameter im Flash (settings_store.hpp) -----------------------------------------------------------
+constexpr rtos::storage::NvsKey<StoredParams> params_key{"fu20.params"};  // Vorgabe: layout 0, nichts gespeichert
+SaveDelay save_delay;               // I/O-Thread
+StoredParams staged;                // die Kopie, die der Log-Thread schreibt: unter dem Kernel-Lock
+std::atomic<bool> save_pending{false};
+
 }  // namespace
 
 void setup() noexcept {
-    // TODO(HonorKL): Parameter aus dem NVS laden (Schlüssel "fu20.params", siehe mqtt.cpp) und in
-    // device.model.p übernehmen; take_changed() in cycle() zeigt, wann gespeichert werden muss.
+    if (device.restore(settings::get(params_key))) {
+        RTOS_LOG_INFO("fu20: parameters loaded");
+    }
 }
 
 void cycle(std::uint32_t now) noexcept {
@@ -57,7 +66,31 @@ void cycle(std::uint32_t now) noexcept {
         rm::set_conveyor_pwm(registers, duty);
     }
     if (device.take_changed()) {
-        // TODO(HonorKL): Parameter verzögert (z. B. 2 s nach der letzten Änderung) im NVS speichern.
+        save_delay.changed(now);
+    }
+    if (save_delay.due(now)) {
+        const StoredParams params = device.stored();
+        {
+            const Kernel::Lock lock;
+            staged = params;
+        }
+        save_pending = true;  // der Log-Thread schreibt (store_pending_changes)
+    }
+}
+
+void store_pending_changes() noexcept {
+    if (!save_pending.exchange(false)) {
+        return;
+    }
+    static StoredParams copy;
+    {
+        const Kernel::Lock lock;
+        copy = staged;
+    }
+    if (settings::set(params_key, copy)) {
+        RTOS_LOG_INFO("fu20: parameters saved");
+    } else {
+        RTOS_LOG_ERROR("fu20: parameters could not be written to the flash");
     }
 }
 

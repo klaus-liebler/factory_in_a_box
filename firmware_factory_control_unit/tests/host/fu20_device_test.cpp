@@ -8,6 +8,9 @@
 #include <array>
 #include <cstdint>
 
+#include "nor_flash.hpp"
+#include "rtos/storage/nvs.hpp"
+
 namespace {
 
 using namespace fcu::fu20;
@@ -204,6 +207,118 @@ TEST(Fu20Device, ReverseRunsTheConveyorNot) {
     r.run(3.0f);
     EXPECT_LT(static_cast<std::int16_t>(r.in[input::r0021]), -2900);
     EXPECT_EQ(r.pwm, 0);
+}
+
+// ---- Parameter im Flash (fu20.cpp: NVS-Schlüssel "fu20.params") ------------------------------------
+
+TEST(Fu20Params, StoredParametersComeBackAfterARestart) {
+    Rig r;
+    r.h[r.reg(1120)] = 250;   // 2,5 s
+    r.h[r.reg(1040)] = static_cast<std::uint16_t>(-1500);  // -15 Hz
+    r.h[r.reg(700)] = 5;
+    r.run(0.05f);
+    const StoredParams saved = r.dev.stored();
+    EXPECT_NE(saved.layout, 0);
+
+    Device fresh;
+    EXPECT_TRUE(fresh.restore(saved));
+    EXPECT_FALSE(fresh.take_changed());  // geladen ist nicht geändert: kein erneutes Speichern
+    EXPECT_FLOAT_EQ(fresh.model.p.P1120, 2.5f);
+    EXPECT_FLOAT_EQ(fresh.model.p.P1040, -15.0f);
+    EXPECT_EQ(fresh.model.p.P0700, 5);
+    EXPECT_EQ(fresh.stored(), saved);
+    // die geladenen Werte stehen nach dem ersten Zyklus in den Registern
+    std::array<std::uint16_t, hold::count> h{};
+    std::array<std::uint16_t, input::count> in{};
+    (void)fresh.cycle(h, in, 0.05f, 50);
+    EXPECT_EQ(h[r.reg(1120)], 250);
+}
+
+TEST(Fu20Params, NothingOrAnotherTableKeepsTheFactorySettings) {
+    Device d;
+    EXPECT_FALSE(d.restore(StoredParams{}));  // die NVS-Vorgabe: nichts gespeichert
+    StoredParams other = d.stored();
+    other.layout = static_cast<std::uint16_t>(other.layout + 1);  // eine andere Parametertabelle
+    other.values.fill(0);
+    EXPECT_FALSE(d.restore(other));
+    EXPECT_EQ(d.stored(), Device{}.stored());
+}
+
+TEST(Fu20Params, AnInvalidStoredValueStaysAtTheFactorySetting) {
+    Rig r;
+    StoredParams s = r.dev.stored();
+    s.values[r.reg(1120) - hold::params] = 65535;  // 655,35 s > 650 s
+    s.values[r.reg(700) - hold::params] = 4;        // nicht in der Auswahlliste {1, 2, 5}
+    s.values[r.reg(1082) - hold::params] = 6000;    // 60 Hz: gültig
+    Device d;
+    EXPECT_TRUE(d.restore(s));
+    EXPECT_FLOAT_EQ(d.model.p.P1120, Params{}.P1120);
+    EXPECT_EQ(d.model.p.P0700, Params{}.P0700);
+    EXPECT_FLOAT_EQ(d.model.p.P1082, 60.0f);
+}
+
+TEST(Fu20Params, SavedTwoSecondsAfterTheLastChange) {
+    SaveDelay delay;
+    EXPECT_FALSE(delay.due(10'000));  // nichts geändert
+    delay.changed(1000);
+    EXPECT_FALSE(delay.due(2999));
+    delay.changed(2500);              // MOP: noch eine Änderung, die Frist beginnt neu
+    EXPECT_FALSE(delay.due(4000));
+    EXPECT_TRUE(delay.due(4500));
+    EXPECT_FALSE(delay.due(4550));    // einmal
+    delay.changed(0xFFFF'FF00u);       // über den Überlauf der Millisekunden hinweg
+    EXPECT_FALSE(delay.due(0x0000'0100u));
+    EXPECT_TRUE(delay.due(0x0000'0700u));
+}
+
+TEST(Fu20Params, MopChangesAreSavedOnceAfterTheyStop) {
+    Rig r;
+    r.h[r.reg(700)] = 1;
+    r.h[r.reg(1000)] = 1;
+    r.run(0.05f);
+    (void)r.dev.take_changed();
+    SaveDelay delay;
+    int saves = 0;
+    for (int i = 0; i < 10; ++i) {  // 10 x MOP +0,1 Hz im Abstand von 100 ms
+        r.cmd(BopCommand::MopUp);
+        r.run(0.05f);
+        if (r.dev.take_changed()) delay.changed(r.now);
+        saves += delay.due(r.now);
+    }
+    for (int i = 0; i < 60; ++i) {  // 3 s nichts
+        r.run(0.05f);
+        if (r.dev.take_changed()) delay.changed(r.now);
+        saves += delay.due(r.now);
+    }
+    EXPECT_EQ(saves, 1);
+}
+
+TEST(Fu20Params, TheFlashRecordSurvivesAndAnOldOneIsDiscarded) {
+    using Flash = test::Nor<8192, 2, 16>;
+    constexpr rtos::storage::NvsKey<StoredParams> key{"fu20.params"};
+    Flash flash;
+    Rig r;
+    r.h[r.reg(1121)] = 300;
+    r.run(0.05f);
+    {
+        rtos::storage::Nvs<Flash> nvs{flash};
+        nvs.mount();
+        EXPECT_EQ(nvs.get(key), StoredParams{});  // leer: die Vorgabe
+        ASSERT_EQ(nvs.set(key, r.dev.stored()), rtos::storage::NvsStatus::Ok);
+    }
+    rtos::storage::Nvs<Flash> again{flash};
+    again.mount();
+    Device d;
+    EXPECT_TRUE(d.restore(again.get(key)));
+    EXPECT_FLOAT_EQ(d.model.p.P1121, 3.0f);
+    // ein Datensatz einer Firmware mit weniger Parametern (andere Größe) zählt als nicht vorhanden
+    struct Fewer {
+        std::uint16_t layout;
+        std::array<std::uint16_t, param_count - 1> values;
+    };
+    constexpr rtos::storage::NvsKey<Fewer> fewer{"fu20.params"};
+    ASSERT_EQ(again.set(fewer, Fewer{.layout = params_layout(), .values = {}}), rtos::storage::NvsStatus::Ok);
+    EXPECT_EQ(again.get(key), StoredParams{});
 }
 
 }  // namespace

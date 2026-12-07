@@ -8,9 +8,12 @@
 
 namespace fcu::fu20 {
 
-/// Parameter aus dem Flash laden (I/O-Thread, vor dem ersten cycle()).
+/// Parameter aus dem Flash laden (I/O-Thread, vor dem ersten cycle(); settings::mount() ist gelaufen).
 void setup() noexcept;
-/// Ein I/O-Zyklus: Registerabbild lesen, Modell rechnen, Istwerte und ConveyorPwm schreiben.
+/// Ein I/O-Zyklus: Registerabbild lesen, Modell rechnen, Istwerte und ConveyorPwm schreiben. Geänderte
+/// Parameter gehen 2 s nach der letzten Änderung an den Log-Thread (store_pending_changes()).
 void cycle(std::uint32_t now) noexcept;
+/// Log-Thread: schreibt die Parameter, wenn sie zum Speichern anstehen (blockiert, solange der Flash löscht).
+void store_pending_changes() noexcept;
 
 }  // namespace fcu::fu20

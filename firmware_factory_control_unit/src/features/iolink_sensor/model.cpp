@@ -131,7 +131,11 @@ constexpr std::string_view product_text = "Reflexions-Lichtschranke, Polfilter, 
 constexpr std::string_view hw_rev = "B1"sv;
 constexpr std::string_view fw_rev = "V1.2.0"sv;
 
-std::string_view tag_view(const Tag& t) noexcept { return {t.data(), ::strnlen(t.data(), t.size() - 1)}; }
+// Up to the first NUL, at most size() - 1 characters (std::find: newlib declares no strnlen in strict C++).
+std::string_view tag_view(const Tag& t) noexcept {
+    const char* end = std::find(t.data(), t.data() + t.size() - 1, '\0');
+    return {t.data(), static_cast<std::size_t>(end - t.data())};
+}
 
 std::uint64_t big_from(std::span<const std::uint8_t> b) noexcept {
     std::uint64_t n = 0;

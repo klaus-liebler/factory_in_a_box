@@ -3,9 +3,11 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <span>
 
 #include "iolink_sensor/model.hpp"
+#include "settings_store.hpp"
 #include "system.hpp"
 
 namespace fcu::iolink_sensor {
@@ -17,6 +19,33 @@ namespace ir = register_map::input;
 
 Sensor sensor;
 std::uint32_t last_ms = 0;
+
+// ---- non-volatile memory (settings_store.hpp): saved once nothing changed for save_delay_ms (teach, knob
+//      and parameter writes come in quick succession, every save costs flash); static, not on the stack
+constexpr rtos::storage::NvsKey<Stored> stored_key{"iolsens.params"};  // default: layout 0, nothing stored
+constexpr std::uint32_t save_delay_ms = 2000;
+Stored now_state{}, last_state{};  // I/O thread
+bool save_waiting = false;         // I/O thread
+std::uint32_t changed_ms = 0;      // I/O thread
+Stored staged{};                   // the copy the log thread writes: under the kernel lock
+std::atomic<bool> save_pending{false};
+
+void persist(std::uint32_t now) noexcept {
+    sensor.stored(now_state);
+    if (!(now_state == last_state)) {
+        last_state = now_state;
+        changed_ms = now;
+        save_waiting = true;
+    }
+    if (save_waiting && now - changed_ms >= save_delay_ms) {
+        save_waiting = false;
+        {
+            const Kernel::Lock lock;
+            staged = last_state;
+        }
+        save_pending = true;  // the log thread writes (store_pending_changes)
+    }
+}
 
 /// The longest step at once: after a stall of the I/O thread the model does not catch up for seconds.
 constexpr std::uint32_t max_step_ms = 200;
@@ -277,14 +306,19 @@ void show() noexcept {
     rm::set_iol_serial(registers, static_cast<std::uint16_t>(sensor.serial() % 10000u));
     rm::set_iol_belt_speed(registers, static_cast<std::uint16_t>(sensor.belt_speed() * 1000.0f + 0.5f));
 
-    // light barrier 1 from the simulation: in DI mode pin 4 (Q1), in IO-Link mode pin 2 (pin 4 carries
-    // the communication)
+    // light barrier 1 from Q1 of the simulated sensor (Lightbarrier1 = 1: interrupted). DI mode: pin 4 at
+    // the FCU's NPN input, 1 when the pin is at 0 V (push-pull from the factory, light switching: the free
+    // beam drives 24 V). IO-Link mode: the master passes on the process data bit Q1 the same way (Q1 active
+    // = beam free with light switching); without communication, or with the device unpowered, the input
+    // reads 0 like an open NPN input.
     if (rm::iol_lightbarrier1_source(registers) == 1) {
-        bool low = false;
-        if (sensor.powered()) {
-            low = port.mode == 1 ? pin_low(sensor.q1(), p.out_type) : pin_low(sensor.ql2(), p.out_type2);
+        bool interrupted = false;
+        if (port.mode == 1 && sensor.powered()) {
+            interrupted = pin_low(sensor.q1(), p.out_type);
+        } else if (port.mode == 3 && sensor.comm_ok()) {
+            interrupted = !sensor.q1();
         }
-        rm::set_lightbarrier1(registers, low ? 1 : 0);
+        rm::set_lightbarrier1(registers, interrupted ? 1 : 0);
     }
 }
 
@@ -292,6 +326,10 @@ void show() noexcept {
 
 void setup() noexcept {
     sensor.reset(0x5EED0000u ^ kernel.now());
+    if (sensor.restore(settings::get(stored_key))) {
+        RTOS_LOG_INFO("iolink_sensor: parameters loaded");
+    }
+    sensor.stored(last_state);  // loaded or from the factory: nothing to save yet
     last_ms = kernel.now();
     rm::set_iol_scene_speed_source(registers, 0);
     rm::set_iol_scene_speed(registers, 60);
@@ -305,7 +343,7 @@ void setup() noexcept {
     rm::set_iol_scene_faults(registers, 0);
     rm::set_iol_scene_action(registers, 0);
     rm::set_iol_scene_run(registers, 1);
-    rm::set_iol_lightbarrier1_source(registers, 0);
+    rm::set_iol_lightbarrier1_source(registers, 1);  // Klaus 7.12.: Q1 replaces light barrier 1
     rm::set_iol_local_ui(registers, 2);
     rm::set_iol_isdu_control(registers, 0);
     rm::set_iol_system_command(registers, 0);
@@ -324,6 +362,23 @@ void cycle(std::uint32_t now) noexcept {
     sensor.step_ms(std::min(now - last_ms, max_step_ms));
     last_ms = now;
     show();
+    persist(now);
+}
+
+void store_pending_changes() noexcept {
+    if (!save_pending.exchange(false)) {
+        return;
+    }
+    static Stored copy;
+    {
+        const Kernel::Lock lock;
+        copy = staged;
+    }
+    if (settings::set(stored_key, copy)) {
+        RTOS_LOG_INFO("iolink_sensor: parameters saved");
+    } else {
+        RTOS_LOG_ERROR("iolink_sensor: parameters could not be written to the flash");
+    }
 }
 
 }  // namespace fcu::iolink_sensor

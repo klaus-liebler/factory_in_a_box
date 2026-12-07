@@ -74,14 +74,34 @@ Längere Parameter als 32 Byte (Vendor Text, Product Text) liefert das Postfach 
 
 ## Lichtschranke 1 ersetzen
 
-Mit `IolLightbarrier1Source` = 1 (Holding 572) schreibt die Simulation das Register `Lightbarrier1` (Input 180)
-statt des realen Eingangs, so als wäre die RL-16 IOL an den NPN-Eingang der FCU angeschlossen: im DI-Betrieb
-zählt Pin 4 (Q1, Ausgangsschaltung Index 91), im IO-Link-Betrieb Pin 2 (Index 92/121). Der FCU-Eingang meldet 1,
-wenn der Pin auf 0 V liegt: NPN schaltet aktiv nach 0 V, Gegentakt (Werkseinstellung) liegt inaktiv auf 0 V,
-PNP zieht den Eingang nie nach 0 V. Mit Werkseinstellung meldet die FCU deshalb den freien Strahl als
-„unterbrochen“ – die Verdrahtungsübung besteht darin, Ausgangsschaltung und Logik passend einzustellen.
-Mit 0 (Voreinstellung) bleibt der reale Eingang; ein reales Objekt an Lichtschranke 1 unterbricht dann
-auch den simulierten Strahl.
+Die RL-16 IOL sitzt wie die reale Lichtschranke 1 am zweiten Aufhänger (Sortierbrücke) und erkennt die Teile
+kurz bevor sie in den Schacht fallen (Strahl bei x = 0,304 m im Fabrikmodell, Bandende 0,38 m).
+
+Mit `IolLightbarrier1Source` = 1 (Holding 572, Voreinstellung) ersetzt Q1 der simulierten RL-16 IOL die
+Lichtschranke 1: die Simulation schreibt das Register `Lightbarrier1` (Input 180, 1 = unterbrochen) statt des
+realen Eingangs.
+
+- **DI-Betrieb** (Port-Modus 1): Pin 4 (Q1) liegt am NPN-Eingang der FCU, der 1 meldet, wenn der Pin auf 0 V
+  liegt. Ab Werk (Gegentakt, hellschaltend) liefert der freie Strahl 24 V, ein Teil im Strahl 0 V: passt.
+  NPN schaltet aktiv nach 0 V und meldet deshalb hellschaltend den freien Strahl als „unterbrochen“, PNP zieht
+  den Eingang nie nach 0 V – die Verdrahtungsübung besteht darin, Ausgangsschaltung (Index 91) und Logik
+  passend einzustellen.
+- **IO-Link-Betrieb** (Port-Modus 3, Voreinstellung): der Master gibt das Prozessdatenbit Q1 weiter, ebenso
+  gewertet (Q1 aktiv = Strahl frei bei hellschaltend). Ohne Kommunikation (Port-Fehler, Kabelbruch,
+  falsches Gerät) meldet der Eingang 0 wie ein offener NPN-Eingang.
+- Port aus (Modus 0): 0.
+
+Mit 0 bleibt der reale Eingang; ein reales Objekt an Lichtschranke 1 unterbricht dann auch den simulierten
+Strahl.
+
+## Neustart der FCU
+
+Wie beim realen Gerät überstehen die Einstellungen einen Neustart: die Parameter des Sensors (auch Teach-Werte
+und Tags), Seriennummer und Gerätetyp, die Stellung des Drehschalters sowie Port-Konfiguration und
+Data-Storage-Kopie des Masters. Sie liegen im gemeinsamen Einstellungsspeicher (`src/settings_store.hpp`,
+NVS-Schlüssel `iolsens.params`) und werden 2 s nach der letzten Änderung vom Log-Thread geschrieben. Eine
+Firmware mit anderem Parameterlayout verwirft den Datensatz (Werkseinstellung). Die Szene (Band, Objekte,
+Verschmutzung, Fehler) und die Quelle von Lichtschranke 1 beginnen nach jedem Start mit der Voreinstellung.
 
 ## Übungen (Auswahl)
 

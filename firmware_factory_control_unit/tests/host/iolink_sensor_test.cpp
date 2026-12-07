@@ -230,7 +230,7 @@ TEST(IoLinkSensor, PulseTimer) {
     ASSERT_EQ(write_u8(s, 61, 1, 1), il::isdu_error::ok);
     ASSERT_EQ(write_u8(s, 1085, 0, 4), il::isdu_error::ok);
     ASSERT_EQ(write_u16(s, 1087, 0, 20), il::isdu_error::ok);
-    s.step_ms(5000);
+    s.step_ms(9000);  // the first object needs about 4.5 s from the belt start to the beam
     EXPECT_GE(s.switch_count(), 3u);
 }
 
@@ -255,4 +255,63 @@ TEST(IoLinkSensor, EvalSscHysteresis) {
     EXPECT_FALSE(il::eval_ssc(5300, 6000, 0, 1, 0, true));
     EXPECT_TRUE(il::eval_ssc(5000, 4000, 8000, 2, 0, false));  // window
     EXPECT_FALSE(il::eval_ssc(9000, 4000, 8000, 2, 0, false));
+}
+
+// ---- non-volatile memory (Stored, NVS key "iolsens.params" in iolink_sensor.cpp)
+
+TEST(IoLinkSensorStored, RestartKeepsParametersIdentityAndPort) {
+    auto s = quiet_sensor();
+    ASSERT_EQ(write_u16(s, 60, 1, 5000), il::isdu_error::ok);
+    ASSERT_EQ(write_u8(s, 91, 0, 2), il::isdu_error::ok);  // Q1 NPN
+    s.set_knob(1);
+    s.set_port(3, 2, 1);  // identical: serial number checked
+    s.step_ms(1000);      // data storage upload
+    static il::Stored saved;
+    s.stored(saved);
+    EXPECT_EQ(saved.layout, il::stored_layout());
+
+    il::Sensor after(999);  // the FCU restarts: another seed, another serial number from the factory
+    ASSERT_NE(after.serial(), s.serial());
+    ASSERT_TRUE(after.restore(saved));
+    after.scene().objects_mode = 0;
+    after.scene().run = false;
+    after.step_ms(500);
+    EXPECT_EQ(after.params().sp1, 5000);
+    EXPECT_EQ(after.params().out_type, 2);
+    EXPECT_EQ(after.knob(), 1);
+    EXPECT_EQ(after.serial(), s.serial());
+    EXPECT_EQ(after.port().validation, 2);
+    EXPECT_EQ(after.port().state, il::PortState::operate);  // same serial: the validation passes
+    EXPECT_TRUE(after.port().ds_valid);
+    EXPECT_EQ(after.port().ds.sp1, 5000);
+    static il::Stored again;
+    after.stored(again);
+    EXPECT_TRUE(again == saved);  // nothing changed: nothing to save
+}
+
+TEST(IoLinkSensorStored, NothingOrOtherLayoutKeepsFactorySettings) {
+    il::Sensor s(5);
+    const std::uint16_t sp1 = s.params().sp1;
+    EXPECT_FALSE(s.restore(il::Stored{}));  // the NVS default: layout 0
+    static il::Stored other;
+    s.stored(other);
+    other.layout = static_cast<std::uint16_t>(other.layout + 1);
+    other.params[0] = 0x12;
+    EXPECT_FALSE(s.restore(other));
+    s.stored(other);
+    other.knob = 7;  // out of range
+    EXPECT_FALSE(s.restore(other));
+    EXPECT_EQ(s.params().sp1, sp1);
+}
+
+TEST(IoLinkSensorStored, ChangesShowInTheSnapshot) {
+    auto s = quiet_sensor();
+    static il::Stored a, b;
+    s.stored(a);
+    s.stored(b);
+    EXPECT_TRUE(a == b);
+    ASSERT_EQ(s.command(0x41), il::isdu_error::ok);  // teach SP1
+    s.step_ms(100);
+    s.stored(b);
+    EXPECT_FALSE(a == b);
 }

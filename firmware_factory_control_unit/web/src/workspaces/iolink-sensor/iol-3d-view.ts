@@ -16,7 +16,9 @@ type Mesh = Parameters<OglRenderer["createPart"]>[0];
 
 // Belt geometry (factory-data.ts, part "conveyor": x -0.161..0.391 m, top z 0.416 m); same as the firmware model
 const BELT = { x0: -0.15, x1: 0.38, zTop: 0.4165 };
-const BEAM_X = 0.13;
+// Beam: sensor mounted on the upstream face of the second hanger (sorting bridge, x 0.313..0.343 m), shortly
+// before the parts fall into the chute; same as model.hpp beam_x
+const BEAM_X = 0.304;
 // Housing (after the "16" size: narrow, high, controls on top)
 const SW = 0.016, SH = 0.05, SD = 0.036;
 const SENSOR_Y = -0.112;
@@ -261,7 +263,7 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 	const focus = (which: Focus) => {
 		const bz = BELT.zTop;
 		if (which === "sensor") Object.assign(orbit, { center: [BEAM_X, SENSOR_Y + 0.035, bz + 0.01], yaw: -2.0, pitch: 0.42, dist: 0.24 });
-		else if (which === "band") Object.assign(orbit, { center: [0.12, -0.03, bz + 0.005], yaw: -1.35, pitch: 0.5, dist: 0.5 });
+		else if (which === "band") Object.assign(orbit, { center: [0.2, -0.03, bz + 0.005], yaw: -1.35, pitch: 0.5, dist: 0.5 });
 		else if (which === "master") Object.assign(orbit, { center: [masterPos[0], masterPos[1], masterPos[2] + 0.1], yaw: -1.6, pitch: 0.35, dist: 0.32 });
 		else Object.assign(orbit, { center: [0.07, 0, 0.27], yaw: -1.15, pitch: 0.38, dist: 1.25 });
 	};

@@ -324,7 +324,7 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 					${[[0, "keine Zunahme"], [5, "langsam (5 %/min)"], [30, "schnell (30 %/min)"]].map(([v, t]) => html`<option value=${v} ?selected=${sc.dirtRate === v}>${t}</option>`)}</select>
 					<output>${Math.round((this.s?.dirt ?? 0) * 100)} %</output></label>
 				<label>Lichtschranke 1 (Reg. 180) <select @change=${(e: Event) => void this.scene(H.lightbarrier1Source, Number((e.target as HTMLSelectElement).value))}>
-					<option value="0" ?selected=${!sc.lightbarrier1Sim}>reale Lichtschranke</option><option value="1" ?selected=${sc.lightbarrier1Sim}>RL-16 IOL (simuliert, NPN-Eingang)</option></select></label>
+					<option value="0" ?selected=${!sc.lightbarrier1Sim}>reale Lichtschranke</option><option value="1" ?selected=${sc.lightbarrier1Sim}>Q1 der RL-16 IOL (simuliert)</option></select></label>
 			</div>
 			<div class="btns">
 				<button @click=${() => void this.scene(H.sceneRun, sc.run ? 0 : 1)}>${sc.run ? "Band Stopp" : "Band Start"}</button>
@@ -382,7 +382,7 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 					<tr><td>Gesteckt</td><td>${s && s.port.state !== "nodevice" ? `Vendor ${hex(VENDOR_ID)} · Device ${hex(plugged, 6)} · S/N …${String(s.serial).padStart(4, "0")}` : "–"}</td></tr>
 					<tr><td>Data-Storage-Speicher</td><td>${s?.port.dsValid ? "vorhanden" : "leer"}</td></tr>
 					<tr><td>DI-Eingang (Pin 4)</td><td>${s?.port.state === "di" ? `${pin4} → ${pin4 === "24 V" ? "1" : "0"}` : "–"}</td></tr>
-					<tr><td>FCU Lichtschranke 1</td><td>${s?.scene.lightbarrier1Sim ? `aus der RL-16 IOL (${s.port.mode === 1 ? "Pin 4" : "Pin 2"} am NPN-Eingang)` : "reale Lichtschranke"}</td></tr>
+					<tr><td>FCU Lichtschranke 1</td><td>${s?.scene.lightbarrier1Sim ? `Q1 der RL-16 IOL (${s.port.mode === 1 ? "Pin 4 am NPN-Eingang" : "Prozessdatenbit Q1"})` : "reale Lichtschranke"}</td></tr>
 				</table></div>
 			</div>
 			<div class="box" style="margin-top:12px"><h3>Gerät tauschen (Übung)</h3>

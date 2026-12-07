@@ -12,6 +12,7 @@
 #pragma once
 
 #include <array>
+#include <type_traits>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -77,7 +78,7 @@ enum class Flash : std::uint8_t { none = 0, ok = 1, fail = 2, abort = 3, locked 
 
 // Belt geometry (factory-data.ts, part "conveyor"), in m along the belt
 inline constexpr float belt_x0 = -0.150f, belt_x1 = 0.380f;
-inline constexpr float beam_x = 0.130f;     ///< position of the beam along the belt
+inline constexpr float beam_x = 0.304f;     ///< position of the beam along the belt: upstream face of the second hanger (sorting bridge, x 0.313..0.343), shortly before the chute
 inline constexpr float beam_diam = 0.008f;  ///< light spot at the belt
 
 using Tag = std::array<char, 33>;  ///< StringT of 32 bytes, NUL terminated here
@@ -94,13 +95,17 @@ struct DsParams {
     std::uint16_t time1 = 100, time2 = 100;
     std::uint8_t pin2_cfg = 1, out_type = 3, out_type2 = 3, qor_warn = 15;
     Tag app_tag{"***"}, func_tag{"***"}, loc_tag{"***"};
+    std::uint8_t reserved = 0;  ///< fills the padding: Stored copies the struct's bytes into the flash
     bool operator==(const DsParams&) const = default;
 };
+
 /// All parameters: plus the ones outside the data storage.
 struct Params : DsParams {
     bool lock_param = false, lock_ds = false, lock_ui = false;
     std::uint8_t find_me = 0, sender_off = 0, teach_ch = 0;
 };
+static_assert(std::has_unique_object_representations_v<DsParams> && sizeof(Params) == sizeof(DsParams) + 6,
+              "no padding bytes: Stored copies and compares the structs' bytes");
 
 struct Port {
     std::uint8_t mode = 3;        ///< 0 deactivated, 1 DI, 3 IO-Link
@@ -112,6 +117,29 @@ struct Port {
     DsParams ds{};
     std::uint32_t expected_device_id = device_id, expected_serial = 0;
 };
+
+/// What survives a restart of the FCU (NVS key "iolsens.params", iolink_sensor.cpp), as on the real devices:
+/// the sensor's parameters, its identity (serial, device ID) and knob position, and the master's port
+/// configuration with its data storage copy. Plain bytes: the NVS needs a type without padding.
+/// `layout` 0 = nothing stored; another layout (other parameter structs) discards the stored values.
+struct Stored {
+    std::uint32_t serial = 0, device_id = 0, ds_device_id = 0, expected_device_id = 0, expected_serial = 0;
+    std::uint16_t layout = 0;
+    std::uint8_t knob = 2, port_mode = 3, validation = 1, ds_mode = 1, ds_valid = 0, reserved0 = 0;
+    std::array<std::uint8_t, sizeof(Params)> params{};
+    std::array<std::uint8_t, sizeof(DsParams)> ds{};
+    std::array<std::uint8_t, (4 - (sizeof(Params) + sizeof(DsParams)) % 4) % 4> reserved1{};
+    friend constexpr bool operator==(const Stored&, const Stored&) = default;
+};
+static_assert(std::has_unique_object_representations_v<Stored>, "the NVS stores the bytes as they are");
+
+/// Layout of Stored: changes with the parameter structs (FNV-1a over their sizes and a version), never 0.
+[[nodiscard]] consteval std::uint16_t stored_layout() noexcept {
+    std::uint32_t h = 2166136261u;
+    for (const std::size_t v : {std::size_t{1}, sizeof(Params), sizeof(DsParams), sizeof(Stored)}) h = (h ^ (v & 0xFFu)) * 16777619u;
+    const auto folded = static_cast<std::uint16_t>(h ^ (h >> 16));
+    return folded == 0 ? 1 : folded;
+}
 
 struct Object {
     ObjectType type = ObjectType::none;
@@ -178,6 +206,12 @@ public:
     void clear_ds() noexcept;
     void swap_device(bool other_type) noexcept;  ///< a new device from the factory
     void set_fault(int which, bool on) noexcept;  ///< 0 short circuit, 1 cable, 2 overtemperature
+
+    // ---- non-volatile memory (sensor EEPROM, master configuration)
+    void stored(Stored& out) const noexcept;  ///< into `out`: about 300 bytes, kept off the stack
+    /// After reset(): take over what was stored and start the port again. False: nothing or another layout
+    /// stored, or a value out of range - the device stays as from the factory.
+    bool restore(const Stored& s) noexcept;
 
     // ---- scene
     Scene& scene() noexcept { return scene_; }

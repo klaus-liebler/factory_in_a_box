@@ -15,6 +15,7 @@
 #include "plc.hpp"
 #include "settings_store.hpp"
 #include "fu20/fu20.hpp"
+#include "iolink_sensor/iolink_sensor.hpp"
 #include "steppers/steppers.hpp"
 #include "rtos/time.hpp"
 #include "system.hpp"
@@ -52,6 +53,7 @@ void log_main(void*) {
         fcu::auth::store_pending_changes();  // between two log passes: may block for a flash erase
         fcu::mqtt::store_pending_changes();
         fcu::fu20::store_pending_changes();
+        fcu::iolink_sensor::store_pending_changes();
         kernel.sleep(20);
     }
 }
@@ -76,7 +78,7 @@ void io_main(void*) {
     if (!supply_up) {
         RTOS_LOG_ERROR("supply unknown: starting the power consumers anyway");
     }
-    fcu::settings::mount();  // before io::setup(): fu20::setup() and later mqtt::init() read their settings
+    fcu::settings::mount();  // before io::setup(): fu20::setup(), iolink_sensor::setup() and later mqtt::init() read their settings
     fcu::io::setup(supply_up);
     fcu::net::start();
     RTOS_LOG_INFO("I/O cycle every %u ms", static_cast<unsigned>(fcu::io::cycle_ms));

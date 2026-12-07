@@ -384,6 +384,54 @@ void Sensor::request_upload() noexcept {
     if (port_.ds_mode == 1 && comm_ok()) ds_save();
 }
 
+void Sensor::stored(Stored& s) const noexcept {
+    s = Stored{};  // no padding (static_assert at Stored): all bytes defined
+    s.serial = serial_;
+    s.device_id = dev_id_;
+    s.ds_device_id = port_.ds_device_id;
+    s.expected_device_id = port_.expected_device_id;
+    s.expected_serial = port_.expected_serial;
+    s.layout = stored_layout();
+    s.knob = knob_;
+    s.port_mode = port_.mode;
+    s.validation = port_.validation;
+    s.ds_mode = port_.ds_mode;
+    s.ds_valid = port_.ds_valid ? 1 : 0;
+    // the structs as bytes (they have no padding, static_assert at Params)
+    std::memcpy(s.params.data(), &p_, sizeof p_);
+    std::memcpy(s.ds.data(), &port_.ds, sizeof port_.ds);
+}
+
+bool Sensor::restore(const Stored& s) noexcept {
+    if (s.layout != stored_layout()) return false;
+    // ParamAccess checks ranges for ISDU writes; here the bytes come from this firmware's own stored()
+    if (s.knob > 2 || (s.port_mode != 0 && s.port_mode != 1 && s.port_mode != 3) || s.validation > 2 || s.ds_mode > 2 ||
+        (s.device_id != device_id && s.device_id != device_id_alt)) {
+        return false;
+    }
+    Params p{};
+    std::memcpy(&p, s.params.data(), sizeof p);
+    DsParams d{};
+    std::memcpy(&d, s.ds.data(), sizeof d);
+    p_ = p;
+    serial_ = s.serial;
+    dev_id_ = s.device_id;
+    knob_ = s.knob;
+    port_.mode = s.port_mode;
+    port_.validation = s.validation;
+    port_.ds_mode = s.ds_mode;
+    port_.ds_valid = s.ds_valid != 0;
+    port_.ds_device_id = s.ds_device_id;
+    port_.ds = d;
+    port_.expected_device_id = s.expected_device_id;
+    port_.expected_serial = s.expected_serial;
+    events_ = {};
+    event_seq_ = 0;
+    active_count_ = 0;
+    startup();
+    return true;
+}
+
 void Sensor::set_port(std::uint8_t mode, std::uint8_t validation, std::uint8_t ds_mode) noexcept {
     port_.mode = mode;
     port_.validation = validation;

@@ -25,11 +25,12 @@ vi.mock("../core/ws-client.ts", () => ({
 }));
 
 // happy-dom has no WebGL (RoArm 3D view) and does not parse HTML inside an SVG <foreignObject> set by innerHTML
-// (Druckregelstrecke schematic): both views become no-op stand-ins; the rest of those apps runs for real.
+// (Druckregelstrecke schematic): these views become no-op stand-ins (the IO-Link sensor's 3D view too); the rest of those apps runs for real.
 const { noopView } = vi.hoisted(() => ({ noopView: () => new Proxy({}, { get: () => () => undefined }) }));
 vi.mock("./roarm/roarm-3d-view.ts", async (importOriginal) => ({ ...(await importOriginal<object>()), createRoArm3DView: noopView }));
 // the FU-20's 3D device (WebGL) likewise
 vi.mock("./fu20/sim/device3d.js", () => ({ Device3D: class { visible = false; resize() {} press() {} focusDevice() {} focusOverview() {} } }));
+vi.mock("./iolink-sensor/iol-3d-view.ts", async (importOriginal) => ({ ...(await importOriginal<object>()), createIol3DView: noopView }));
 vi.mock("./druckregelstrecke/druckregelstrecke-view.ts", async (importOriginal) => ({ ...(await importOriginal<object>()), createDruckregelstreckeView: noopView }));
 
 import { appRibbonOf } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
@@ -46,6 +47,7 @@ import "./mqtt/mqtt-app.ts";
 import "./terminal/terminal-app.ts";
 import "./roarm/roarm-teach-app.ts";
 import "./fu20/fu20-app.ts";
+import "./iolink-sensor/iolink-sensor-app.ts";
 import "../plc-fcu/setup.ts";
 import "@fiab/plc/ide/plc-ide-app.ts";
 import "@fiab/plc/hmi/hmi-runtime-app.ts";
@@ -64,6 +66,7 @@ const WORKSPACES: [string, boolean][] = [
 	["terminal-app", false],
 	["roarm-teach-app", false],
 	["fu20-app", true],
+	["iolink-sensor-app", true],
 	["plc-ide-app", false],
 	["hmi-runtime-app", false],
 ];

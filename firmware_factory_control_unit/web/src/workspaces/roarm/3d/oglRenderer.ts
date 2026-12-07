@@ -44,6 +44,7 @@ const FRAGMENT = `
   uniform float uOpacity;
   uniform float uMetallic;
   uniform float uRoughness;
+  uniform vec3 uEmissive;
   uniform vec3 cameraPosition;
   varying vec3 vNormal;
   varying vec3 vWorldPos;
@@ -118,7 +119,7 @@ const FRAGMENT = `
     vec3 envSpec = skyEnv(R) * envF * (1.0 - uRoughness * 0.7);
     vec3 envDiffuse = skyEnv(N) * uColor * (1.0 - uMetallic) * 0.35;
 
-    vec3 color = direct + envSpec + envDiffuse;
+    vec3 color = direct + envSpec + envDiffuse + uEmissive;
     color = color / (color + vec3(1.0)); // Reinhard tonemap
     color = pow(color, vec3(1.0 / 2.2)); // gamma
 
@@ -257,6 +258,7 @@ export class OglRenderer {
         uOpacity: { value: opacity },
         uMetallic: { value: material.metallic ?? 0 },
         uRoughness: { value: material.roughness ?? 0.5 },
+        uEmissive: { value: [0, 0, 0] },
       },
       transparent: opacity < 1,
       depthWrite: opacity >= 1,
@@ -335,6 +337,22 @@ export class OglRenderer {
   setColor(handle: PartHandle, color: [number, number, number]) {
     const uColor = handle.glMesh.program.uniforms.uColor
     if (uColor) uColor.value = [color[0] / 255, color[1] / 255, color[2] / 255]
+  }
+
+  /* Emission (LEDs, light beams; IO-Link sensor workspace): added before the tone mapping, values > 1 give a
+     saturated, "glowing" colour. */
+  setEmissive(handle: PartHandle, rgb: [number, number, number]) {
+    const u = handle.glMesh.program.uniforms.uEmissive
+    if (u) u.value = rgb
+  }
+
+  setOpacity(handle: PartHandle, opacity: number) {
+    const u = handle.glMesh.program.uniforms.uOpacity
+    if (u) u.value = opacity
+  }
+
+  setScale(handle: PartHandle, sx: number, sy: number, sz: number) {
+    handle.glMesh.scale.set(sx, sy, sz)
   }
 
   render(camera: AppCamera) {

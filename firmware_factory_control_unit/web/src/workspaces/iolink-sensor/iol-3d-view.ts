@@ -75,8 +75,9 @@ export interface Iol3DCallbacks {
 	onButton?: (down: boolean) => void;
 }
 export interface Iol3DHandles {
-	/** the newest state of the device (from the poll) */
-	update(state: IolState | null): void;
+	/** the newest state of the device (from the poll); `sampledAt`: when the firmware read it (performance.now(),
+	 *  default now) */
+	update(state: IolState | null, sampledAt?: number): void;
 	focus(which: Focus): void;
 	/** how long the teach button has been held here (ms, 0: not pressed) */
 	buttonHeldMs(): number;
@@ -343,6 +344,39 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 		gl.setColor(h, lit ? rgb : [rgb[0] * 0.25, rgb[1] * 0.25, rgb[2] * 0.25]);
 	};
 	const heldMs = () => (pressedSince === null ? 0 : performance.now() - pressedSince);
+	// ---- objects on the belt as the view shows them: the firmware reports the 4 nearest to the beam (mm, at
+	//      the time of the poll); the view integrates the belt speed itself and blends each report in
+	interface Track { kind: ObjectKind; x: number; err: number }
+	const TRACK_BLEND_S = 0.4;   // a deviation is worked off over this time (no jumps)
+	const TRACK_MATCH_M = 0.03;  // a report this close to a track of the same kind is that track
+	const TRACK_SNAP_M = 0.06;   // farther off: jump (scene changed, objects removed)
+	let tracks: Track[] = [];
+	let trackedState: IolState | null = null;
+	const syncTracks = (s: IolState | null, now: number) => {
+		trackedState = s;
+		const speed = (s?.beltSpeed ?? 0) / 1000;
+		const age = Math.min(0.5, (now - stateAt) / 1000);  // the report is this old: move it on
+		const reports = (s?.objects ?? []).filter((o) => !o.held).map((o) => ({ kind: o.kind, x: BEAM_X + o.x / 1000 + speed * age }));
+		const free = new Set(tracks);
+		const next: Track[] = [];
+		for (const r of reports) {
+			let best: Track | null = null;
+			for (const t of free) if (t.kind === r.kind && Math.abs(t.x + t.err - r.x) < (best ? Math.abs(best.x + best.err - r.x) : TRACK_SNAP_M)) best = t;
+			if (best) {
+				free.delete(best);
+				const d = r.x - best.x;
+				if (Math.abs(d) < TRACK_MATCH_M) best.err = d;
+				else { best.x = r.x; best.err = 0; }
+				next.push(best);
+			} else next.push({ kind: r.kind, x: r.x, err: 0 });
+		}
+		// tracks without a report: outside the reported window (only the nearest 4 are reported) they move on
+		// until the belt end; inside it they are gone (removed, scene cleared)
+		const xs = reports.map((r) => Math.abs(r.x - BEAM_X));
+		const window = reports.length >= 4 ? Math.max(...xs) : -1;
+		for (const t of free) if (window >= 0 && Math.abs(t.x - BEAM_X) > window + 0.005) next.push(t);
+		tracks = next;
+	};
 	let beltPos = 0;
 	let lastFrame = performance.now();
 	const frame = () => {
@@ -372,9 +406,10 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 		const rz = BELT.zTop + beamH();
 		for (const rp of reflParts) gl.setPose(rp.h, { pos: add([BEAM_X, REFL_Y, rz], rp.local.pos), quat: rp.local.quat });
 
-		// objects: the poll's positions, moved on with the belt since then
+		// objects: the view moves them itself with the belt speed every frame (smooth, same speed as the belt
+		// stripes); each new poll only corrects them gently (tracks)
 		const speed = (s?.beltSpeed ?? 0) / 1000;
-		const since = (now - stateAt) / 1000;
+		if (s !== trackedState) syncTracks(s, now);
 		const used: Partial<Record<ObjectKind, number>> = {};
 		const y0 = SENSOR_Y + SD / 2 + 0.002;
 		let y1 = REFL_Y;
@@ -388,17 +423,23 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 		};
 		let held: ObjectKind | null = null;
 		for (const o of s?.objects ?? []) {
+			if (!o.held) continue;
 			const look = LOOK[o.kind];
-			if (o.held) {
-				held = o.kind;
-				show(o.kind, [BEAM_X, 0, BELT.zTop + look.h / 2 + 0.001]);
-				if (look.opaque && look.h * 1000 > (s?.scene.beamH ?? 15) - 4) y1 = Math.min(y1, -0.011);
-				continue;
-			}
-			const x = BEAM_X + o.x / 1000 + speed * since;
-			if (x - look.w / 2 > BELT.x1) continue;
-			show(o.kind, [x, 0, BELT.zTop + look.h / 2]);
-			if (look.opaque && Math.abs(x - BEAM_X) < look.w / 2 && look.h * 1000 > (s?.scene.beamH ?? 15) - 4) y1 = Math.min(y1, -0.011);
+			held = o.kind;
+			show(o.kind, [BEAM_X, 0, BELT.zTop + look.h / 2 + 0.001]);
+			if (look.opaque && look.h * 1000 > (s?.scene.beamH ?? 15) - 4) y1 = Math.min(y1, -0.011);
+		}
+		const blend = Math.min(1, dt / TRACK_BLEND_S);
+		tracks = tracks.filter((t) => {
+			const fix = t.err * blend;
+			t.err -= fix;
+			t.x += speed * dt + fix;
+			return t.x - LOOK[t.kind].w / 2 <= BELT.x1;
+		});
+		for (const t of tracks) {
+			const look = LOOK[t.kind];
+			show(t.kind, [t.x, 0, BELT.zTop + look.h / 2]);
+			if (look.opaque && Math.abs(t.x - BEAM_X) < look.w / 2 && look.h * 1000 > (s?.scene.beamH ?? 15) - 4) y1 = Math.min(y1, -0.011);
 		}
 		for (const [k, pool] of Object.entries(pools) as [ObjectKind, PartHandle[]][]) for (let i = used[k] ?? 0; i < pool.length; i++) gl.setVisible(pool[i], false);
 		gl.setVisible(hand, held !== null);
@@ -472,9 +513,9 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 	loop();
 
 	return {
-		update(next) {
+		update(next, sampledAt) {
 			state = next;
-			stateAt = performance.now();
+			stateAt = Math.min(performance.now(), sampledAt ?? performance.now());
 		},
 		focus,
 		buttonHeldMs: heldMs,

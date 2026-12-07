@@ -137,11 +137,13 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 	// ================================================================ device
 	private async poll(): Promise<void> {
 		try {
+			const asked = performance.now();
 			const s = await this.device.poll();
 			this.s = s;
 			this.error = "";
 			this.trend.add(s);
-			this.view?.update(s);
+			// the firmware read the registers about half way through the request: the view moves objects on from there
+			this.view?.update(s, (asked + performance.now()) / 2);
 			if (!this.loadedOnce && s.pdValid) {
 				this.loadedOnce = true;
 				void this.readAllOnline(true);

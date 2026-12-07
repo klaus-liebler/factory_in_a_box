@@ -59,7 +59,7 @@ export class ScaleApp extends LitElement implements WorkspaceApp {
 	}
 
 	render() {
-		return html`<div class="container wt-container">
+		return html`<div class="wt-page">
 			${this.direct.bar()}
 			<div class="wt-mount"></div>
 		</div>`;

@@ -1,6 +1,10 @@
 /* WT-40 Wägetransmitter: 3D device + configuration software (wt-ui.ts, wt-software.ts). Scoped to .wt-app. */
-.wt-container { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
-.wt-mount { flex: 1; min-height: 560px; display: flex; }
+/* the workspace fills the whole free area (like iolink-sensor-app), no centred .container */
+scale-app { display: block; height: 100%; }
+scale-app[hidden] { display: none; }
+.wt-page { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.wt-page > .direct-bar { margin: 6px 8px 0; }
+.wt-mount { flex: 1; min-height: 420px; display: flex; }
 .wt-app { --wt-bg: #f4f6f8; --wt-line: #d5dbe1; --wt-text: #1d2630; --wt-mute: #5d6b78; --wt-acc: #1f6feb; --wt-ok: #2f9e55; --wt-bad: #d8343b; --wt-mid: #d99a1a;
 	display: flex; flex-direction: column; flex: 1; min-height: 0; font: 14px/1.4 system-ui, "Segoe UI", Arial, sans-serif; color: var(--wt-text); }
 .wt-app button { font: inherit; padding: 4px 10px; border: 1px solid var(--wt-line); background: #fff; border-radius: 4px; cursor: pointer; color: inherit; }
@@ -8,24 +12,24 @@
 .wt-app button.active { background: var(--wt-acc); border-color: var(--wt-acc); color: #fff; }
 .wt-app button.primary { background: var(--wt-acc); border-color: var(--wt-acc); color: #fff; }
 .wt-app input, .wt-app select { font: inherit; padding: 3px 5px; border: 1px solid var(--wt-line); border-radius: 3px; }
-.wt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; }
+.wt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 8px; }
 .wt-seg { display: inline-flex; }
 .wt-seg button { border-radius: 0; margin-left: -1px; }
 .wt-seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
 .wt-seg button:last-child { border-radius: 0 4px 4px 0; }
 .wt-keyhelp { color: var(--wt-mute); font-size: 12px; }
-.wt-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; min-height: 0; }
+.wt-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: minmax(0, 1fr); gap: 0; min-height: 0; border-top: 1px solid var(--wt-line); }
 .wt-app[data-layout="device"] .wt-split { grid-template-columns: 1fr; }
 .wt-app[data-layout="device"] .wt-panesw { display: none; }
 .wt-app[data-layout="software"] .wt-split { grid-template-columns: 1fr; }
 .wt-app[data-layout="software"] .wt-pane3d { display: none; }
-.wt-pane3d { position: relative; display: flex; flex-direction: column; min-height: 420px; border: 1px solid var(--wt-line); border-radius: 6px; overflow: hidden; background: #e9edf1; }
+.wt-pane3d { position: relative; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--wt-line); overflow: hidden; background: #e9edf1; }
 .wt-host3d { position: relative; flex: 1; min-height: 0; }
 .wt-hint { padding: 6px 10px; font-size: 13px; background: #20303e; color: #e6edf3; min-height: 2.8em; }
 .wt-panesw { min-height: 0; display: flex; }
 
 /* software */
-.wt-sw { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--wt-line); border-radius: 6px; background: var(--wt-bg); overflow: hidden; }
+.wt-sw { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--wt-bg); overflow: hidden; }
 .wt-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: #20303e; color: #fff; }
 .wt-brand { display: flex; flex-direction: column; }
 .wt-brand span { font-size: 12px; color: #a9bccd; }
@@ -56,10 +60,10 @@
 .wt-sw .wt-big small { display: block; color: #8aa0b0; }
 .wt-sw .wt-big b { font: 600 40px/1.1 "Consolas", "DejaVu Sans Mono", monospace; }
 .wt-sw .wt-big .side { color: #b7c6d2; font-size: 13px; }
-.wt-sw .led { display: inline-block; padding: 1px 7px; margin-right: 4px; border-radius: 3px; font-size: 12px; background: #e3e7eb; color: #73808c; }
-.wt-sw .led.on { background: var(--wt-ok); color: #fff; }
-.wt-sw td.led { width: 10px; height: 10px; padding: 0; border-radius: 50%; display: table-cell; border: 4px solid #fff; }
-.wt-sw .led.g[data-st] { width: 14px; height: 14px; padding: 0; border-radius: 50%; vertical-align: middle; }
+.wt-sw .wt-led { display: inline-block; box-sizing: border-box; width: auto; height: auto; min-width: 0; padding: 2px 9px; margin: 0 4px 4px 0; border-radius: 10px; font-size: 12px; line-height: 1.5; white-space: nowrap; overflow: visible; background: #e3e7eb; color: #73808c; }
+.wt-sw .wt-led.on { background: var(--wt-ok); color: #fff; }
+.wt-sw td.wt-led { width: 10px; height: 10px; padding: 0; border-radius: 50%; display: table-cell; border: 4px solid #fff; }
+.wt-sw .wt-led.g[data-st] { width: 14px; height: 14px; padding: 0; border-radius: 50%; vertical-align: middle; }
 .wt-sw table { border-collapse: collapse; }
 .wt-sw table.grid { width: 100%; background: #fff; border: 1px solid var(--wt-line); margin-bottom: 10px; }
 .wt-sw .grid th, .wt-sw .grid td { border-bottom: 1px solid #e7ebef; padding: 4px 8px; text-align: left; vertical-align: middle; }
@@ -91,4 +95,4 @@
 .wt-toast.show { opacity: 1; transform: translate(-50%, 0); }
 .wt-toast.err { background: var(--wt-bad); }
 @media (max-width: 900px) { .wt-split { grid-template-columns: 1fr; } .wt-nav { min-width: 0; } }
-.wt-sw .led.y.on { background: var(--wt-mid); }
+.wt-sw .wt-led.y.on { background: var(--wt-mid); }

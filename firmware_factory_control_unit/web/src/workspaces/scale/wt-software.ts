@@ -138,7 +138,7 @@ export class WtSoftware {
 	private pageHome(): void {
 		const v = this.v;
 		const net = (v.status & St.NetMode) !== 0;
-		const led = (on: boolean, label: string, cls = "") => `<span class="led ${on ? "on" : ""} ${cls}">${label}</span>`;
+		const led = (on: boolean, label: string, cls = "") => `<span class="wt-led ${on ? "on" : ""} ${cls}">${label}</span>`;
 		this.main.innerHTML = `
 			<h2>Übersicht</h2>
 			<div class="wt-big"><div><small>${net ? "Netto" : "Brutto"}</small><b>${this.w(net ? v.net : v.gross)}</b></div>
@@ -280,7 +280,7 @@ export class WtSoftware {
 				<td><input data-o="${k}" data-f="delay" size="4" value="${de(((o >> 8) & 255) / 10, 1)}"> s</td>
 				<td><input data-sp="${k}" size="7" value="${de(c.setpoint[k] / 10 ** this.dec(), this.dec())}"></td>
 				<td><input data-hy="${k}" size="6" value="${de(c.hysteresis[k] / 10 ** this.dec(), this.dec())}"></td>
-				<td><span class="led g" data-st="${k}"></span>${(o & 7) === 4 ? ` <label><input type="checkbox" data-rem="${k}"> ein</label>` : ""}</td></tr>`; }).join("")}
+				<td><span class="wt-led g" data-st="${k}"></span>${(o & 7) === 4 ? ` <label><input type="checkbox" data-rem="${k}"> ein</label>` : ""}</td></tr>`; }).join("")}
 			</tbody></table>
 			<h3>Eingänge (virtuelle 24-V-Klemmen)</h3>
 			<table class="grid"><tbody>${[0, 1].map((n) => `<tr><td><b>IN${n + 1}</b></td>
@@ -405,8 +405,8 @@ export class WtSoftware {
 		this.main.innerHTML = `<h2>Diagnose</h2>
 			${alarms.length ? alarms.map(([t, c, f]) => `<div class="alarm"><b>${t}</b><div><i>Ursache:</i> ${c}</div><div><i>Abhilfe:</i> ${f}</div></div>`).join("") : `<div class="okbox">Keine Störung.</div>`}
 			<div class="cols">
-			<section class="card"><h3>Statusregister 406 (SR1)</h3><table class="bits">${STATUS_BITS.map(([b, t, n]) => `<tr><td>${b}</td><td class="led ${bit(v.status, b) ? "on" : ""}"></td><td>${t}</td><td class="hint">${n}</td></tr>`).join("")}</table></section>
-			<section class="card"><h3>Erweiterter Status 421</h3><table class="bits">${EXT_BITS.map(([b, t]) => `<tr><td>${b}</td><td class="led ${bit(v.ext, b) ? "on" : ""}"></td><td>${t}</td></tr>`).join("")}</table>
+			<section class="card"><h3>Statusregister 406 (SR1)</h3><table class="bits">${STATUS_BITS.map(([b, t, n]) => `<tr><td>${b}</td><td class="wt-led ${bit(v.status, b) ? "on" : ""}"></td><td>${t}</td><td class="hint">${n}</td></tr>`).join("")}</table></section>
+			<section class="card"><h3>Erweiterter Status 421</h3><table class="bits">${EXT_BITS.map(([b, t]) => `<tr><td>${b}</td><td class="wt-led ${bit(v.ext, b) ? "on" : ""}"></td><td>${t}</td></tr>`).join("")}</table>
 				<h3>mV/V-Test</h3><table class="kv"><tr><td>Signal</td><td><b>${de(v.signal / 1e5, 5)} mV/V</b></td></tr><tr><td>A/D-Wert</td><td>${v.raw.toLocaleString("de-DE")} Digits</td></tr>
 				<tr><td>A/D-Aussteuerung</td><td><div class="meter"><div style="width:${adUse}%"></div></div> ${de(adUse, 1)} %</td></tr>
 				<tr><td>Erwartung</td><td class="hint">leer ≈ Nullsignal + Totlast (wenige 0,01 mV/V), bei Nennlast ≈ Kennwert</td></tr></table></section>

@@ -1,6 +1,6 @@
 // The I/O thread's cycle (every 50 ms): inputs into the register map, the register map into the
 // outputs (valves, PWM, LEDs), the sensors, CAN, health; the function modules of src/features
-// (steppers, RoArm, Malibotti) run in it too. The EXTI interrupts of every module end here.
+// (steppers, RoArm, Malibotti, the simulated IO-Link light barrier) run in it too. The EXTI interrupts of every module end here.
 #pragma once
 
 #include <array>

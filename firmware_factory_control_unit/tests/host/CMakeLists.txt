@@ -43,8 +43,10 @@ add_executable(fcu_host_tests
     weighing_transmitter_test.cpp  # src/features/weighing/weighing_transmitter.hpp, header only
     fu20_model_test.cpp  # src/features/fu20/drive_model.hpp, header only
     fu20_device_test.cpp  # src/features/fu20/fu20_device.hpp, header only
+    iolink_sensor_test.cpp  # src/features/iolink_sensor/model.cpp: the device model without registers
     sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp
+    ${FCU_DIR}/src/features/iolink_sensor/model.cpp
     ${FCU_DIR}/src/plc_project_store.cpp)
 # stubs/ first: replaces board/fcu.hpp and system.hpp (hardware, kernel instance) for the code under test;
 # sim/ has storage_device.hpp, the HAL's block device

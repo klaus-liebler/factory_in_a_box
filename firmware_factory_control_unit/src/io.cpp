@@ -12,6 +12,7 @@
 #include "plc_project.hpp"
 #include "ethercat.hpp"
 #include "fu20/fu20.hpp"
+#include "iolink_sensor/iolink_sensor.hpp"
 #include "malibotti/malibotti.hpp"
 #include "roarm/roarm.hpp"
 #include "steppers/steppers.hpp"
@@ -309,6 +310,7 @@ void setup_test_rig(bool supply_up) noexcept {
     malibotti::setup();
     weighing::setup();
     fu20::setup();
+    iolink_sensor::setup();
     RTOS_LOG_INFO("NUCLEO-H563ZI test rig: valves 1-3 = LD1-LD3, light barrier 1 = button B1, every other process value at rest");
 }
 
@@ -397,6 +399,7 @@ void setup(bool supply_up) noexcept {
     malibotti::setup();
     weighing::setup();
     fu20::setup();
+    iolink_sensor::setup();
     ethercat::start();  // its own thread: releases the ESC from reset (until now it was held there)
 }
 
@@ -425,6 +428,7 @@ void cycle(std::uint32_t now) noexcept {
         malibotti::cycle(now);
         weighing::cycle(now);  // no load cell on the test rig: signal source simulation
         fu20::cycle(now);  // before the outputs: it sets ConveyorPwm
+        iolink_sensor::cycle(now);  // after the inputs: it may replace light barrier 1
         plc::project::cycle();
         terminal::cycle();
         outputs_test_rig();
@@ -448,6 +452,7 @@ void cycle(std::uint32_t now) noexcept {
     roarm::cycle(now);
     malibotti::cycle(now);
     fu20::cycle(now);  // before the outputs: it sets ConveyorPwm
+    iolink_sensor::cycle(now);  // after the inputs: it may replace light barrier 1
     plc::project::cycle();
     terminal::cycle();
     leds();

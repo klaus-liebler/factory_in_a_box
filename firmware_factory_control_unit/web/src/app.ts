@@ -25,6 +25,7 @@ import "@fiab/plc/ide/plc-ide-app.ts";
 import "@fiab/plc/hmi/hmi-runtime-app.ts";
 import "./workspaces/steppers/stepper-lab-app.ts";
 import "./workspaces/scale/scale-app.ts";
+import "./workspaces/fu20/fu20-app.ts";
 import type { AppShell } from "@klaus-liebler/ui-shell/shell/app-shell.ts";
 import { onWsStateChange, setConnectGuard, startWebSocketClient, wsState } from "./core/ws-client.ts";
 import { logEntries, startLogStore, subscribeLog } from "./core/log-store.ts";
@@ -62,6 +63,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 	add("operator", "/steppers", "Schrittmotoren", "stepper", "stepper-lab-app", "Anlage", "Achsen fahren, referenzieren, parametrieren");
 	add("operator", "/waage", "Wägetransmitter", "chart", "scale-app", "Anlage", "WT-40: Waage kalibrieren, tarieren, Grenzwerte, Störungen");
 	add("operator", "/roarm-teach", "RoArm Teach", "robot", "roarm-teach-app", "Anlage", "Roboterarm teachen und Missionen abspielen");
+	add("operator", "/fu20", "Frequenzumrichter", "actuator", "fu20-app", "Anlage", "FU-20: Umrichter für das Förderband, Bedienfeld und Inbetriebnahme");
 	add("observer", "/system", "System", "chip", "system-info-app", "Gerät", "Board, Build, Netzwerk, I²C");
 	add("observer", "/power", "Power Management", "power", "power-management-app", "Gerät", "Spannung, Strom, Leistung im Verlauf");
 	add("observer", "/tasks", "Task Manager", "tasks", "task-manager-app", "Gerät", "Threads, CPU-Last, Stacks, Speicherpools");

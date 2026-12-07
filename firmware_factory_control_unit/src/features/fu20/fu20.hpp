@@ -1,0 +1,16 @@
+// FU-20 Lehrumrichter in der FCU (docs/fu20.md): ein Frequenzumrichter-Modell mit dem Registerabbild
+// eines realen Kompaktumrichters (Block 300..399, schema/register_map/Fu20*.cs). Ist Fu20Enable = 1,
+// stellt er das Förderband (ConveyorPwm) aus seiner Drehzahl: Rampen, Grenzen, Störungen und das
+// Bedienfeld wirken so am echten Band, obwohl es nur über einen MOSFET läuft.
+#pragma once
+
+#include <cstdint>
+
+namespace fcu::fu20 {
+
+/// Parameter aus dem Flash laden (I/O-Thread, vor dem ersten cycle()).
+void setup() noexcept;
+/// Ein I/O-Zyklus: Registerabbild lesen, Modell rechnen, Istwerte und ConveyorPwm schreiben.
+void cycle(std::uint32_t now) noexcept;
+
+}  // namespace fcu::fu20

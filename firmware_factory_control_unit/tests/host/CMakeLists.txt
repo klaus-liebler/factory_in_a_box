@@ -44,6 +44,7 @@ add_executable(fcu_host_tests
     fu20_model_test.cpp  # src/features/fu20/drive_model.hpp, header only
     fu20_device_test.cpp  # src/features/fu20/fu20_device.hpp, header only
     iolink_sensor_test.cpp  # src/features/iolink_sensor/model.cpp: the device model without registers
+    block_detection_test.cpp  # src/features/block_detection/model.hpp, header only
     sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp
     ${FCU_DIR}/src/features/iolink_sensor/model.cpp

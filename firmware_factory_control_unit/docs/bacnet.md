@@ -20,7 +20,6 @@ The FCU is a BACnet device (BACnet/IP, UDP 47808, rto5s `rtos::bacnet`, rto5s do
 | AI 4 | Versorgung Strom (A) | PwrCurrentMa | energy meter; fault: PwrStatus |
 | AI 5 | Versorgung Leistung (W) | PwrPowerMw | energy meter; Trend Log 2 (10 s, 360 records); fault: PwrStatus |
 | AI 6..8 | Abstand 1..3 (mm) | Tof1..3DistanceMm | level / presence sensor; fault: Tof1..3Status (NO_SENSOR) |
-| AI 9 | Helligkeit | ColorClear | brightness sensor (raw counts) |
 | AI 10 | Waage | ScaleAWeight | load sensor (raw); fault: ScaleAStatus |
 | AO 1, 2 | Foerderband / Kompressor Drehzahl (%) | ConveyorPwm, CompressorPwm | fan or pump speed (drive); priority array |
 | BI 1..3 | Lichtschranke 1..3 (frei/unterbrochen) | Lightbarrier1..3 | presence / door contact |

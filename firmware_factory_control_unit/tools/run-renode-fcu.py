@@ -16,7 +16,7 @@ as long as this script runs: every start begins with the label's one-time passwo
 --plant (revision 3) opens the plant panel in the browser (http://127.0.0.1:8090/, tools/plant_panel.py):
 the actuators as the emulated hardware drives them (valves, conveyor and compressor PWM, the stepper
 axes with their homing at the start, the WS2812 LEDs) and the sensors to set (light barriers, pressure,
-temperature, load cell, distances, colour, supply).
+temperature, load cell, distances, supply).
 """
 import argparse
 import re

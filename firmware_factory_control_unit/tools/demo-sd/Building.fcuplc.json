@@ -7,7 +7,7 @@
    "name": "PLC_PRG",
    "kind": "PRG",
    "lang": "FBD",
-   "decl": "PROGRAM PLC_PRG\nVAR\n    TasterFlur : BOOL;              (* light switch in the corridor (operating page) *)\n    TempGrenze : REAL := 45.0;      (* over-temperature limit [°C] *)\n    LueftungModus : INT := 2;       (* ventilation: 0 off, 1 manual on, 2 automatic *)\n    UhrTempo : REAL := 60.0;        (* the clock runs 60 times fast: an hour per minute *)\nEND_VAR",
+   "decl": "PROGRAM PLC_PRG\nVAR\n    TasterFlur : BOOL;              (* light switch in the corridor (operating page) *)\n    TempGrenze : REAL := 45.0;      (* over-temperature limit [°C] *)\n    LueftungModus : INT := 2;       (* ventilation: 0 off, 1 manual on, 2 automatic *)\n    UhrTempo : REAL := 60.0;        (* the clock runs 60 times fast: an hour per minute *)\n    AussenLux : REAL := 0.0;        (* outdoor brightness [lx] (operating page: no light sensor) *)\nEND_VAR",
    "body": "",
    "networks": [
     {
@@ -231,21 +231,21 @@
     },
     {
      "id": "n3",
-     "title": "Außen: Farbsensor (Clear-Kanal) als Helligkeit in lx",
+     "title": "Außen: Helligkeit in lx (Schieberegler der Bedienseite)",
      "nodes": [
       {
        "kind": "input",
        "id": "i1",
        "x": 20,
        "y": 30,
-       "expr": "UINT_TO_REAL(ColorClear)"
+       "expr": "AussenLux"
       },
       {
        "kind": "input",
        "id": "i2",
        "x": 20,
        "y": 70,
-       "expr": "65535.0"
+       "expr": "2000.0"
       },
       {
        "kind": "input",
@@ -1046,6 +1046,22 @@
     },
     {
      "id": "b11",
+     "kind": "slider",
+     "x": 1010,
+     "y": 130,
+     "w": 240,
+     "h": 70,
+     "label": "Außenhelligkeit",
+     "var": "PLC_PRG.AussenLux",
+     "min": 0,
+     "max": 2000,
+     "step": 10,
+     "unit": "lx",
+     "decimals": 0,
+     "color": "#2f6fde"
+    },
+    {
+     "id": "b12",
      "kind": "label",
      "x": 40,
      "y": 250,
@@ -1058,7 +1074,7 @@
      "color": ""
     },
     {
-     "id": "b12",
+     "id": "b13",
      "kind": "gauge",
      "x": 40,
      "y": 290,
@@ -1074,7 +1090,7 @@
      "alarm": 45
     },
     {
-     "id": "b13",
+     "id": "b14",
      "kind": "slider",
      "x": 240,
      "y": 300,
@@ -1090,7 +1106,7 @@
      "color": "#2f6fde"
     },
     {
-     "id": "b14",
+     "id": "b15",
      "kind": "alarm",
      "x": 240,
      "y": 400,
@@ -1103,7 +1119,7 @@
      "ackVar": "PLC_PRG.Uebertemperatur.Ack"
     },
     {
-     "id": "b15",
+     "id": "b16",
      "kind": "trend",
      "x": 540,
      "y": 280,
@@ -1130,7 +1146,7 @@
      ]
     },
     {
-     "id": "b16",
+     "id": "b17",
      "kind": "label",
      "x": 40,
      "y": 540,
@@ -1143,7 +1159,7 @@
      "color": ""
     },
     {
-     "id": "b17",
+     "id": "b18",
      "kind": "digital",
      "x": 40,
      "y": 580,
@@ -1156,7 +1172,7 @@
      "color": "#39ff7a"
     },
     {
-     "id": "b18",
+     "id": "b19",
      "kind": "digital",
      "x": 160,
      "y": 580,
@@ -1169,7 +1185,7 @@
      "color": "#39ff7a"
     },
     {
-     "id": "b19",
+     "id": "b20",
      "kind": "led",
      "x": 290,
      "y": 580,
@@ -1181,7 +1197,7 @@
      "blink": false
     },
     {
-     "id": "b20",
+     "id": "b21",
      "kind": "knob",
      "x": 390,
      "y": 560,
@@ -1197,7 +1213,7 @@
      "color": "#2f6fde"
     },
     {
-     "id": "b21",
+     "id": "b22",
      "kind": "led",
      "x": 530,
      "y": 580,
@@ -1209,7 +1225,7 @@
      "blink": false
     },
     {
-     "id": "b22",
+     "id": "b23",
      "kind": "gauge",
      "x": 650,
      "y": 560,

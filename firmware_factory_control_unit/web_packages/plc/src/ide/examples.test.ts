@@ -98,7 +98,7 @@ describe("example projects", () => {
 		expect(sim.read("PLC_PRG.Belegung.Q").value).toBe(true);
 		expect(sim.read("PLC_PRG.Luefter.Running").value).toBe(true);
 		expect(sim.read("CompressorPwm").value).toBe(600);
-		// darkness outside (colour sensor 0): the outdoor light after the 3 s delay
+		// darkness outside (brightness slider at 0): the outdoor light after the 3 s delay
 		expect(sim.read("Ws2812Ch2Pattern").value).toBe(5);
 		// the light goes off after 30 s
 		cycles(sim, 600);

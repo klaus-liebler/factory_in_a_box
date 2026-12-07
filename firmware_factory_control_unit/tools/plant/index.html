@@ -100,7 +100,6 @@
   <section>
     <h2>Sensoren: analog</h2>
     <div id="analog"></div>
-    <div class="row"><span class="label">Farbsensor</span><input type="color" data-key="color"></div>
   </section>
 
   <section>
@@ -160,7 +159,6 @@ function buildAnalog() {
   }
   document.querySelectorAll("input[type=checkbox][data-key]").forEach((c) =>
     c.addEventListener("change", () => send(c.dataset.key, c.checked)));
-  document.querySelector("input[type=color]").addEventListener("change", (e) => send("color", e.target.value));
   document.querySelector("select[data-key=pd_protocol]").addEventListener("change", (e) => send("pd_protocol", e.target.value));
 }
 

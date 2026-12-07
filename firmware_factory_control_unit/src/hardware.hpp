@@ -6,7 +6,7 @@
 // (src/hal/<revision>/: mcu.h, pins.hpp, peripherals.hpp; hal_types.hpp). This file is the same
 // for every revision:
 //
-//   I2C1        colour sensor TCS34725 (0x29), ToF 1 VL53L0X (0x30)          100 kHz
+//   I2C1        ToF 1 VL53L0X (0x30), later the AI camera (block detection)   100 kHz
 //   ToF 2 bus   ToF 2 VL53L0X (0x29)                                         100 kHz
 //   supply bus  INA226 (0x40), ToF 3 VL53L0X (0x29)                          100 kHz
 //   SPI2        HX711 load cell (MOSI clocks, MISO data)                       781 kHz
@@ -31,7 +31,6 @@
 #include "rtos/devices/ch224q.hpp"
 #include "rtos/devices/hx711.hpp"
 #include "rtos/devices/ina226.hpp"
-#include "rtos/devices/tcs34725.hpp"
 #include "rtos/devices/vl53l0x.hpp"
 #include "rtos/devices/ws2812.hpp"
 #include "rtos/distinct.hpp"
@@ -59,14 +58,12 @@ using StepperUart = chip::BufferedUart<chip::UsartId::Uart5, {.kernel_hz = clock
 /// 10 mOhm shunt, up to 8 A; 16 averages of 1.1 ms bus + 1.1 ms shunt: a measurement every
 /// 35.2 ms, announced on ALERT (conversion ready).
 using Supply = dev::Ina226<I2cSupply, {.shunt_micro_ohm = 10'000, .max_current_ma = 8'000, .config = 0x4527}>;
-using Tof1 = dev::Vl53l0x<I2c1, 0x30>;  ///< address changed from 0x29 (the colour sensor has it)
+using Tof1 = dev::Vl53l0x<I2c1, 0x30>;  ///< address changed from 0x29: I2C1 is shared (the AI camera later)
 using Tof2 = dev::Vl53l0x<I2cTof2>;
 using Tof3 = dev::Vl53l0x<I2cSupply>;
 /// The USB-PD sink controller with an I2C status (revision 3: CH224Q on the supply bus, at 0x22 or 0x23 -
 /// probe() finds it; hw::pd_status_over_i2c says whether a revision has one).
 using UsbPd = dev::Ch224q<I2cSupply>;
-/// The former firmware's setting: ATIME 0xC0 (153.6 ms), gain 4.
-using Color = dev::Tcs34725<I2c1, {.integration_ms = 154, .gain = dev::Tcs34725Gain::X4}>;
 inline bool scale_ready() noexcept { return !chip::gpio::read(pins::hx711_dout); }  // DOUT low: conversion ready
 using Scale = dev::Hx711<Spi2, &scale_ready, dev::Hx711Gain::A128, 8>;
 /// The pressure sensor's last conversion, 12 bits (0..4095) on every chip.
@@ -164,7 +161,7 @@ static_assert(rtos::distinct(std::array{I2c1::base, I2cTof2::base, I2cSupply::ba
 using BusAddress = std::pair<std::uintptr_t, std::uint8_t>;
 template <class Device>
 inline constexpr BusAddress at{Device::bus::base, Device::address};
-static_assert(rtos::distinct(std::array{at<Supply>, at<Tof1>, at<Tof2>, at<Tof3>, at<Color>}), "two I2C devices at one address");
+static_assert(rtos::distinct(std::array{at<Supply>, at<Tof1>, at<Tof2>, at<Tof3>}), "two I2C devices at one address");
 
 static_assert(chip::gpio::pins_distinct(board_package_pins, pins::supply_pins, pins::io_pins), "a pin configured twice");
 }  // namespace resources

@@ -92,7 +92,7 @@ public class power;
 [TerminalCommand]
 public class temp;
 
-/// <summary>ToF distances, colour sensor, scale</summary>
+/// <summary>ToF distances, block detection, scale</summary>
 [TerminalCommand]
 public class sensors;
 

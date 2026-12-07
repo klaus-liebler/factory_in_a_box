@@ -6,7 +6,7 @@ the sensors are what the user sets, the actuators what the firmware drives.
              stepper axes (position from the TMC2209 model: STEP/DIR and VACTUAL, end stop, enable),
              the WS2812 strip and single LED (decoded from the firmware's DMA buffers), LED_INFO
   sensors    light barriers 1/2, GPIO 1/2, pressure (ADC1 INP18), CPU temperature (ADC3), load cell
-             (HX711), ToF 1-3 (VL53L0X), colour sensor (TCS34725), supply voltage and current (INA226),
+             (HX711), ToF 1-3 (VL53L0X), supply voltage and current (INA226),
              power good
 
 Everything goes through the Renode monitor (one socket, one command at a time). The models are rto5s'
@@ -62,20 +62,12 @@ SENSORS = {
     "tof1": (100, lambda v: [f"sysbus.i2c1.tof1 DistanceMillimeters {int(v)}"]),
     "tof2": (200, lambda v: [f"sysbus.i2c4.tof2 DistanceMillimeters {int(v)}"]),
     "tof3": (300, lambda v: [f"sysbus.i2c3.tof3 DistanceMillimeters {int(v)}"]),
-    "color": ("#ff8040", lambda v: _color_commands(str(v))),
     "supply_mv": (24000, lambda v: [f"sysbus.i2c3.ina226 BusMillivolts {int(v)}"]),
     "current_ma": (500, lambda v: [f"sysbus.i2c3.ina226 ShuntMicrovolts {int(v) * 2}"]),  # 2 mOhm shunt
     # the USB charger at the CH224Q (its status register 0x09 and the PD contract's current)
     "pd_protocol": ("pd", lambda v: [f"sysbus.i2c3.usbpd Status {PD_PROTOCOLS.get(str(v), 0)}"]),
     "pd_current_ma": (3000, lambda v: [f"sysbus.i2c3.usbpd CurrentMilliamps {int(v)}"]),
 }
-
-
-def _color_commands(hex_rgb: str) -> list[str]:
-    """The colour sensor's counts for a colour (#rrggbb): channel = 8 x value, clear = their sum."""
-    r, g, b = (int(hex_rgb[i:i + 2], 16) * 8 for i in (1, 3, 5))
-    return [f"sysbus.i2c1.color Red {r}", f"sysbus.i2c1.color Green {g}", f"sysbus.i2c1.color Blue {b}",
-            f"sysbus.i2c1.color Clear {r + g + b}"]
 
 
 class Monitor:

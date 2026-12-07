@@ -190,8 +190,8 @@ bool cmd_temp(Args, Out& o) {
 bool cmd_sensors(Args, Out& o) {
     o.line("ToF 1/2/3: %u / %u / %u mm (status %u %u %u)", rm::tof1_distance_mm(registers), rm::tof2_distance_mm(registers),
            rm::tof3_distance_mm(registers), rm::tof1_status(registers), rm::tof2_status(registers), rm::tof3_status(registers));
-    o.line("colour C/R/G/B: %u %u %u %u", rm::color_clear(registers), rm::color_red(registers),
-           rm::color_green(registers), rm::color_blue(registers));
+    o.line("block: slot %u, %u detections (%s)", rm::block_slot(registers), rm::block_count(registers),
+           rm::block_source(registers) == 0 ? "AI camera" : "random");
     o.line("scale A: %ld (status %u)", static_cast<long>(rm::scale_a_weight(registers)), rm::scale_a_status(registers));
     return true;
 }

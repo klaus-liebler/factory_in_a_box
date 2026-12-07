@@ -45,7 +45,7 @@ export function blinkiProject(): Project {
 // ---- Building -----------------------------------------------------------------------------------------------
 // The factory as a building:
 //   corridor   light barrier 1 = motion detector, the button on the page = light switch, the WS2812 strip = light
-//   outside    the colour sensor's clear channel = brightness, the single WS2812 LED = outdoor light
+//   outside    the brightness slider on the page (the FCU has no light sensor), the single WS2812 LED = outdoor light
 //   climate    the chip temperature = room temperature, the compressor = ventilation fan
 //   schedule   a software clock (60 times fast: an hour per minute) and the occupancy times 7:00-18:00
 
@@ -70,6 +70,7 @@ VAR
     TempGrenze : REAL := 45.0;      (* over-temperature limit [°C] *)
     LueftungModus : INT := 2;       (* ventilation: 0 off, 1 manual on, 2 automatic *)
     UhrTempo : REAL := 60.0;        (* the clock runs 60 times fast: an hour per minute *)
+    AussenLux : REAL := 0.0;        (* outdoor brightness [lx] (operating page: no light sensor) *)
 END_VAR`;
 
 function buildingNetworks(): FbdNetwork[] {
@@ -94,9 +95,9 @@ function buildingNetworks(): FbdNetwork[] {
 			box("b1", 190, 20, "SEL"),
 			out("o1", 360, 30, "Ws2812Ch1Pattern"),
 		], ["i1.OUT -> b1.G", "i2.OUT -> b1.IN0", "i3.OUT -> b1.IN1", "b1.OUT -> o1.IN"]),
-		net("n3", "Außen: Farbsensor (Clear-Kanal) als Helligkeit in lx", [
-			inp("i1", 20, 30, "UINT_TO_REAL(ColorClear)"),
-			inp("i2", 20, 70, "65535.0"),
+		net("n3", "Außen: Helligkeit in lx (Schieberegler der Bedienseite)", [
+			inp("i1", 20, 30, "AussenLux"),
+			inp("i2", 20, 70, "2000.0"),
 			inp("i3", 20, 100, "2000.0"),
 			inp("i4", 20, 130, "2.0"),
 			box("b1", 250, 20, "VDI3814.AI", "Helligkeit"),
@@ -174,6 +175,7 @@ function buildingPage(): HmiPage {
 	add("label", 700, 90, { text: "Außen", fontSize: 20, w: 300, h: 34 });
 	add("digital", 700, 130, { label: "Helligkeit", var: "PLC_PRG.Helligkeit.PV", unit: "lx", decimals: 0 });
 	add("led", 890, 130, { label: "Außenlicht", var: "PLC_PRG.Daemmerung.Q", color: "yellow", w: 100 });
+	add("slider", 1010, 130, { label: "Außenhelligkeit", var: "PLC_PRG.AussenLux", min: 0, max: 2000, step: 10, unit: "lx" });
 
 	add("label", 40, 250, { text: "Klima", fontSize: 20, w: 300, h: 34 });
 	add("gauge", 40, 290, { label: "Raumtemperatur", var: "PLC_PRG.Raumtemp.PV", min: 0, max: 80, unit: "°C", decimals: 1, warn: 40, alarm: 45 });

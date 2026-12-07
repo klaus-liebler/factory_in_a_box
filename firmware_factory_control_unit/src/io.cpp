@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstring>
 
+#include "block_detection/block_detection.hpp"
 #include "boot.hpp"
 #include "hardware.hpp"
 #include "network.hpp"
@@ -57,7 +58,7 @@ std::atomic<bool> barrier_interrupted[3] = {};  // latched by EXTI, taken by inp
 std::atomic<std::uint32_t> scale_readings_seen{0};
 
 // ---- sensors ------------------------------------------------------------------------------------
-bool supply_present = false, tof_present[3] = {}, color_present = false;
+bool supply_present = false, tof_present[3] = {};
 unsigned supply_failures = 0;
 std::uint32_t last_supply_read = 0;
 
@@ -98,18 +99,6 @@ void tof(std::size_t i, std::uint16_t distance_reg, std::uint16_t status_reg) no
         registers.set_input(status_reg, 0);
     }
     (void)Tof::start();
-}
-
-void color() noexcept {
-    if (!color_present) {
-        return;
-    }
-    if (const auto c = hw::Color::read()) {
-        rm::set_color_clear(registers, c->clear);
-        rm::set_color_red(registers, c->red);
-        rm::set_color_green(registers, c->green);
-        rm::set_color_blue(registers, c->blue);
-    }
 }
 
 /// The HX711 is read by interrupts alone (DOUT edge -> SPI -> end of transfer); here only the
@@ -176,7 +165,7 @@ void outputs_test_rig() noexcept {
 
 /// Light barrier 1 is the user button B1 (pressed = high = the beam interrupted), a press latched by EXTI
 /// like a short interruption; every other input keeps its rest value (0: not interrupted, no pressure, no
-/// distance, no weight, no colour).
+/// distance, no weight).
 void inputs_test_rig() noexcept {
     rm::set_lightbarrier1(registers, read(pins::light_barrier1) || barrier_interrupted[0].exchange(false) ? 1 : 0);
 }
@@ -311,6 +300,7 @@ void setup_test_rig(bool supply_up) noexcept {
     weighing::setup();
     fu20::setup();
     iolink_sensor::setup();
+    block_detection::setup();
     RTOS_LOG_INFO("NUCLEO-H563ZI test rig: valves 1-3 = LD1-LD3, light barrier 1 = button B1, every other process value at rest");
 }
 
@@ -348,17 +338,12 @@ void setup(bool supply_up) noexcept {
     tof_present[0] = hw::Tof1::probe();
     tof_present[1] = hw::Tof2::probe();
     tof_present[2] = hw::Tof3::probe();
-    color_present = hw::Color::probe() && hw::Color::power_on();
-    kernel.sleep(3);  // PON before AEN (2.4 ms)
-    color_present = color_present && hw::Color::enable();
     for (std::size_t i = 0; i < 3; ++i) {
         if (!tof_present[i]) {
             RTOS_LOG_WARN("ToF %u (VL53L0X) not found", static_cast<unsigned>(i + 1));
         }
     }
-    if (!color_present) {
-        RTOS_LOG_WARN("colour sensor (TCS34725, I2C1) not found");
-    }
+    block_detection::setup();
 
     hw::Spi2::init();
     (void)hw::Scale::init();
@@ -422,6 +407,7 @@ void events(std::uint32_t bits) noexcept {
 void cycle(std::uint32_t now) noexcept {
     if constexpr (hw::test_rig) {
         inputs_test_rig();
+        block_detection::cycle(now);
         cpu_temperature();
         steppers::cycle(now);
         roarm::cycle(now);
@@ -442,7 +428,7 @@ void cycle(std::uint32_t now) noexcept {
     tof<hw::Tof1>(0, rm::input::tof1_distance_mm, rm::input::tof1_status);
     tof<hw::Tof2>(1, rm::input::tof2_distance_mm, rm::input::tof2_status);
     tof<hw::Tof3>(2, rm::input::tof3_distance_mm, rm::input::tof3_status);
-    color();
+    block_detection::cycle(now);
     scale(now);
     weighing::cycle(now);  // after scale(): the new HX711 average in ScaleAWeight
     cpu_temperature();
@@ -466,7 +452,7 @@ std::span<const std::uint8_t, 16> i2c_scan(I2cBus bus) noexcept { return scans[s
 
 unsigned i2c_bus_number(I2cBus bus) noexcept {
     switch (bus) {
-        case I2cBus::Color: return 1;
+        case I2cBus::I2c1: return 1;
         case I2cBus::Tof2: return hw::i2c_tof2_bus;
         case I2cBus::Supply: return hw::i2c_supply_bus;
     }

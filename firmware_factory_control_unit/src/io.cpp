@@ -196,12 +196,14 @@ void outputs_test_rig() noexcept {
 /// distance, no weight).
 void inputs_test_rig() noexcept {
     rm::set_lightbarrier1(registers, read(pins::light_barrier1) || barrier_interrupted[0].exchange(false) ? 1 : 0);
+    rm::set_iol_lb1_gpio(registers, read(pins::light_barrier1) ? 1 : 0);  // raw pin level (IO-Link sensor block)
 }
 
 void inputs() noexcept {
     // NPN: active low. An interruption since the last cycle counts too, however short it was
     // (EXTI latches it): one cycle of 1 for an object that passed between two looks.
     rm::set_lightbarrier1(registers, !read(pins::light_barrier1) || barrier_interrupted[0].exchange(false) ? 1 : 0);
+    rm::set_iol_lb1_gpio(registers, read(pins::light_barrier1) ? 1 : 0);  // raw pin level (IO-Link sensor block)
     rm::set_lightbarrier2(registers, !read(pins::light_barrier2) || barrier_interrupted[1].exchange(false) ? 1 : 0);
     if constexpr (hw::has_barrier3) {
         rm::set_lightbarrier3(registers, !read(*pins::light_barrier3) || barrier_interrupted[2].exchange(false) ? 1 : 0);

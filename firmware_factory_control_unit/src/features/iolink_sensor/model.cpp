@@ -406,6 +406,26 @@ void Sensor::stored(Stored& s) const noexcept {
     std::memcpy(s.ds.data(), &port_.ds, sizeof port_.ds);
 }
 
+void Sensor::mirror(const Sensor& o) noexcept {
+    p_ = o.p_;
+    port_ = o.port_;
+    knob_ = o.knob_;
+    faults_ = o.faults_;
+    serial_ = o.serial_;
+    dev_id_ = o.dev_id_;
+    const bool real = scene_.real_object;
+    scene_.dist = o.scene_.dist;
+    scene_.align = o.scene_.align;
+    scene_.beam_h = o.scene_.beam_h;
+    scene_.dirt = o.scene_.dirt;
+    scene_.dirt_rate = 0;
+    scene_.objects_mode = 0;
+    scene_.object_count = 0;
+    scene_.hold = ObjectType::none;
+    scene_.run = false;
+    scene_.real_object = real;
+}
+
 bool Sensor::restore(const Stored& s) noexcept {
     if (s.layout != stored_layout()) return false;
     // ParamAccess checks ranges for ISDU writes; here the bytes come from this firmware's own stored()

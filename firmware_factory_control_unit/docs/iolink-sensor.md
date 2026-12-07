@@ -77,22 +77,38 @@ Längere Parameter als 32 Byte (Vendor Text, Product Text) liefert das Postfach 
 Die RL-16 IOL sitzt wie die reale Lichtschranke 1 am zweiten Aufhänger (Sortierbrücke) und erkennt die Teile
 kurz bevor sie in den Schacht fallen (Strahl bei x = 0,304 m im Fabrikmodell, Bandende 0,38 m).
 
-Mit `IolLightbarrier1Source` = 1 (Holding 572, Voreinstellung) ersetzt Q1 der simulierten RL-16 IOL die
-Lichtschranke 1: die Simulation schreibt das Register `Lightbarrier1` (Input 180, 1 = unterbrochen) statt des
-realen Eingangs.
+Für Lichtschranke 1 gibt es drei Sichten (Input-Register), alle in jedem I/O-Zyklus aktuell:
+
+| Register | Name | Inhalt |
+|---|---|---|
+| 556 | `IolLb1Gpio` | roher Pegel des GPIO (1 = high; die reale NPN-Lichtschranke zieht bei Unterbrechung auf 0), ohne die per EXTI gespeicherten kurzen Unterbrechungen |
+| 557 | `IolLb1Mixed` | das **reale** Teil (Lichtschranke 1, wie die FCU sie liest) im Strahl der simulierten RL-16 IOL, verarbeitet mit **deren Einstellungen**; 1 = unterbrochen |
+| 558 | `IolLb1Simulated` | Q1 der RL-16 IOL am **simulierten** Förderband der 3D-Ansicht; 1 = unterbrochen |
+
+`IolLightbarrier1Source` (Holding 572) wählt, was in `Lightbarrier1` (Input 180) landet und damit die SPS, Modbus,
+OPC UA und MQTT sehen: **2 = gemischt (Voreinstellung)**, 1 = simuliertes Band, 0 = reale Lichtschranke direkt.
+
+Für 557 läuft in der Firmware eine zweite Auswertung desselben Geräts: gleiche Parameter, Port, Drehschalter,
+Fehler und Optik (Abstand, Ausrichtung, Verschmutzung), aber ohne die simulierten Klötze – nur das reale Teil
+unterbricht den Strahl. Schaltlogik, Zeitstufen, Sender aus, Port-Modus und Ausgangsschaltung wirken so auf
+die echte Anlage. Das simulierte Band (558) läuft ebenfalls in der Firmware; der Browser zeigt es nur an und
+überträgt keine Bewegung.
+
+Wie die FCU Q1 wertet (557 und 558):
 
 - **DI-Betrieb** (Port-Modus 1): Pin 4 (Q1) liegt am NPN-Eingang der FCU, der 1 meldet, wenn der Pin auf 0 V
   liegt. Ab Werk (Gegentakt, hellschaltend) liefert der freie Strahl 24 V, ein Teil im Strahl 0 V: passt.
   NPN schaltet aktiv nach 0 V und meldet deshalb hellschaltend den freien Strahl als „unterbrochen“, PNP zieht
-  den Eingang nie nach 0 V – die Verdrahtungsübung besteht darin, Ausgangsschaltung (Index 91) und Logik
-  passend einzustellen.
+  den Eingang nie nach 0 V. Parameter lassen sich im DI-Betrieb nicht schreiben (0x7001) – wie beim realen
+  Master: erst im IO-Link-Betrieb einstellen, dann umschalten.
 - **IO-Link-Betrieb** (Port-Modus 3, Voreinstellung): der Master gibt das Prozessdatenbit Q1 weiter, ebenso
   gewertet (Q1 aktiv = Strahl frei bei hellschaltend). Ohne Kommunikation (Port-Fehler, Kabelbruch,
-  falsches Gerät) meldet der Eingang 0 wie ein offener NPN-Eingang.
+  falsches Gerät) 0 wie ein offener NPN-Eingang.
 - Port aus (Modus 0): 0.
 
-Mit 0 bleibt der reale Eingang; ein reales Objekt an Lichtschranke 1 unterbricht dann auch den simulierten
-Strahl.
+Übungen mit echter Wirkung (Quelle 2): Dunkelschaltung → die SPS zählt Lücken statt Teile; Einschalt-
+verzögerung von Q1 → kurze Teile werden verlängert, dicht folgende verschmelzen; NPN im DI-Betrieb →
+invertiert; Sender aus/Kabelbruch → Anlage steht, Ursache über die Ereignisse finden.
 
 ## Neustart der FCU
 

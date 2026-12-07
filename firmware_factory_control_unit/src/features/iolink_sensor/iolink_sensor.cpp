@@ -17,7 +17,8 @@ namespace rm = register_map;
 namespace hr = register_map::holding;
 namespace ir = register_map::input;
 
-Sensor sensor;
+Sensor sensor;       // the device: simulated belt, ISDU, events, the web workspace
+Sensor real_sensor;  // the same device with the real light barrier 1 in its beam (mixed mode)
 std::uint32_t last_ms = 0;
 
 // ---- non-volatile memory (settings_store.hpp): saved once nothing changed for save_delay_ms (teach, knob
@@ -45,6 +46,29 @@ void persist(std::uint32_t now) noexcept {
         }
         save_pending = true;  // the log thread writes (store_pending_changes)
     }
+}
+
+bool real_lb1 = false;  // light barrier 1 as io.cpp read it (1 = interrupted)
+
+/// The pin's level at the FCU input (NPN input with pull-up, register 1 = pin at 0 V): PNP never pulls
+/// it down, NPN when active, push-pull when inactive.
+bool pin_low(bool active, std::uint8_t out_type) noexcept {
+    switch (out_type) {
+        case 2: return active;
+        case 3: return !active;
+        default: return false;
+    }
+}
+
+/// What the FCU's light barrier input reads from Q1 of `s` (1 = interrupted). DI mode: pin 4 at the NPN
+/// input, 1 when the pin is at 0 V (push-pull from the factory, light switching: the free beam drives
+/// 24 V). IO-Link mode: the master passes on the process data bit Q1 the same way (Q1 active = beam free
+/// with light switching); without communication, or with the device unpowered, 0 like an open NPN input.
+bool input_from_q1(const Sensor& s) noexcept {
+    const Port& port = s.port();
+    if (port.mode == 1 && s.powered()) return pin_low(s.q1(), s.params().out_type);
+    if (port.mode == 3 && s.comm_ok()) return !s.q1();
+    return false;
 }
 
 /// The longest step at once: after a stall of the I/O thread the model does not catch up for seconds.
@@ -198,9 +222,10 @@ void scene_written() noexcept {
     sc.dirt_rate = static_cast<float>(std::min<std::uint16_t>(rm::iol_scene_dirt_rate(registers), 100));
     sc.hold = static_cast<ObjectType>(std::min<std::uint16_t>(rm::iol_scene_hold(registers), object_type_count));
     sc.run = rm::iol_scene_run(registers) != 0;
-    // a real object at the FCU's light barrier 1 also interrupts the simulated beam (only while the
-    // register shows the real barrier)
-    sc.real_object = rm::iol_lightbarrier1_source(registers) == 0 && rm::lightbarrier1(registers) != 0;
+    // light barrier 1 as io.cpp read it this cycle (before show() may replace it): the object for the
+    // mixed evaluation; with source 0 it also interrupts the simulated beam (the 3D view shows it)
+    real_lb1 = rm::lightbarrier1(registers) != 0;
+    sc.real_object = rm::iol_lightbarrier1_source(registers) == 0 && real_lb1;
 
     const std::uint16_t faults = rm::iol_scene_faults(registers);
     for (int i = 0; i < 3; ++i) {
@@ -222,15 +247,6 @@ void scene_written() noexcept {
     sensor.button((ui & 4u) != 0);
 }
 
-/// The pin's level at the FCU input (NPN input with pull-up, register 1 = pin at 0 V): PNP never pulls
-/// it down, NPN when active, push-pull when inactive.
-bool pin_low(bool active, std::uint8_t out_type) noexcept {
-    switch (out_type) {
-        case 2: return active;
-        case 3: return !active;
-        default: return false;
-    }
-}
 
 void show() noexcept {
     const Params& p = sensor.params();
@@ -306,19 +322,14 @@ void show() noexcept {
     rm::set_iol_serial(registers, static_cast<std::uint16_t>(sensor.serial() % 10000u));
     rm::set_iol_belt_speed(registers, static_cast<std::uint16_t>(sensor.belt_speed() * 1000.0f + 0.5f));
 
-    // light barrier 1 from Q1 of the simulated sensor (Lightbarrier1 = 1: interrupted). DI mode: pin 4 at
-    // the FCU's NPN input, 1 when the pin is at 0 V (push-pull from the factory, light switching: the free
-    // beam drives 24 V). IO-Link mode: the master passes on the process data bit Q1 the same way (Q1 active
-    // = beam free with light switching); without communication, or with the device unpowered, the input
-    // reads 0 like an open NPN input.
-    if (rm::iol_lightbarrier1_source(registers) == 1) {
-        bool interrupted = false;
-        if (port.mode == 1 && sensor.powered()) {
-            interrupted = pin_low(sensor.q1(), p.out_type);
-        } else if (port.mode == 3 && sensor.comm_ok()) {
-            interrupted = !sensor.q1();
-        }
-        rm::set_lightbarrier1(registers, interrupted ? 1 : 0);
+    // light barrier 1: three views, and IolLightbarrier1Source picks the one in register 180
+    const bool mixed = input_from_q1(real_sensor), simulated = input_from_q1(sensor);
+    rm::set_iol_lb1_mixed(registers, mixed ? 1 : 0);
+    rm::set_iol_lb1_simulated(registers, simulated ? 1 : 0);
+    switch (rm::iol_lightbarrier1_source(registers)) {
+        case 1: rm::set_lightbarrier1(registers, simulated ? 1 : 0); break;
+        case 2: rm::set_lightbarrier1(registers, mixed ? 1 : 0); break;
+        default: break;  // 0: the real input as io.cpp read it
     }
 }
 
@@ -330,6 +341,8 @@ void setup() noexcept {
         RTOS_LOG_INFO("iolink_sensor: parameters loaded");
     }
     sensor.stored(last_state);  // loaded or from the factory: nothing to save yet
+    real_sensor.reset(0x5EED0001u ^ kernel.now());
+    real_sensor.mirror(sensor);
     last_ms = kernel.now();
     rm::set_iol_scene_speed_source(registers, 0);
     rm::set_iol_scene_speed(registers, 60);
@@ -343,7 +356,7 @@ void setup() noexcept {
     rm::set_iol_scene_faults(registers, 0);
     rm::set_iol_scene_action(registers, 0);
     rm::set_iol_scene_run(registers, 1);
-    rm::set_iol_lightbarrier1_source(registers, 1);  // Klaus 7.12.: Q1 replaces light barrier 1
+    rm::set_iol_lightbarrier1_source(registers, 2);  // Klaus 7.12.: the real part through the simulated sensor
     rm::set_iol_local_ui(registers, 2);
     rm::set_iol_isdu_control(registers, 0);
     rm::set_iol_system_command(registers, 0);
@@ -359,7 +372,11 @@ void cycle(std::uint32_t now) noexcept {
         rm::set_iol_system_command(registers, 0);
     }
     isdu_mailbox();
-    sensor.step_ms(std::min(now - last_ms, max_step_ms));
+    const std::uint32_t ms = std::min(now - last_ms, max_step_ms);
+    sensor.step_ms(ms);
+    real_sensor.scene().real_object = real_lb1;
+    real_sensor.mirror(sensor);
+    real_sensor.step_ms(ms);
     last_ms = now;
     show();
     persist(now);

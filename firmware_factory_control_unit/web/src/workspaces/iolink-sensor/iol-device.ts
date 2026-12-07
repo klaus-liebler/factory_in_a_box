@@ -8,7 +8,7 @@ import { DS_KEYS, VAR_BY_KEY, decodeKey, encodeKey, isduErrorText, type Value } 
 /** The first address of the block in both tables. */
 export const BASE = 500;
 export const HOLDING_COUNT = 73; // 500..572
-export const INPUT_COUNT = 56; // 500..555
+export const INPUT_COUNT = 59; // 500..558
 
 /** Holding registers (absolute addresses). */
 export const H = {
@@ -24,14 +24,14 @@ export const H = {
 export const I = {
 	pdIn: 500, level: 501, qor: 502, devStatus: 503, teachResult: 504, qot: 505, event1: 506, event2: 507, event3: 508,
 	eventCounter: 509, lastEventCode: 510, lastEventMode: 511, teachFlash: 512, switchCount: 513, hours: 515, portState: 517,
-	temperature: 518, commandResult: 519, object1: 520, dirt: 528, serial: 529, beltSpeed: 530, history0: 540,
+	temperature: 518, commandResult: 519, object1: 520, dirt: 528, serial: 529, beltSpeed: 530, history0: 540, lb1Gpio: 556, lb1Mixed: 557, lb1Simulated: 558,
 } as const;
 /** The schema's names of these registers (generated register-map.ts, upper snake case): the test checks the
  *  addresses against the map. */
 export const SCHEMA_NAMES: Record<string, number> = {
 	IOL_SP1: H.sp1, IOL_SP1_B: H.sp1b, IOL_LOCAL_UI: H.localUi, IOL_ISDU_CONTROL: H.isduControl, IOL_ISDU_DATA0: H.isduData0,
 	IOL_PORT_MODE: H.portMode, IOL_PORT_ACTION: H.portAction, IOL_SCENE_SPEED_SOURCE: H.sceneSpeedSource,
-	IOL_LIGHTBARRIER1_SOURCE: H.lightbarrier1Source, IOL_PD_IN: I.pdIn, IOL_EVENT_COUNTER: I.eventCounter,
+	IOL_LIGHTBARRIER1_SOURCE: H.lightbarrier1Source, IOL_LB1_GPIO: I.lb1Gpio, IOL_LB1_MIXED: I.lb1Mixed, IOL_LB1_SIMULATED: I.lb1Simulated, IOL_PD_IN: I.pdIn, IOL_EVENT_COUNTER: I.eventCounter,
 	IOL_SWITCH_COUNT: I.switchCount, IOL_OPERATING_HOURS: I.hours, IOL_PORT_STATE: I.portState, IOL_TEMPERATURE: I.temperature,
 	IOL_OBJECT1: I.object1, IOL_BELT_SPEED: I.beltSpeed, IOL_HISTORY0_CODE: I.history0, IOL_HISTORY7_MODE: I.history0 + 15,
 };
@@ -99,6 +99,9 @@ export interface IolState {
 	dirt: number;
 	serial: number;
 	beltSpeed: number;
+	/** light barrier 1: raw GPIO level (1 = high), the real part through the sensor's settings, the simulated
+	 *  belt (both 1 = interrupted) */
+	lb1: { gpio: number; mixed: number; simulated: number };
 	/** the parameters as the registers show them (the device's values) */
 	p: {
 		sp1: number; sp2: number; logic1: number; mode1: number; hyst1: number; sp1b: number; sp2b: number; logic2: number; mode2: number; hyst2: number;
@@ -109,7 +112,7 @@ export interface IolState {
 	button: boolean;
 	scene: {
 		fromConveyor: boolean; speed: number; objects: number; gap: number; beamH: number; distance: number; align: number; dirtRate: number;
-		hold: number; faults: { short: boolean; cable: boolean; hot: boolean }; run: boolean; lightbarrier1Sim: boolean;
+		hold: number; faults: { short: boolean; cable: boolean; hot: boolean }; run: boolean; /** source of register 180: 0 real, 1 simulated belt, 2 real part through the sensor */ lightbarrier1Source: number;
 	};
 }
 
@@ -142,6 +145,7 @@ export function decodeState(b: RegisterBlock): IolState {
 		port: { state, dsValid: (ps & 0x100) !== 0, otherDevice: (ps & 0x200) !== 0, mode: h(H.portMode), validation: h(H.portValidation), dsMode: h(H.portDsMode) },
 		temperature: s16(i(I.temperature)), commandResult: i(I.commandResult), objects,
 		dirt: i(I.dirt) / 1000, serial: i(I.serial), beltSpeed: i(I.beltSpeed),
+		lb1: { gpio: i(I.lb1Gpio), mixed: i(I.lb1Mixed), simulated: i(I.lb1Simulated) },
 		p: {
 			sp1: h(H.sp1), sp2: h(H.sp2), logic1: h(H.logic1), mode1: h(H.mode1), hyst1: h(H.hyst1), sp1b: h(H.sp1b), sp2b: h(H.sp2b),
 			logic2: h(H.logic2), mode2: h(H.mode2), hyst2: h(H.hyst2), teachMode: h(H.teachMode), timerMode: h(H.timerMode),
@@ -154,7 +158,7 @@ export function decodeState(b: RegisterBlock): IolState {
 			fromConveyor: h(H.sceneSpeedSource) === 1, speed: h(H.sceneSpeed), objects: h(H.sceneObjects), gap: h(H.sceneGap),
 			beamH: h(H.sceneBeamHeight), distance: h(H.sceneDistance), align: h(H.sceneAlign) / 10, dirtRate: h(H.sceneDirtRate),
 			hold: h(H.sceneHold), faults: { short: (faults & 1) !== 0, cable: (faults & 2) !== 0, hot: (faults & 4) !== 0 },
-			run: h(H.sceneRun) !== 0, lightbarrier1Sim: h(H.lightbarrier1Source) === 1,
+			run: h(H.sceneRun) !== 0, lightbarrier1Source: h(H.lightbarrier1Source),
 		},
 	};
 }

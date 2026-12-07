@@ -16,8 +16,9 @@ void setup() noexcept;
 
 /// One I/O cycle (after the inputs, before the PLC): the register writes since the last cycle (parameters,
 /// commands, ISDU, port, scene), the model for the elapsed time in steps of 1 ms, its state into the
-/// registers. With IolLightbarrier1Source = 1 the simulated output replaces light barrier 1 (register 180),
-/// wired like the real one to the FCU's NPN input.
+/// registers. Light barrier 1 three ways: raw GPIO (556, written by io.cpp), the real part through the
+/// sensor's settings (557, a second evaluation of the same device), the simulated belt (558);
+/// IolLightbarrier1Source picks register 180 (2 mixed by default, 1 simulated, 0 real).
 /// Changes are handed to the log thread 2 s after the last one (store_pending_changes()).
 void cycle(std::uint32_t now) noexcept;
 

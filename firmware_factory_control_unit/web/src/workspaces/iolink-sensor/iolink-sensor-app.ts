@@ -23,6 +23,12 @@ import { wsRegisterIo } from "./iol-ws-io.ts";
 import { Trend } from "./iol-trend.ts";
 import { createIol3DView, type Focus, type Iol3DHandles } from "./iol-3d-view.ts";
 
+/** Sources of register 180 (IolLightbarrier1Source). */
+const LB1_SOURCES: [number, string][] = [
+	[2, "reales Teil durch die RL-16 IOL (gemischt)"],
+	[1, "simuliertes Band (3D)"],
+	[0, "reale Lichtschranke direkt"],
+];
 const POLL_MS = 200;
 
 type Page = "topo" | "ident" | "params" | "teach" | "pd" | "events" | "diag" | "isdu" | "iodd" | "backup";
@@ -326,7 +332,8 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 					${[[0, "keine Zunahme"], [5, "langsam (5 %/min)"], [30, "schnell (30 %/min)"]].map(([v, t]) => html`<option value=${v} ?selected=${sc.dirtRate === v}>${t}</option>`)}</select>
 					<output>${Math.round((this.s?.dirt ?? 0) * 100)} %</output></label>
 				<label>Lichtschranke 1 (Reg. 180) <select @change=${(e: Event) => void this.scene(H.lightbarrier1Source, Number((e.target as HTMLSelectElement).value))}>
-					<option value="0" ?selected=${!sc.lightbarrier1Sim}>reale Lichtschranke</option><option value="1" ?selected=${sc.lightbarrier1Sim}>Q1 der RL-16 IOL (simuliert)</option></select></label>
+					${LB1_SOURCES.map(([v, t]) => html`<option value=${v} ?selected=${sc.lightbarrier1Source === v}>${t}</option>`)}</select></label>
+				<output class="iol-lb1">GPIO ${this.s?.lb1.gpio ? "high" : "low"} · gemischt ${this.s?.lb1.mixed ?? "–"} · simuliert ${this.s?.lb1.simulated ?? "–"}</output>
 			</div>
 			<div class="btns">
 				<button @click=${() => void this.scene(H.sceneRun, sc.run ? 0 : 1)}>${sc.run ? "Band Stopp" : "Band Start"}</button>
@@ -384,7 +391,8 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 					<tr><td>Gesteckt</td><td>${s && s.port.state !== "nodevice" ? `Vendor ${hex(VENDOR_ID)} · Device ${hex(plugged, 6)} · S/N …${String(s.serial).padStart(4, "0")}` : "–"}</td></tr>
 					<tr><td>Data-Storage-Speicher</td><td>${s?.port.dsValid ? "vorhanden" : "leer"}</td></tr>
 					<tr><td>DI-Eingang (Pin 4)</td><td>${s?.port.state === "di" ? `${pin4} → ${pin4 === "24 V" ? "1" : "0"}` : "–"}</td></tr>
-					<tr><td>FCU Lichtschranke 1</td><td>${s?.scene.lightbarrier1Sim ? `Q1 der RL-16 IOL (${s.port.mode === 1 ? "Pin 4 am NPN-Eingang" : "Prozessdatenbit Q1"})` : "reale Lichtschranke"}</td></tr>
+					<tr><td>FCU Lichtschranke 1 (Reg. 180)</td><td>${s ? `${LB1_SOURCES.find(([v]) => v === s.scene.lightbarrier1Source)?.[1] ?? "?"}${s.scene.lightbarrier1Source !== 0 ? ` – ${s.port.mode === 1 ? "Pin 4 am NPN-Eingang" : "Prozessdatenbit Q1"}` : ""}` : "–"}</td></tr>
+					<tr><td>Lichtschranke 1: GPIO / gemischt / simuliert</td><td>${s ? `${s.lb1.gpio ? "high" : "low"} / ${s.lb1.mixed} / ${s.lb1.simulated}` : "–"}</td></tr>
 				</table></div>
 			</div>
 			<div class="box" style="margin-top:12px"><h3>Gerät tauschen (Übung)</h3>

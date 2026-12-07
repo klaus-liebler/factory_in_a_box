@@ -55,7 +55,7 @@ public class IoLinkSensorScene
     [ModbusRegister(Access.ReadWrite, Display = "bool", Kind = RegisterKind.Parameter), ModbusMapping(Address = 571)]
     public ushort IolSceneRun;
 
-    /// <summary>Quelle von Lichtschranke 1 (Register 180): 1 (Voreinstellung) Q1 des simulierten Sensors (DI-Betrieb: Pin 4 am NPN-Eingang der FCU, IO-Link-Betrieb: Prozessdatenbit Q1), 0 reale Lichtschranke</summary>
-    [ModbusRegister(Access.ReadWrite, Min = 0, Max = 1, Kind = RegisterKind.Parameter), ModbusMapping(Address = 572)]
+    /// <summary>Quelle von Lichtschranke 1 (Register 180): 0 reale Lichtschranke, 1 simuliertes Band (IolLb1Simulated), 2 (Voreinstellung) reales Teil durch die simulierte RL-16 IOL (IolLb1Mixed)</summary>
+    [ModbusRegister(Access.ReadWrite, Min = 0, Max = 2, Kind = RegisterKind.Parameter), ModbusMapping(Address = 572)]
     public ushort IolLightbarrier1Source;
 }

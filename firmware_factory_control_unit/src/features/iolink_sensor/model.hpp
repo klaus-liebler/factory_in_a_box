@@ -213,6 +213,11 @@ public:
     /// stored, or a value out of range - the device stays as from the factory.
     bool restore(const Stored& s) noexcept;
 
+    /// A second evaluation with the same device: parameters, port, knob, faults and the optics of `other`'s
+    /// scene (distance, alignment, dirt, beam height), but an empty belt - only `real_object` (set by the
+    /// caller) interrupts the beam. Each cycle before step_ms(); keeps its own switching and timer state.
+    void mirror(const Sensor& other) noexcept;
+
     // ---- scene
     Scene& scene() noexcept { return scene_; }
     const Scene& scene() const noexcept { return scene_; }

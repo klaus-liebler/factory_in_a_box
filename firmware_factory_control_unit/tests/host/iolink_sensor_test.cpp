@@ -316,3 +316,26 @@ TEST(IoLinkSensorStored, ChangesShowInTheSnapshot) {
     s.stored(b);
     EXPECT_FALSE(a == b);
 }
+
+// ---- mixed mode: the same device with the real light barrier in its beam (iolink_sensor.cpp)
+
+TEST(IoLinkSensorMirror, RealObjectThroughTheSameSettings) {
+    auto s = quiet_sensor();
+    s.scene().objects_mode = static_cast<std::uint8_t>(il::ObjectType::wood);
+    s.scene().run = true;  // the simulated belt runs: the mirror must not see its objects
+    ASSERT_EQ(write_u16(s, 60, 1, 5000), il::isdu_error::ok);
+    il::Sensor real(77);
+    real.mirror(s);
+    real.step_ms(300);
+    EXPECT_EQ(real.params().sp1, 5000);
+    EXPECT_EQ(real.scene().object_count, 0u);
+    EXPECT_TRUE(real.q1());  // light switching, free
+    real.scene().real_object = true;
+    real.mirror(s);
+    real.step_ms(50);
+    EXPECT_FALSE(real.q1());  // the real part interrupts
+    ASSERT_EQ(write_u8(s, 61, 1, 1), il::isdu_error::ok);  // dark switching on the device
+    real.mirror(s);
+    real.step_ms(50);
+    EXPECT_TRUE(real.q1());
+}

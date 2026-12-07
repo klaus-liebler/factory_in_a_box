@@ -186,4 +186,16 @@ public class IoLinkSensorStatus
     /// <summary>Ereignisprotokoll Eintrag 7: Modus wie IolLastEventMode</summary>
     [ModbusRegister(Access.ReadOnly), ModbusMapping(Address = 555)]
     public ushort IolHistory7Mode;
+
+    /// <summary>Lichtschranke 1 roh: Pegel des GPIO (1 = high; die reale NPN-Lichtschranke zieht bei Unterbrechung auf 0), ohne Speicherung kurzer Unterbrechungen</summary>
+    [ModbusRegister(Access.ReadOnly, Display = "bool"), ModbusMapping(Address = 556)]
+    public ushort IolLb1Gpio;
+
+    /// <summary>Lichtschranke 1 gemischt: das reale Teil (Lightbarrier1, wie die FCU es liest) im Strahl der simulierten RL-16 IOL, verarbeitet mit deren Einstellungen (Schaltlogik, Zeitstufe, Ausgangsschaltung, Port); 1 = unterbrochen</summary>
+    [ModbusRegister(Access.ReadOnly, Display = "bool"), ModbusMapping(Address = 557)]
+    public ushort IolLb1Mixed;
+
+    /// <summary>Lichtschranke 1 simuliert: Q1 der RL-16 IOL am simulierten Förderband (3D-Ansicht); 1 = unterbrochen</summary>
+    [ModbusRegister(Access.ReadOnly, Display = "bool"), ModbusMapping(Address = 558)]
+    public ushort IolLb1Simulated;
 }

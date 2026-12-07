@@ -6,8 +6,8 @@ Input-Register (nur lesen): Funktionscode 04. Holding-Register (lesen/schreiben)
 
 | Bank | Anzahl Register-Definitionen | Adressbereich |
 |---|---|---|
-| Input | 106 | 0..439 |
-| Holding | 111 | 20..499 |
+| Input | 151 | 0..555 |
+| Holding | 172 | 20..572 |
 
 ## Nach Gruppe
 
@@ -161,192 +161,313 @@ Input-Register (nur lesen): Funktionscode 04. Holding-Register (lesen/schreiben)
 | `gpio1` | Input (R) | 185 | 1 | uint16 |  |  |  | bool | Rev3 PE2 | ns=1;i=5103 | GPIO 1 (J30), binaerer Eingang, aktiv=HIGH (interner Pull-down) -- nur Hardware-Revision 3 |
 | `gpio2` | Input (R) | 186 | 1 | uint16 |  |  |  | bool | Rev3 PE3 | ns=1;i=5104 | GPIO 2 (J31), binaerer Eingang, aktiv=HIGH (interner Pull-down) -- nur Hardware-Revision 3 |
 
+### IO-Link-Sensor Parameter
+
+| Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
+|---|---|---:|---:|---|---|---:|---:|---|---|---|---|
+| `iol_sp1` | Holding (R/W, Parameter) | 500 | 1 | uint16 | Digits | 100 | 16000 | range |  | ns=1;i=5105 | SSC1 Schaltpunkt SP1 (Index 60.1), Empfangspegel |
+| `iol_sp2` | Holding (R/W, Parameter) | 501 | 1 | uint16 | Digits | 0 | 16000 | decimal |  | ns=1;i=5106 | SSC1 Schaltpunkt SP2 (Index 60.2), nur Fenster/Zweipunkt |
+| `iol_logic1` | Holding (R/W, Parameter) | 502 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5107 | SSC1 Logik (Index 61.1): 0 hellschaltend (High active), 1 dunkelschaltend; Drehschalter L/D uebersteuert |
+| `iol_mode1` | Holding (R/W, Parameter) | 503 | 1 | uint16 |  | 0 | 3 | decimal |  | ns=1;i=5108 | SSC1 Modus (Index 61.2): 0 aus, 1 Einpunkt, 2 Fenster, 3 Zweipunkt |
+| `iol_hyst1` | Holding (R/W, Parameter) | 504 | 1 | uint16 | Digits | 0 | 4000 | decimal |  | ns=1;i=5109 | SSC1 Hysterese (Index 61.3), 0 = automatisch 10 % von SP1 |
+| `iol_sp1_b` | Holding (R/W, Parameter) | 505 | 1 | uint16 | Digits | 100 | 16000 | decimal |  | ns=1;i=5110 | SSC2 Schaltpunkt SP1 (Index 62.1) |
+| `iol_sp2_b` | Holding (R/W, Parameter) | 506 | 1 | uint16 | Digits | 0 | 16000 | decimal |  | ns=1;i=5111 | SSC2 Schaltpunkt SP2 (Index 62.2) |
+| `iol_logic2` | Holding (R/W, Parameter) | 507 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5112 | SSC2 Logik (Index 63.1) |
+| `iol_mode2` | Holding (R/W, Parameter) | 508 | 1 | uint16 |  | 0 | 3 | decimal |  | ns=1;i=5113 | SSC2 Modus (Index 63.2) |
+| `iol_hyst2` | Holding (R/W, Parameter) | 509 | 1 | uint16 | Digits | 0 | 4000 | decimal |  | ns=1;i=5114 | SSC2 Hysterese (Index 63.3) |
+| `iol_teach_mode` | Holding (R/W, Parameter) | 510 | 1 | uint16 |  | 0 | 2 | decimal |  | ns=1;i=5115 | Teach-Empfindlichkeit (Index 80): 0 Standard 50 %, 1 transparent 85 %, 2 hohe Reserve 25 % |
+| `iol_timer_mode` | Holding (R/W, Parameter) | 511 | 1 | uint16 |  | 0 | 4 | decimal |  | ns=1;i=5116 | Zeitfunktion Q1 (Index 1085): 0 aus, 1 Einschalt-, 2 Ausschalt-, 3 Ein/Aus-Verzoegerung, 4 Impuls |
+| `iol_time1` | Holding (R/W, Parameter) | 512 | 1 | uint16 | ms | 1 | 30000 | decimal |  | ns=1;i=5117 | Zeit 1 (Index 1087) |
+| `iol_time2` | Holding (R/W, Parameter) | 513 | 1 | uint16 | ms | 1 | 30000 | decimal |  | ns=1;i=5118 | Zeit 2 (Index 1088) |
+| `iol_pin2_config` | Holding (R/W, Parameter) | 514 | 1 | uint16 |  | 0 | 3 | decimal |  | ns=1;i=5119 | Pin 2 (Index 121): 0 aus, 1 Q1 invertiert, 2 SSC2, 3 Warnausgang |
+| `iol_out_type` | Holding (R/W, Parameter) | 515 | 1 | uint16 |  | 1 | 3 | decimal |  | ns=1;i=5120 | Q1 Ausgangsschaltung Pin 4 (Index 91): 1 PNP, 2 NPN, 3 Gegentakt |
+| `iol_out_type2` | Holding (R/W, Parameter) | 516 | 1 | uint16 |  | 1 | 3 | decimal |  | ns=1;i=5121 | Pin 2 Ausgangsschaltung (Index 92): 1 PNP, 2 NPN, 3 Gegentakt |
+| `iol_qor_warn` | Holding (R/W, Parameter) | 517 | 1 | uint16 |  | 11 | 40 | decimal |  | ns=1;i=5122 | Warnschwelle Funktionsreserve (Index 179) in 0,1 |
+| `iol_access_locks` | Holding (R/W, Parameter) | 518 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5123 | Device Access Locks (Index 12): Bit 0 Parameter, Bit 1 Data Storage, Bit 3 lokale Bedienung |
+| `iol_find_me` | Holding (R/W, Parameter) | 519 | 1 | uint16 |  |  |  | bool |  | ns=1;i=5124 | Find me (Index 204): alle LEDs blinken |
+| `iol_sender_off` | Holding (R/W, Parameter) | 520 | 1 | uint16 |  |  |  | bool |  | ns=1;i=5125 | Sender aus (Index 97), Testfunktion |
+| `iol_teach_channel` | Holding (R/W, Parameter) | 521 | 1 | uint16 |  | 0 | 2 | decimal |  | ns=1;i=5126 | Teach-in Channel (Index 58): 0 Standard, 1 SSC1, 2 SSC2 |
+| `iol_system_command` | Holding (R/W, Command) | 522 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5127 | Systemkommando (Index 2), z. B. 0x41 Teach SP1, 0x43/0x44 TP1/TP2, 0x40 Apply, 0x47/0x48 dynamisch, 0x82 Werkseinstellung; liest danach 0, Ergebnis in IolCommandResult |
+| `iol_local_ui` | Holding (R/W, Parameter) | 523 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5128 | Lokale Bedienung am Geraet (schreibt die 3D-Ansicht): Bit 0..1 Drehschalter (0 L, 1 D, 2 M), Bit 2 Teach-Taste gedrueckt |
+| `iol_isdu_index` | Holding (R/W, Parameter) | 524 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5129 | ISDU-Postfach: Index |
+| `iol_isdu_subindex` | Holding (R/W, Parameter) | 525 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5130 | ISDU-Postfach: Subindex (0 = ganzer Datensatz) |
+| `iol_isdu_control` | Holding (R/W, Command) | 526 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5131 | ISDU-Postfach Auftrag: Bit 0..7 Datenlaenge beim Schreiben, Bit 8 Lesen, Bit 9 Schreiben; die Firmware setzt Bit 15 (fertig) und bei Fehler Bit 14 |
+| `iol_isdu_status` | Holding (R/W, Parameter) | 527 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5132 | ISDU-Postfach Ergebnis: 0 ok bzw. Fehlercode 0x80xx; nach dem Lesen Laenge der Antwort in Bit 0..7 von IolIsduControl |
+| `iol_isdu_data0` | Holding (R/W, Parameter) | 528 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5133 | ISDU-Postfach Daten, Byte 0 (hohes Byte) und 1 |
+| `iol_isdu_data1` | Holding (R/W, Parameter) | 529 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5134 | ISDU-Postfach Daten, Byte 2 (hohes Byte) und 3 |
+| `iol_isdu_data2` | Holding (R/W, Parameter) | 530 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5135 | ISDU-Postfach Daten, Byte 4 (hohes Byte) und 5 |
+| `iol_isdu_data3` | Holding (R/W, Parameter) | 531 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5136 | ISDU-Postfach Daten, Byte 6 (hohes Byte) und 7 |
+| `iol_isdu_data4` | Holding (R/W, Parameter) | 532 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5137 | ISDU-Postfach Daten, Byte 8 (hohes Byte) und 9 |
+| `iol_isdu_data5` | Holding (R/W, Parameter) | 533 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5138 | ISDU-Postfach Daten, Byte 10 (hohes Byte) und 11 |
+| `iol_isdu_data6` | Holding (R/W, Parameter) | 534 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5139 | ISDU-Postfach Daten, Byte 12 (hohes Byte) und 13 |
+| `iol_isdu_data7` | Holding (R/W, Parameter) | 535 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5140 | ISDU-Postfach Daten, Byte 14 (hohes Byte) und 15 |
+| `iol_isdu_data8` | Holding (R/W, Parameter) | 536 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5141 | ISDU-Postfach Daten, Byte 16 (hohes Byte) und 17 |
+| `iol_isdu_data9` | Holding (R/W, Parameter) | 537 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5142 | ISDU-Postfach Daten, Byte 18 (hohes Byte) und 19 |
+| `iol_isdu_data10` | Holding (R/W, Parameter) | 538 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5143 | ISDU-Postfach Daten, Byte 20 (hohes Byte) und 21 |
+| `iol_isdu_data11` | Holding (R/W, Parameter) | 539 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5144 | ISDU-Postfach Daten, Byte 22 (hohes Byte) und 23 |
+| `iol_isdu_data12` | Holding (R/W, Parameter) | 540 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5145 | ISDU-Postfach Daten, Byte 24 (hohes Byte) und 25 |
+| `iol_isdu_data13` | Holding (R/W, Parameter) | 541 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5146 | ISDU-Postfach Daten, Byte 26 (hohes Byte) und 27 |
+| `iol_isdu_data14` | Holding (R/W, Parameter) | 542 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5147 | ISDU-Postfach Daten, Byte 28 (hohes Byte) und 29 |
+| `iol_isdu_data15` | Holding (R/W, Parameter) | 543 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5148 | ISDU-Postfach Daten, Byte 30 (hohes Byte) und 31 |
+| `iol_port_mode` | Holding (R/W, Parameter) | 544 | 1 | uint16 |  | 0 | 3 | decimal |  | ns=1;i=5149 | Port X1 Betriebsart: 0 aus, 1 DI (SIO), 3 IO-Link |
+| `iol_port_validation` | Holding (R/W, Parameter) | 545 | 1 | uint16 |  | 0 | 2 | decimal |  | ns=1;i=5150 | Port X1 Validierung: 0 keine, 1 typkompatibel, 2 identisch |
+| `iol_port_ds_mode` | Holding (R/W, Parameter) | 546 | 1 | uint16 |  | 0 | 2 | decimal |  | ns=1;i=5151 | Port X1 Data Storage: 0 aus, 1 Sichern + Wiederherstellen, 2 nur Wiederherstellen |
+| `iol_port_action` | Holding (R/W, Command) | 547 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5152 | Port X1 Aktion: 1 gestecktes Geraet projektieren, 2 Data-Storage-Kopie loeschen, 3 gleiches Geraet tauschen, 4 anderen Typ stecken; liest danach 0 |
+
+### IO-Link-Sensor Szene
+
+| Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
+|---|---|---:|---:|---|---|---:|---:|---|---|---|---|
+| `iol_scene_speed_source` | Holding (R/W, Parameter) | 560 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5153 | Band: 0 Geschwindigkeit aus IolSceneSpeed, 1 aus dem Foerderband-Motor (ConveyorPwm, Register 40) |
+| `iol_scene_speed` | Holding (R/W, Parameter) | 561 | 1 | uint16 | mm/s | 0 | 200 | decimal |  | ns=1;i=5154 | Bandgeschwindigkeit bei manueller Vorgabe |
+| `iol_scene_objects` | Holding (R/W, Parameter) | 562 | 1 | uint16 |  | 0 | 6 | decimal |  | ns=1;i=5155 | Werkstuecke: 0 keine, 1 Holz, 2 Acryl, 3 Folie, 4 Metall, 5 flach, 6 gemischt |
+| `iol_scene_gap` | Holding (R/W, Parameter) | 563 | 1 | uint16 | mm | 10 | 300 | decimal |  | ns=1;i=5156 | Luecke zwischen Werkstuecken |
+| `iol_scene_beam_height` | Holding (R/W, Parameter) | 564 | 1 | uint16 | mm | 4 | 30 | decimal |  | ns=1;i=5157 | Hoehe des Lichtstrahls ueber dem Band |
+| `iol_scene_distance` | Holding (R/W, Parameter) | 565 | 1 | uint16 | mm | 190 | 6000 | decimal |  | ns=1;i=5158 | Abstand Sensor - Reflektor |
+| `iol_scene_align` | Holding (R/W, Parameter) | 566 | 1 | uint16 |  | 0 | 60 | decimal |  | ns=1;i=5159 | Fehlausrichtung in 0,1 Grad |
+| `iol_scene_dirt_rate` | Holding (R/W, Parameter) | 567 | 1 | uint16 | %/min | 0 | 60 | decimal |  | ns=1;i=5160 | Zunahme der Verschmutzung |
+| `iol_scene_hold` | Holding (R/W, Parameter) | 568 | 1 | uint16 |  | 0 | 5 | decimal |  | ns=1;i=5161 | Werkstueck von Hand im Strahl: 0 keins, sonst Art wie IolSceneObjects |
+| `iol_scene_faults` | Holding (R/W, Parameter) | 569 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5162 | Fehler einspeisen: Bit 0 Kurzschluss Q1, Bit 1 Kabelbruch, Bit 2 Uebertemperatur |
+| `iol_scene_action` | Holding (R/W, Command) | 570 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5163 | Aktion: 1 reinigen, 2 ein Werkstueck auflegen; liest danach 0 |
+| `iol_scene_run` | Holding (R/W, Parameter) | 571 | 1 | uint16 |  |  |  | bool |  | ns=1;i=5164 | Band laeuft (in der Simulation) |
+| `iol_lightbarrier1_source` | Holding (R/W, Parameter) | 572 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5165 | Quelle von Lichtschranke 1 (Register 180): 1 (Voreinstellung) Q1 des simulierten Sensors (DI-Betrieb: Pin 4 am NPN-Eingang der FCU, IO-Link-Betrieb: Prozessdatenbit Q1), 0 reale Lichtschranke |
+
+### IO-Link-Sensor Prozessdaten
+
+| Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
+|---|---|---:|---:|---|---|---:|---:|---|---|---|---|
+| `iol_pd_in` | Input (R) | 500 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5166 | Prozessdaten wie auf der IO-Link-Leitung: Bit 0 QL1 (Q1), Bit 1 QL2 (Pin 2), Bit 2..15 Empfangspegel (14 bit); 0 bei ungueltigen Prozessdaten |
+| `iol_level` | Input (R) | 501 | 1 | uint16 | Digits |  |  | decimal |  | ns=1;i=5167 | Empfangspegel (Index 180) |
+| `iol_quality_of_run` | Input (R) | 502 | 1 | uint16 | 0,01 |  |  | decimal |  | ns=1;i=5168 | Funktionsreserve = freier Pegel / SP1 (Index 115), in 0,01 |
+| `iol_device_status` | Input (R) | 503 | 1 | uint16 |  |  |  | status |  | ns=1;i=5169 | Device Status (Index 36): 0 ok, 1 Wartung, 2 ausserhalb Spezifikation, 3 Funktionspruefung, 4 Fehler |
+| `iol_teach_result` | Input (R) | 504 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5170 | Teach-in Result (Index 59): Bit 0..3 Zustand (0 IDLE, 1 SP1 ok, 2 SP2 ok, 4 wartet, 5 laeuft, 7 Fehler), Bit 4 TP1, Bit 5 TP2 |
+| `iol_quality_of_teach` | Input (R) | 505 | 1 | uint16 | % |  |  | decimal |  | ns=1;i=5171 | Quality of Teach SSC1 (Index 114.1) |
+| `iol_event1` | Input (R) | 506 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5172 | Anstehendes Ereignis 1 (Code, 0 = keins; Detailed Device Status Index 37) |
+| `iol_event2` | Input (R) | 507 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5173 | Anstehendes Ereignis 2 |
+| `iol_event3` | Input (R) | 508 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5174 | Anstehendes Ereignis 3 |
+| `iol_event_counter` | Input (R) | 509 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5175 | Zaehlt jedes gemeldete Ereignis (Geraet und Port), fuer die Ereignisliste |
+| `iol_last_event_code` | Input (R) | 510 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5176 | Code des zuletzt gemeldeten Ereignisses |
+| `iol_last_event_mode` | Input (R) | 511 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5177 | Modus des letzten Ereignisses: 1 einmalig, 2 kommt, 3 geht; Bit 8 = vom Master (Port) |
+| `iol_teach_flash` | Input (R) | 512 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5178 | Rueckmeldung der lokalen Bedienung fuer die LEDs: 0 keine, 1 Teach ok, 2 Teach fehlgeschlagen, 3 abgebrochen, 4 gesperrt |
+| `iol_switch_count` | Input (R) | 513..514 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5179 | Schaltspiele Q1 seit Reset (Index 191) |
+| `iol_operating_hours` | Input (R) | 515..516 | 2 | uint32[^byteorder] | h |  |  | decimal |  | ns=1;i=5180 | Betriebsstunden gesamt (Index 190.1) |
+| `iol_port_state` | Input (R) | 517 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5181 | Port X1: Bit 0..3 Zustand (0 aus, 1 Hochlauf, 2 IO-Link Betrieb, 3 DI, 4 kein Geraet, 5 Fehler Validierung), Bit 8 Data-Storage-Kopie vorhanden, Bit 9 andere Device-ID gesteckt |
+| `iol_temperature` | Input (R) | 518 | 1 | int16 | degC |  |  | decimal |  | ns=1;i=5182 | Geraetetemperatur (Index 154) |
+| `iol_command_result` | Input (R) | 519 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5183 | Ergebnis des letzten Systemkommandos bzw. Parameter-Schreibens: 0 ok, sonst ISDU-Fehlercode 0x80xx |
+| `iol_object1` | Input (R) | 520 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5184 | Werkstueck 1 fuer die 3D-Ansicht: hohes Byte Art (0 keins, 1 Holz, 2 Acryl, 3 Folie, 4 Metall, 5 flach, Bit 7 = von Hand gehalten), niedriges Byte reserviert |
+| `iol_object1_x` | Input (R) | 521 | 1 | int16 | mm |  |  | decimal |  | ns=1;i=5185 | Lage Werkstueck 1 relativ zum Lichtstrahl |
+| `iol_object2` | Input (R) | 522 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5186 | Werkstueck 2 (wie IolObject1) |
+| `iol_object2_x` | Input (R) | 523 | 1 | int16 | mm |  |  | decimal |  | ns=1;i=5187 | Lage Werkstueck 2 |
+| `iol_object3` | Input (R) | 524 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5188 | Werkstueck 3 (wie IolObject1) |
+| `iol_object3_x` | Input (R) | 525 | 1 | int16 | mm |  |  | decimal |  | ns=1;i=5189 | Lage Werkstueck 3 |
+| `iol_object4` | Input (R) | 526 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5190 | Werkstueck 4 (wie IolObject1) |
+| `iol_object4_x` | Input (R) | 527 | 1 | int16 | mm |  |  | decimal |  | ns=1;i=5191 | Lage Werkstueck 4 |
+| `iol_dirt` | Input (R) | 528 | 1 | uint16 | Promille |  |  | decimal |  | ns=1;i=5192 | Verschmutzung von Frontscheibe und Reflektor (nur Simulation, das echte Geraet kennt sie nicht) |
+| `iol_serial` | Input (R) | 529 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5193 | Seriennummer des gesteckten Geraets (letzte 4 Ziffern, aendert sich beim Geraetetausch) |
+| `iol_belt_speed` | Input (R) | 530 | 1 | uint16 | mm/s |  |  | decimal |  | ns=1;i=5194 | Bandgeschwindigkeit in der Simulation |
+| `iol_history0_code` | Input (R) | 540 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5195 | Ereignisprotokoll Eintrag 0 (neuestes): Code, 0 = leer |
+| `iol_history0_mode` | Input (R) | 541 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5196 | Ereignisprotokoll Eintrag 0: Modus wie IolLastEventMode |
+| `iol_history1_code` | Input (R) | 542 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5197 | Ereignisprotokoll Eintrag 1 (1 davor): Code, 0 = leer |
+| `iol_history1_mode` | Input (R) | 543 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5198 | Ereignisprotokoll Eintrag 1: Modus wie IolLastEventMode |
+| `iol_history2_code` | Input (R) | 544 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5199 | Ereignisprotokoll Eintrag 2 (2 davor): Code, 0 = leer |
+| `iol_history2_mode` | Input (R) | 545 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5200 | Ereignisprotokoll Eintrag 2: Modus wie IolLastEventMode |
+| `iol_history3_code` | Input (R) | 546 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5201 | Ereignisprotokoll Eintrag 3 (3 davor): Code, 0 = leer |
+| `iol_history3_mode` | Input (R) | 547 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5202 | Ereignisprotokoll Eintrag 3: Modus wie IolLastEventMode |
+| `iol_history4_code` | Input (R) | 548 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5203 | Ereignisprotokoll Eintrag 4 (4 davor): Code, 0 = leer |
+| `iol_history4_mode` | Input (R) | 549 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5204 | Ereignisprotokoll Eintrag 4: Modus wie IolLastEventMode |
+| `iol_history5_code` | Input (R) | 550 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5205 | Ereignisprotokoll Eintrag 5 (5 davor): Code, 0 = leer |
+| `iol_history5_mode` | Input (R) | 551 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5206 | Ereignisprotokoll Eintrag 5: Modus wie IolLastEventMode |
+| `iol_history6_code` | Input (R) | 552 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5207 | Ereignisprotokoll Eintrag 6 (6 davor): Code, 0 = leer |
+| `iol_history6_mode` | Input (R) | 553 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5208 | Ereignisprotokoll Eintrag 6: Modus wie IolLastEventMode |
+| `iol_history7_code` | Input (R) | 554 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5209 | Ereignisprotokoll Eintrag 7 (7 davor): Code, 0 = leer |
+| `iol_history7_mode` | Input (R) | 555 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5210 | Ereignisprotokoll Eintrag 7: Modus wie IolLastEventMode |
+
 ### Lichtschranken
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `lightbarrier1` | Input (R) | 180 | 1 | uint16 |  |  |  | bool | Rev1 PC6, Rev2 PC7 | ns=1;i=5105 | Lichtschranke 1 (NPN, aktiv=LOW) |
-| `lightbarrier2` | Input (R) | 181 | 1 | uint16 |  |  |  | bool | Rev1 PC7, Rev2 PC8 | ns=1;i=5106 | Lichtschranke 2 (NPN, aktiv=LOW) |
-| `lightbarrier3` | Input (R) | 182 | 1 | uint16 |  |  |  | bool | Rev1 PC8 | ns=1;i=5107 | Lichtschranke 3 (NPN, aktiv=LOW) -- nur Hardware-Revision 1 |
+| `lightbarrier1` | Input (R) | 180 | 1 | uint16 |  |  |  | bool | Rev1 PC6, Rev2 PC7 | ns=1;i=5211 | Lichtschranke 1 (NPN, aktiv=LOW) |
+| `lightbarrier2` | Input (R) | 181 | 1 | uint16 |  |  |  | bool | Rev1 PC7, Rev2 PC8 | ns=1;i=5212 | Lichtschranke 2 (NPN, aktiv=LOW) |
+| `lightbarrier3` | Input (R) | 182 | 1 | uint16 |  |  |  | bool | Rev1 PC8 | ns=1;i=5213 | Lichtschranke 3 (NPN, aktiv=LOW) -- nur Hardware-Revision 1 |
 
 ### Malibotti Steuerung
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `malibotti_mission_control` | Holding (R/W, Command) | 111 | 1 | int16 |  |  |  | decimal |  | ns=1;i=5108 | Mission-Start/-Status wie RoArmMissionControl: >0 = Mission mit dieser Nummer starten bzw. sie laeuft, 0 = Leerlauf/letzter Lauf erfolgreich, <0 = Leerlauf/letzter Lauf mit Fehlercode -Wert (-1 Roboter antwortet nicht, -2 Mission unbekannt, -3 abgebrochen, sonst Fehler des Roboters). Ein Schreiben wird nur angenommen, wenn der Wert <=0 ist; waehrend einer Mission schreibt die Firmware die laufende Nummer zurueck. Nur Hardware-Revision 3 (USART6, J16). |
+| `malibotti_mission_control` | Holding (R/W, Command) | 111 | 1 | int16 |  |  |  | decimal |  | ns=1;i=5214 | Mission-Start/-Status wie RoArmMissionControl: >0 = Mission mit dieser Nummer starten bzw. sie laeuft, 0 = Leerlauf/letzter Lauf erfolgreich, <0 = Leerlauf/letzter Lauf mit Fehlercode -Wert (-1 Roboter antwortet nicht, -2 Mission unbekannt, -3 abgebrochen, sonst Fehler des Roboters). Ein Schreiben wird nur angenommen, wenn der Wert <=0 ist; waehrend einer Mission schreibt die Firmware die laufende Nummer zurueck. Nur Hardware-Revision 3 (USART6, J16). |
 
 ### Malibotti Status
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `malibotti_status` | Input (R) | 260 | 1 | Bitfeld (MalibottiStatusBits) |  |  |  | binary |  | ns=1;i=5109 | Status-Bitfeld (siehe MalibottiStatusBits) |
-| `malibotti_active_mission` | Input (R) | 261 | 1 | int16 |  |  |  | decimal |  | ns=1;i=5110 | Die Mission, die der Roboter gerade abarbeitet (0: keine) |
+| `malibotti_status` | Input (R) | 260 | 1 | Bitfeld (MalibottiStatusBits) |  |  |  | binary |  | ns=1;i=5215 | Status-Bitfeld (siehe MalibottiStatusBits) |
+| `malibotti_active_mission` | Input (R) | 261 | 1 | int16 |  |  |  | decimal |  | ns=1;i=5216 | Die Mission, die der Roboter gerade abarbeitet (0: keine) |
 
 ### Motor-PWM
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `conveyor_pwm` | Holding (R/W) | 40 | 1 | uint16 | Promille | 0 | 1000 | range | TIM4_CH3/PD14 | ns=1;i=5111 | Foerderband-Motor Duty |
-| `compressor_pwm` | Holding (R/W) | 41 | 1 | uint16 | Promille | 0 | 1000 | range | TIM4_CH4/PD15 | ns=1;i=5112 | Kompressor-Motor Duty |
+| `conveyor_pwm` | Holding (R/W) | 40 | 1 | uint16 | Promille | 0 | 1000 | range | TIM4_CH3/PD14 | ns=1;i=5217 | Foerderband-Motor Duty |
+| `compressor_pwm` | Holding (R/W) | 41 | 1 | uint16 | Promille | 0 | 1000 | range | TIM4_CH4/PD15 | ns=1;i=5218 | Kompressor-Motor Duty |
 
 ### Stromversorgung
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `pwr_bus_voltage_mv` | Input (R) | 110 | 1 | uint16 | mV |  |  | decimal | I2C_4 | ns=1;i=5113 | Busspannung (INA226, 2 mOhm Shunt) |
-| `pwr_shunt_voltage_uv` | Input (R) | 111 | 1 | int16 | uV |  |  | decimal | I2C_4 | ns=1;i=5114 | Shunt-Spannung (INA226, 2 mOhm Shunt) |
-| `pwr_current_ma` | Input (R) | 112 | 1 | int16 | mA |  |  | decimal | I2C_4 | ns=1;i=5115 | Stromaufnahme (INA226, 2 mOhm Shunt) |
-| `pwr_power_mw` | Input (R) | 113 | 1 | uint16 | mW |  |  | decimal | I2C_4 | ns=1;i=5116 | Leistungsaufnahme (INA226) |
-| `pwr_pd_voltage_mv` | Input (R) | 114 | 1 | uint16 | mV |  |  | decimal |  | ns=1;i=5117 | Aktiv ausgehandelte USB-PD-Spannung, PDSink::activeVoltage |
-| `pwr_pd_current_ma` | Input (R) | 115 | 1 | uint16 | mA |  |  | decimal |  | ns=1;i=5118 | Aktiv ausgehandelter USB-PD-Maximalstrom, PDSink::activeCurrent |
-| `pwr_pd_status` | Input (R) | 116 | 1 | uint16 |  |  |  | status |  | ns=1;i=5119 | 0 = verbunden und Spannung eingestellt, 1 = verbunden aber Spannung nicht einstellbar, 2 = kein USB-PD-Netzteil erkannt |
-| `pwr_status` | Input (R) | 117 | 1 | uint16 |  |  |  | status | I2C_4 | ns=1;i=5120 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = INA226 nicht erkannt/Init fehlgeschlagen) |
-| `pwr_pd_protocol` | Input (R) | 118 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5121 | USB-Ladeprotokoll (Bitfeld wie CH224Q-Register 0x09): Bit0 BC, Bit1 QC2, Bit2 QC3, Bit3 PD, Bit4 EPR ausgehandelt; Bit5 Netzteil bietet EPR, Bit6 bietet AVS (Revision 3: CH224Q ueber I2C; Revision 1: nur Bit3 vom eigenen USB-PD-Sink; Revision 2: 0) |
+| `pwr_bus_voltage_mv` | Input (R) | 110 | 1 | uint16 | mV |  |  | decimal | I2C_4 | ns=1;i=5219 | Busspannung (INA226, 2 mOhm Shunt) |
+| `pwr_shunt_voltage_uv` | Input (R) | 111 | 1 | int16 | uV |  |  | decimal | I2C_4 | ns=1;i=5220 | Shunt-Spannung (INA226, 2 mOhm Shunt) |
+| `pwr_current_ma` | Input (R) | 112 | 1 | int16 | mA |  |  | decimal | I2C_4 | ns=1;i=5221 | Stromaufnahme (INA226, 2 mOhm Shunt) |
+| `pwr_power_mw` | Input (R) | 113 | 1 | uint16 | mW |  |  | decimal | I2C_4 | ns=1;i=5222 | Leistungsaufnahme (INA226) |
+| `pwr_pd_voltage_mv` | Input (R) | 114 | 1 | uint16 | mV |  |  | decimal |  | ns=1;i=5223 | Aktiv ausgehandelte USB-PD-Spannung, PDSink::activeVoltage |
+| `pwr_pd_current_ma` | Input (R) | 115 | 1 | uint16 | mA |  |  | decimal |  | ns=1;i=5224 | Aktiv ausgehandelter USB-PD-Maximalstrom, PDSink::activeCurrent |
+| `pwr_pd_status` | Input (R) | 116 | 1 | uint16 |  |  |  | status |  | ns=1;i=5225 | 0 = verbunden und Spannung eingestellt, 1 = verbunden aber Spannung nicht einstellbar, 2 = kein USB-PD-Netzteil erkannt |
+| `pwr_status` | Input (R) | 117 | 1 | uint16 |  |  |  | status | I2C_4 | ns=1;i=5226 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = INA226 nicht erkannt/Init fehlgeschlagen) |
+| `pwr_pd_protocol` | Input (R) | 118 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5227 | USB-Ladeprotokoll (Bitfeld wie CH224Q-Register 0x09): Bit0 BC, Bit1 QC2, Bit2 QC3, Bit3 PD, Bit4 EPR ausgehandelt; Bit5 Netzteil bietet EPR, Bit6 bietet AVS (Revision 3: CH224Q ueber I2C; Revision 1: nur Bit3 vom eigenen USB-PD-Sink; Revision 2: 0) |
 
 ### Drucksensor
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `pressure_raw` | Input (R) | 200 | 1 | uint16 |  |  |  | decimal | PA4 | ns=1;i=5122 | Analoger Drucksensor, Rohwert (ADC1 CH10) |
+| `pressure_raw` | Input (R) | 200 | 1 | uint16 |  |  |  | decimal | PA4 | ns=1;i=5228 | Analoger Drucksensor, Rohwert (ADC1 CH10) |
 
 ### RoArm-M3 Steuerung
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `ro_arm_mission_control` | Holding (R/W, Command) | 110 | 1 | int16 |  |  |  | decimal |  | ns=1;i=5123 | Mission-Start/-Status: >0 = Mission mit diesem Index laeuft, 0 = Leerlauf/letzter Lauf erfolgreich, <0 = Leerlauf/letzter Lauf mit Fehlercode -Wert. Ein Schreiben durch den Client wird nur uebernommen, wenn der aktuelle Wert <=0 ist; versucht ein Client waehrend einer laufenden Mission zu ueberschreiben, schreibt die Firmware im naechsten Zyklus (<=50ms) den tatsaechlich laufenden Index zurueck (siehe RoArmSetupAndLoop::Loop()). |
+| `ro_arm_mission_control` | Holding (R/W, Command) | 110 | 1 | int16 |  |  |  | decimal |  | ns=1;i=5229 | Mission-Start/-Status: >0 = Mission mit diesem Index laeuft, 0 = Leerlauf/letzter Lauf erfolgreich, <0 = Leerlauf/letzter Lauf mit Fehlercode -Wert. Ein Schreiben durch den Client wird nur uebernommen, wenn der aktuelle Wert <=0 ist; versucht ein Client waehrend einer laufenden Mission zu ueberschreiben, schreibt die Firmware im naechsten Zyklus (<=50ms) den tatsaechlich laufenden Index zurueck (siehe RoArmSetupAndLoop::Loop()). |
 
 ### RoArm-M3 Status
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `status` | Input (R) | 250 | 1 | Bitfeld (RoArmStatusBits) |  |  |  | binary |  | ns=1;i=5124 | Status-Bitfeld (siehe RoArmStatusBits) |
-| `ro_arm_active_mission` | Input (R) | 251 | 1 | int16 |  |  |  | decimal |  | ns=1;i=5125 | Spiegel von RoArmMissionControl fuer lesende OPC-UA-/Modbus-Clients |
-| `ro_arm_joint1_angle_centi_deg` | Input (R) | 252 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5126 | Aktueller Winkel Gelenk 1 (Base) |
-| `ro_arm_joint2_angle_centi_deg` | Input (R) | 253 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5127 | Aktueller Winkel Gelenk 2 (Shoulder) |
-| `ro_arm_joint3_angle_centi_deg` | Input (R) | 254 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5128 | Aktueller Winkel Gelenk 3 (Elbow) |
-| `ro_arm_joint4_angle_centi_deg` | Input (R) | 255 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5129 | Aktueller Winkel Gelenk 4 (Wrist) |
-| `ro_arm_joint5_angle_centi_deg` | Input (R) | 256 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5130 | Aktueller Winkel Gelenk 5 (Roll) |
-| `ro_arm_joint6_angle_centi_deg` | Input (R) | 257 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5131 | Aktueller Winkel Gelenk 6 (Gripper) |
+| `status` | Input (R) | 250 | 1 | Bitfeld (RoArmStatusBits) |  |  |  | binary |  | ns=1;i=5230 | Status-Bitfeld (siehe RoArmStatusBits) |
+| `ro_arm_active_mission` | Input (R) | 251 | 1 | int16 |  |  |  | decimal |  | ns=1;i=5231 | Spiegel von RoArmMissionControl fuer lesende OPC-UA-/Modbus-Clients |
+| `ro_arm_joint1_angle_centi_deg` | Input (R) | 252 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5232 | Aktueller Winkel Gelenk 1 (Base) |
+| `ro_arm_joint2_angle_centi_deg` | Input (R) | 253 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5233 | Aktueller Winkel Gelenk 2 (Shoulder) |
+| `ro_arm_joint3_angle_centi_deg` | Input (R) | 254 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5234 | Aktueller Winkel Gelenk 3 (Elbow) |
+| `ro_arm_joint4_angle_centi_deg` | Input (R) | 255 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5235 | Aktueller Winkel Gelenk 4 (Wrist) |
+| `ro_arm_joint5_angle_centi_deg` | Input (R) | 256 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5236 | Aktueller Winkel Gelenk 5 (Roll) |
+| `ro_arm_joint6_angle_centi_deg` | Input (R) | 257 | 1 | int16 | 0.01deg |  |  | decimal |  | ns=1;i=5237 | Aktueller Winkel Gelenk 6 (Gripper) |
 
 ### Waegezelle
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `scale_a_weight` | Input (R) | 220..221 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5132 | Gewicht Waegezelle A |
-| `scale_a_status` | Input (R) | 222 | 1 | uint16 |  |  |  | status |  | ns=1;i=5133 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = keine gueltige Messung) |
-| `scale_b_raw` | Input (R) | 223..224 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5134 | Rohwert Waegezelle B (Reserve/Erweiterung) |
-| `scale_b_status` | Input (R) | 225 | 1 | uint16 |  |  |  | status |  | ns=1;i=5135 | 0 = ok, ungleich 0 = Fehler -- auf dieser Platinen-Revision nicht bestueckt, Register bleibt ungeschrieben (zeigt daher immer 0) |
+| `scale_a_weight` | Input (R) | 220..221 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5238 | Gewicht Waegezelle A |
+| `scale_a_status` | Input (R) | 222 | 1 | uint16 |  |  |  | status |  | ns=1;i=5239 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = keine gueltige Messung) |
+| `scale_b_raw` | Input (R) | 223..224 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5240 | Rohwert Waegezelle B (Reserve/Erweiterung) |
+| `scale_b_status` | Input (R) | 225 | 1 | uint16 |  |  |  | status |  | ns=1;i=5241 | 0 = ok, ungleich 0 = Fehler -- auf dieser Platinen-Revision nicht bestueckt, Register bleibt ungeschrieben (zeigt daher immer 0) |
 
 ### Stepper-Steuerung
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `stepper_enable` | Holding (R/W) | 60 | 1 | uint16 |  |  |  | bool | PB7 | ns=1;i=5136 | Stepper-Treiber global freigeben |
-| `stepper1_target` | Holding (R/W) | 61..62 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5137 | Zielposition Stepper 1 |
-| `stepper1_speed` | Holding (R/W) | 63 | 1 | uint16 | Schritte/s |  |  | decimal |  | ns=1;i=5138 | Geschwindigkeit Stepper 1 |
-| `stepper1_accel` | Holding (R/W) | 64 | 1 | uint16 | Schritte/s^2 |  |  | decimal |  | ns=1;i=5139 | Beschleunigung Stepper 1 |
-| `stepper2_target` | Holding (R/W) | 65..66 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5140 | Zielposition Stepper 2 |
-| `stepper2_speed` | Holding (R/W) | 67 | 1 | uint16 | Schritte/s |  |  | decimal |  | ns=1;i=5141 | Geschwindigkeit Stepper 2 |
-| `stepper2_accel` | Holding (R/W) | 68 | 1 | uint16 | Schritte/s^2 |  |  | decimal |  | ns=1;i=5142 | Beschleunigung Stepper 2 |
-| `stepper1_start_homing` | Holding (R/W, Command) | 69 | 1 | uint16 |  | 0 | 255 | decimal |  | ns=1;i=5143 | 1=Homing starten (stoppt Stepper1, sensorloses Homing per StallGuard; beim Start automatisch, wenn die Motorversorgung da ist), 0=erfolgreich beendet, 2=Timeout (kein Anschlag), 3=TMC2209 antwortet nicht |
-| `stepper2_start_homing` | Holding (R/W, Command) | 70 | 1 | uint16 |  | 0 | 255 | decimal |  | ns=1;i=5144 | 1=Homing starten (stoppt Stepper2, sensorloses Homing per StallGuard; beim Start automatisch, wenn die Motorversorgung da ist), 0=erfolgreich beendet, 2=Timeout (kein Anschlag), 3=TMC2209 antwortet nicht |
+| `stepper_enable` | Holding (R/W) | 60 | 1 | uint16 |  |  |  | bool | PB7 | ns=1;i=5242 | Stepper-Treiber global freigeben |
+| `stepper1_target` | Holding (R/W) | 61..62 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5243 | Zielposition Stepper 1 |
+| `stepper1_speed` | Holding (R/W) | 63 | 1 | uint16 | Schritte/s |  |  | decimal |  | ns=1;i=5244 | Geschwindigkeit Stepper 1 |
+| `stepper1_accel` | Holding (R/W) | 64 | 1 | uint16 | Schritte/s^2 |  |  | decimal |  | ns=1;i=5245 | Beschleunigung Stepper 1 |
+| `stepper2_target` | Holding (R/W) | 65..66 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5246 | Zielposition Stepper 2 |
+| `stepper2_speed` | Holding (R/W) | 67 | 1 | uint16 | Schritte/s |  |  | decimal |  | ns=1;i=5247 | Geschwindigkeit Stepper 2 |
+| `stepper2_accel` | Holding (R/W) | 68 | 1 | uint16 | Schritte/s^2 |  |  | decimal |  | ns=1;i=5248 | Beschleunigung Stepper 2 |
+| `stepper1_start_homing` | Holding (R/W, Command) | 69 | 1 | uint16 |  | 0 | 255 | decimal |  | ns=1;i=5249 | 1=Homing starten (stoppt Stepper1, sensorloses Homing per StallGuard; beim Start automatisch, wenn die Motorversorgung da ist), 0=erfolgreich beendet, 2=Timeout (kein Anschlag), 3=TMC2209 antwortet nicht |
+| `stepper2_start_homing` | Holding (R/W, Command) | 70 | 1 | uint16 |  | 0 | 255 | decimal |  | ns=1;i=5250 | 1=Homing starten (stoppt Stepper2, sensorloses Homing per StallGuard; beim Start automatisch, wenn die Motorversorgung da ist), 0=erfolgreich beendet, 2=Timeout (kein Anschlag), 3=TMC2209 antwortet nicht |
 
 ### Stepper-Status
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `stepper1_position` | Input (R) | 240..241 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5145 | Aktuelle Position Stepper 1 |
-| `stepper1_status` | Input (R) | 242 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5146 | Bit0 Enabled, Bit1 Moving, Bit2 Homing fehlgeschlagen, Bit3 InPosition, Bit4 Homing laeuft, Bit5 referenziert (Homing erfolgreich, beim Start oder per StartHoming) |
-| `stepper2_position` | Input (R) | 243..244 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5147 | Aktuelle Position Stepper 2 |
-| `stepper2_status` | Input (R) | 245 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5148 | Bit0 Enabled, Bit1 Moving, Bit2 Homing fehlgeschlagen, Bit3 InPosition, Bit4 Homing laeuft, Bit5 referenziert (Homing erfolgreich, beim Start oder per StartHoming) |
+| `stepper1_position` | Input (R) | 240..241 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5251 | Aktuelle Position Stepper 1 |
+| `stepper1_status` | Input (R) | 242 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5252 | Bit0 Enabled, Bit1 Moving, Bit2 Homing fehlgeschlagen, Bit3 InPosition, Bit4 Homing laeuft, Bit5 referenziert (Homing erfolgreich, beim Start oder per StartHoming) |
+| `stepper2_position` | Input (R) | 243..244 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5253 | Aktuelle Position Stepper 2 |
+| `stepper2_status` | Input (R) | 245 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5254 | Bit0 Enabled, Bit1 Moving, Bit2 Homing fehlgeschlagen, Bit3 InPosition, Bit4 Homing laeuft, Bit5 referenziert (Homing erfolgreich, beim Start oder per StartHoming) |
 
 ### ToF-Sensoren
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `tof1_distance_mm` | Input (R) | 140 | 1 | uint16 | mm |  |  | decimal | I2C_1 (IRQ Rev1 PC15, Rev2 PC14) | ns=1;i=5149 | Abstand Sensor 1 (VL53L0X) |
-| `tof1_status` | Input (R) | 141 | 1 | uint16 |  |  |  | status | I2C_1 (IRQ Rev1 PC15, Rev2 PC14) | ns=1;i=5150 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
-| `tof2_distance_mm` | Input (R) | 142 | 1 | uint16 | mm |  |  | decimal | I2C_2 (IRQ Rev1 PH1, Rev2 PE15) | ns=1;i=5151 | Abstand Sensor 2 (VL53L0X) |
-| `tof2_status` | Input (R) | 143 | 1 | uint16 |  |  |  | status | I2C_2 (IRQ Rev1 PH1, Rev2 PE15) | ns=1;i=5152 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
-| `tof3_distance_mm` | Input (R) | 144 | 1 | uint16 | mm |  |  | decimal | I2C_4 (IRQ Rev1 PA3, Rev2 PD10) | ns=1;i=5153 | Abstand Sensor 3 (VL53L0X) |
-| `tof3_status` | Input (R) | 145 | 1 | uint16 |  |  |  | status | I2C_4 (IRQ Rev1 PA3, Rev2 PD10) | ns=1;i=5154 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
+| `tof1_distance_mm` | Input (R) | 140 | 1 | uint16 | mm |  |  | decimal | I2C_1 (IRQ Rev1 PC15, Rev2 PC14) | ns=1;i=5255 | Abstand Sensor 1 (VL53L0X) |
+| `tof1_status` | Input (R) | 141 | 1 | uint16 |  |  |  | status | I2C_1 (IRQ Rev1 PC15, Rev2 PC14) | ns=1;i=5256 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
+| `tof2_distance_mm` | Input (R) | 142 | 1 | uint16 | mm |  |  | decimal | I2C_2 (IRQ Rev1 PH1, Rev2 PE15) | ns=1;i=5257 | Abstand Sensor 2 (VL53L0X) |
+| `tof2_status` | Input (R) | 143 | 1 | uint16 |  |  |  | status | I2C_2 (IRQ Rev1 PH1, Rev2 PE15) | ns=1;i=5258 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
+| `tof3_distance_mm` | Input (R) | 144 | 1 | uint16 | mm |  |  | decimal | I2C_4 (IRQ Rev1 PA3, Rev2 PD10) | ns=1;i=5259 | Abstand Sensor 3 (VL53L0X) |
+| `tof3_status` | Input (R) | 145 | 1 | uint16 |  |  |  | status | I2C_4 (IRQ Rev1 PA3, Rev2 PD10) | ns=1;i=5260 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
 
 ### Pneumatikventile
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `valve1` | Holding (R/W) | 20 | 1 | uint16 |  |  |  | bool | Rev1 PD10, Rev2 PA8 | ns=1;i=5155 | Pneumatikventil 1 |
-| `valve2` | Holding (R/W) | 21 | 1 | uint16 |  |  |  | bool | Rev1 PD5, Rev2 PC6 | ns=1;i=5156 | Pneumatikventil 2 |
-| `valve3` | Holding (R/W) | 22 | 1 | uint16 |  |  |  | bool | PD11 | ns=1;i=5157 | Pneumatikventil 3 |
-| `vacuum_valve` | Holding (R/W) | 23 | 1 | uint16 |  |  |  | bool | Rev2 PB14 | ns=1;i=5158 | Vakuumventil (nur Hardware-Revision 2) |
-| `vacuum_pump` | Holding (R/W) | 24 | 1 | uint16 |  |  |  | bool | Rev2 PC11 | ns=1;i=5159 | Vakuumpumpe (nur Hardware-Revision 2) |
+| `valve1` | Holding (R/W) | 20 | 1 | uint16 |  |  |  | bool | Rev1 PD10, Rev2 PA8 | ns=1;i=5261 | Pneumatikventil 1 |
+| `valve2` | Holding (R/W) | 21 | 1 | uint16 |  |  |  | bool | Rev1 PD5, Rev2 PC6 | ns=1;i=5262 | Pneumatikventil 2 |
+| `valve3` | Holding (R/W) | 22 | 1 | uint16 |  |  |  | bool | PD11 | ns=1;i=5263 | Pneumatikventil 3 |
+| `vacuum_valve` | Holding (R/W) | 23 | 1 | uint16 |  |  |  | bool | Rev2 PB14 | ns=1;i=5264 | Vakuumventil (nur Hardware-Revision 2) |
+| `vacuum_pump` | Holding (R/W) | 24 | 1 | uint16 |  |  |  | bool | Rev2 PC11 | ns=1;i=5265 | Vakuumpumpe (nur Hardware-Revision 2) |
 
 ### Waegetransmitter
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `wt_firmware_version` | Input (R) | 400 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5160 | Firmware-Version des Transmitters (100 = 1.00) |
-| `wt_instrument_type` | Input (R) | 401 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5161 | Geraetetyp (40 = WT-40) |
-| `wt_program_type` | Input (R) | 404 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5162 | Programmtyp (0 = BASE: Waegen mit 3 Grenzwerten) |
-| `wt_command` | Holding (R/W, Command) | 405 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5163 | Befehlsregister: 7 Tarieren, 8 Nullstellen, 9 Tara loeschen, 99 Einstellungen speichern, 100 Nullpunkt kalibrieren (Waage leer), 101 Kalibrieren mit Gewicht WtCalibrationWeight, 104 Kalibrierung mit Gewicht verwerfen (zurueck zur theoretischen), 130 Tara-Vorgabe WtPresetTare, 65xx Einstellung ueber WtExchange lesen/schreiben (docs/waegetransmitter.md). Die FCU setzt das Register nach Annahme auf 0; das Ergebnis steht in WtCommandResult. |
-| `wt_status` | Input (R) | 406 | 1 | Bitfeld (WtStatusBits) |  |  |  | binary |  | ns=1;i=5164 | Statusregister (siehe WtStatusBits) |
-| `wt_gross_weight` | Input (R) | 407..408 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5165 | Bruttogewicht, Betrag ohne Komma (Vorzeichen: WtStatus Bit 7) |
-| `wt_net_weight` | Input (R) | 409..410 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5166 | Nettogewicht, Betrag ohne Komma (Vorzeichen: WtStatus Bit 8) |
-| `wt_divisions_units` | Input (R) | 413 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5167 | High-Byte Einheit (0 kg, 1 g), Low-Byte Ziffernschritt-Index (9 = 0,1 ... 3 = 10) |
-| `wt_inputs` | Input (R) | 416 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5168 | Digitaleingaenge: Bit 0 Eingang 1, Bit 1 Eingang 2 |
-| `wt_outputs` | Holding (R/W) | 417 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5169 | Schaltausgaenge: Bit 0..2 = Ausgang 1..3 geschlossen. Schreibbar fuer Ausgaenge mit Funktion "fernbedient"; die anderen Bits ueberschreibt die FCU. |
-| `wt_setpoint1` | Holding (R/W) | 418..419 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5170 | Grenzwert 1 (ohne Komma) |
-| `wt_setpoint2` | Holding (R/W) | 420..421 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5171 | Grenzwert 2 (ohne Komma) |
-| `wt_setpoint3` | Holding (R/W) | 422..423 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5172 | Grenzwert 3 (ohne Komma) |
-| `wt_hysteresis1` | Holding (R/W) | 438..439 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5173 | Hysterese 1 (ohne Komma) |
-| `wt_hysteresis2` | Holding (R/W) | 440..441 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5174 | Hysterese 2 (ohne Komma) |
-| `wt_hysteresis3` | Holding (R/W) | 442..443 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5175 | Hysterese 3 (ohne Komma) |
-| `wt_exchange` | Holding (R/W) | 450..451 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5176 | Austauschregister R1/W1 fuer die Befehle 65xx (Einstellung lesen/schreiben) |
-| `wt_calibration_weight` | Holding (R/W) | 464..465 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5177 | Kalibriergewicht fuer Befehl 101 (ohne Komma); die FCU setzt es nach erfolgreicher Kalibrierung auf 0 |
-| `wt_analog_zero` | Holding (R/W) | 466..467 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5178 | Analogausgang: Gewicht bei Bereichsanfang (4 mA / 0 mA / 0 V), ohne Komma |
-| `wt_analog_full_scale` | Holding (R/W) | 468..469 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5179 | Analogausgang: Gewicht bei Bereichsende (20 mA / 10 V / 5 V), ohne Komma |
-| `wt_preset_tare` | Holding (R/W) | 472..473 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5180 | Tara-Vorgabe fuer Befehl 130 (ohne Komma) |
-| `wt_full_scale` | Holding (R/W) | 474..475 | 2 | uint32[^byteorder] |  | 1 | 999999 | decimal |  | ns=1;i=5181 | Nennlast (Messbereichsendwert) in ganzen Einheiten, z. B. 1000 g |
-| `wt_sensitivity` | Holding (R/W) | 476..477 | 2 | uint32[^byteorder] |  | 50000 | 700000 | decimal |  | ns=1;i=5182 | Kennwert der Waegezelle in mV/V x 100000 (z. B. 100000 = 1,00000 mV/V) |
-| `wt_division` | Holding (R/W) | 478 | 1 | uint16 |  | 3 | 12 | decimal |  | ns=1;i=5183 | Ziffernschritt-Index (3 = 10, 4 = 5, 5 = 2, 6 = 1, 7 = 0,5, 8 = 0,2, 9 = 0,1, 10 = 0,05, 11 = 0,02, 12 = 0,01) |
-| `wt_unit` | Holding (R/W) | 479 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5184 | Einheit: 0 = kg, 1 = g |
-| `wt_max_capacity` | Holding (R/W) | 480..481 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5185 | Hoechstlast (ohne Komma); Ueberlast ab Hoechstlast + 9 d. 0 = Nennlast |
-| `wt_filter` | Holding (R/W) | 482 | 1 | uint16 |  | 0 | 9 | decimal |  | ns=1;i=5186 | Filterstufe 0..9 (gleitender Mittelwert, ca. 0,05 ... 7 s) |
-| `wt_stability_range` | Holding (R/W) | 483 | 1 | uint16 |  | 1 | 10 | decimal |  | ns=1;i=5187 | Stillstandsbereich in Ziffernschritten (1..10) |
-| `wt_stability_time` | Holding (R/W) | 484 | 1 | uint16 | 0.1s | 1 | 30 | decimal |  | ns=1;i=5188 | Stillstandszeit in 0,1 s (1..30) |
-| `wt_zero_range` | Holding (R/W) | 485..486 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5189 | Nullstellbereich: Summe aller Nullstellungen hoechstens +/- dieses Gewicht (ohne Komma) |
-| `wt_zero_tracking` | Holding (R/W) | 487 | 1 | uint16 |  | 0 | 5 | decimal |  | ns=1;i=5190 | Nullnachfuehrung in Ziffernschritten (0 = aus, 1..5) |
-| `wt_power_on_zero` | Holding (R/W) | 488..489 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5191 | Einschalt-Nullstellen: beim Start auf Null, wenn \|Brutto\| hoechstens so gross (0 = aus) |
-| `wt_underload` | Holding (R/W) | 490..491 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5192 | Unterlastgrenze: Meldung, wenn Brutto kleiner als -Wert (ohne Komma) |
-| `wt_output1_config` | Holding (R/W) | 492 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5193 | Ausgang 1: Bit 0..2 Funktion (0 aus, 1 Gewicht, 2 Gewicht bei Stillstand, 3 Sammelalarm, 4 fernbedient), Bit 4 Bezug Netto, Bit 5 Oeffner, Bit 8..15 Verzoegerung in 0,1 s |
-| `wt_output2_config` | Holding (R/W) | 493 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5194 | Ausgang 2 (wie WtOutput1Config) |
-| `wt_output3_config` | Holding (R/W) | 494 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5195 | Ausgang 3 (wie WtOutput1Config) |
-| `wt_input_config` | Holding (R/W) | 495 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5196 | Eingangsfunktionen: Bit 0..3 Eingang 1, Bit 4..7 Eingang 2 (0 keine, 1 Nullstellen, 2 Tarieren, 3 Tara loeschen, 4 Anzeige halten) |
-| `wt_analog_config` | Holding (R/W) | 496 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5197 | Analogausgang: 0 = 4..20 mA, 1 = 0..20 mA, 2 = 0..10 V, 3 = 0..5 V; Bit 4 Bezug Netto |
-| `wt_input_terminals` | Holding (R/W) | 497 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5198 | Virtuelle Eingangsklemmen (Bit 0 Eingang 1, Bit 1 Eingang 2): die FCU hat keine eigenen 24-V-Eingaenge fuer den Transmitter, SPS oder Web-Oberflaeche schalten sie hier |
-| `wt_signal_source` | Holding (R/W) | 498 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5199 | Messsignal-Quelle: 0 = Waegezelle A (HX711), 1 = Simulation (WtSimulatedRaw, z. B. von der Web-Oberflaeche mit virtuellen Gewichten) |
-| `wt_simulated_raw` | Holding (R/W) | 452..453 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5200 | Simulierter A/D-Wert (wie Register 220: 1 mV/V = 2147484) |
-| `wt_fault_simulation` | Holding (R/W) | 499 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5201 | Fehler-Simulation fuer den Unterricht: Bit 0 Speisung/Fuehler unterbrochen, Bit 1 Signalleitung unterbrochen, Bit 2 Signalleitungen kurzgeschlossen, Bit 3 Signal verpolt |
-| `wt_command_result` | Input (R) | 420 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5202 | Ergebnis des letzten Befehls: 0 ausgefuehrt, 1 laeuft (wartet auf Stillstand), 2 kein Stillstand, 3 ausserhalb des Bereichs, 4 Stoerung steht an, 5 Kalibrierung abgelehnt, 6 unbekannter Befehl, 7 Wert ungueltig, 8 Speichern fehlgeschlagen |
-| `wt_ext_status` | Input (R) | 421 | 1 | Bitfeld (WtExtStatusBits) |  |  |  | binary |  | ns=1;i=5203 | Weitere Zustaende (siehe WtExtStatusBits) |
-| `wt_raw_counts` | Input (R) | 422..423 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5204 | A/D-Rohwert, der verarbeitet wird (nach Quelle und Fehler-Simulation) |
-| `wt_signal` | Input (R) | 424..425 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5205 | Messsignal in mV/V x 100000 (mV/V-Test) |
-| `wt_calibration_zero` | Input (R) | 426..427 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5206 | Kalibrierung: A/D-Wert des Nullpunkts (Waage leer) |
-| `wt_calibration_span` | Input (R) | 428..429 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5207 | Kalibrierung: A/D-Spanne fuer die Nennlast (theoretisch: Kennwert x 2147484) |
-| `wt_analog_value` | Input (R) | 430 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5208 | Analogausgang in uA (Strom) bzw. mV (Spannung) |
-| `wt_gross_signed` | Input (R) | 432..433 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5209 | Bruttogewicht mit Vorzeichen (ohne Komma) - bequemer als Betrag + Statusbit |
-| `wt_net_signed` | Input (R) | 434..435 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5210 | Nettogewicht mit Vorzeichen (ohne Komma) |
-| `wt_zero_offset` | Input (R) | 436..437 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5211 | Nullstellspeicher: Summe aller Nullstellungen seit der Kalibrierung (ohne Komma) |
-| `wt_tare` | Input (R) | 438..439 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5212 | Aktive Tara (ohne Komma) |
+| `wt_firmware_version` | Input (R) | 400 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5266 | Firmware-Version des Transmitters (100 = 1.00) |
+| `wt_instrument_type` | Input (R) | 401 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5267 | Geraetetyp (40 = WT-40) |
+| `wt_program_type` | Input (R) | 404 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5268 | Programmtyp (0 = BASE: Waegen mit 3 Grenzwerten) |
+| `wt_command` | Holding (R/W, Command) | 405 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5269 | Befehlsregister: 7 Tarieren, 8 Nullstellen, 9 Tara loeschen, 99 Einstellungen speichern, 100 Nullpunkt kalibrieren (Waage leer), 101 Kalibrieren mit Gewicht WtCalibrationWeight, 104 Kalibrierung mit Gewicht verwerfen (zurueck zur theoretischen), 130 Tara-Vorgabe WtPresetTare, 65xx Einstellung ueber WtExchange lesen/schreiben (docs/waegetransmitter.md). Die FCU setzt das Register nach Annahme auf 0; das Ergebnis steht in WtCommandResult. |
+| `wt_status` | Input (R) | 406 | 1 | Bitfeld (WtStatusBits) |  |  |  | binary |  | ns=1;i=5270 | Statusregister (siehe WtStatusBits) |
+| `wt_gross_weight` | Input (R) | 407..408 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5271 | Bruttogewicht, Betrag ohne Komma (Vorzeichen: WtStatus Bit 7) |
+| `wt_net_weight` | Input (R) | 409..410 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5272 | Nettogewicht, Betrag ohne Komma (Vorzeichen: WtStatus Bit 8) |
+| `wt_divisions_units` | Input (R) | 413 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5273 | High-Byte Einheit (0 kg, 1 g), Low-Byte Ziffernschritt-Index (9 = 0,1 ... 3 = 10) |
+| `wt_inputs` | Input (R) | 416 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5274 | Digitaleingaenge: Bit 0 Eingang 1, Bit 1 Eingang 2 |
+| `wt_outputs` | Holding (R/W) | 417 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5275 | Schaltausgaenge: Bit 0..2 = Ausgang 1..3 geschlossen. Schreibbar fuer Ausgaenge mit Funktion "fernbedient"; die anderen Bits ueberschreibt die FCU. |
+| `wt_setpoint1` | Holding (R/W) | 418..419 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5276 | Grenzwert 1 (ohne Komma) |
+| `wt_setpoint2` | Holding (R/W) | 420..421 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5277 | Grenzwert 2 (ohne Komma) |
+| `wt_setpoint3` | Holding (R/W) | 422..423 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5278 | Grenzwert 3 (ohne Komma) |
+| `wt_hysteresis1` | Holding (R/W) | 438..439 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5279 | Hysterese 1 (ohne Komma) |
+| `wt_hysteresis2` | Holding (R/W) | 440..441 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5280 | Hysterese 2 (ohne Komma) |
+| `wt_hysteresis3` | Holding (R/W) | 442..443 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5281 | Hysterese 3 (ohne Komma) |
+| `wt_exchange` | Holding (R/W) | 450..451 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5282 | Austauschregister R1/W1 fuer die Befehle 65xx (Einstellung lesen/schreiben) |
+| `wt_calibration_weight` | Holding (R/W) | 464..465 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5283 | Kalibriergewicht fuer Befehl 101 (ohne Komma); die FCU setzt es nach erfolgreicher Kalibrierung auf 0 |
+| `wt_analog_zero` | Holding (R/W) | 466..467 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5284 | Analogausgang: Gewicht bei Bereichsanfang (4 mA / 0 mA / 0 V), ohne Komma |
+| `wt_analog_full_scale` | Holding (R/W) | 468..469 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5285 | Analogausgang: Gewicht bei Bereichsende (20 mA / 10 V / 5 V), ohne Komma |
+| `wt_preset_tare` | Holding (R/W) | 472..473 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5286 | Tara-Vorgabe fuer Befehl 130 (ohne Komma) |
+| `wt_full_scale` | Holding (R/W) | 474..475 | 2 | uint32[^byteorder] |  | 1 | 999999 | decimal |  | ns=1;i=5287 | Nennlast (Messbereichsendwert) in ganzen Einheiten, z. B. 1000 g |
+| `wt_sensitivity` | Holding (R/W) | 476..477 | 2 | uint32[^byteorder] |  | 50000 | 700000 | decimal |  | ns=1;i=5288 | Kennwert der Waegezelle in mV/V x 100000 (z. B. 100000 = 1,00000 mV/V) |
+| `wt_division` | Holding (R/W) | 478 | 1 | uint16 |  | 3 | 12 | decimal |  | ns=1;i=5289 | Ziffernschritt-Index (3 = 10, 4 = 5, 5 = 2, 6 = 1, 7 = 0,5, 8 = 0,2, 9 = 0,1, 10 = 0,05, 11 = 0,02, 12 = 0,01) |
+| `wt_unit` | Holding (R/W) | 479 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5290 | Einheit: 0 = kg, 1 = g |
+| `wt_max_capacity` | Holding (R/W) | 480..481 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5291 | Hoechstlast (ohne Komma); Ueberlast ab Hoechstlast + 9 d. 0 = Nennlast |
+| `wt_filter` | Holding (R/W) | 482 | 1 | uint16 |  | 0 | 9 | decimal |  | ns=1;i=5292 | Filterstufe 0..9 (gleitender Mittelwert, ca. 0,05 ... 7 s) |
+| `wt_stability_range` | Holding (R/W) | 483 | 1 | uint16 |  | 1 | 10 | decimal |  | ns=1;i=5293 | Stillstandsbereich in Ziffernschritten (1..10) |
+| `wt_stability_time` | Holding (R/W) | 484 | 1 | uint16 | 0.1s | 1 | 30 | decimal |  | ns=1;i=5294 | Stillstandszeit in 0,1 s (1..30) |
+| `wt_zero_range` | Holding (R/W) | 485..486 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5295 | Nullstellbereich: Summe aller Nullstellungen hoechstens +/- dieses Gewicht (ohne Komma) |
+| `wt_zero_tracking` | Holding (R/W) | 487 | 1 | uint16 |  | 0 | 5 | decimal |  | ns=1;i=5296 | Nullnachfuehrung in Ziffernschritten (0 = aus, 1..5) |
+| `wt_power_on_zero` | Holding (R/W) | 488..489 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5297 | Einschalt-Nullstellen: beim Start auf Null, wenn \|Brutto\| hoechstens so gross (0 = aus) |
+| `wt_underload` | Holding (R/W) | 490..491 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5298 | Unterlastgrenze: Meldung, wenn Brutto kleiner als -Wert (ohne Komma) |
+| `wt_output1_config` | Holding (R/W) | 492 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5299 | Ausgang 1: Bit 0..2 Funktion (0 aus, 1 Gewicht, 2 Gewicht bei Stillstand, 3 Sammelalarm, 4 fernbedient), Bit 4 Bezug Netto, Bit 5 Oeffner, Bit 8..15 Verzoegerung in 0,1 s |
+| `wt_output2_config` | Holding (R/W) | 493 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5300 | Ausgang 2 (wie WtOutput1Config) |
+| `wt_output3_config` | Holding (R/W) | 494 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5301 | Ausgang 3 (wie WtOutput1Config) |
+| `wt_input_config` | Holding (R/W) | 495 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5302 | Eingangsfunktionen: Bit 0..3 Eingang 1, Bit 4..7 Eingang 2 (0 keine, 1 Nullstellen, 2 Tarieren, 3 Tara loeschen, 4 Anzeige halten) |
+| `wt_analog_config` | Holding (R/W) | 496 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5303 | Analogausgang: 0 = 4..20 mA, 1 = 0..20 mA, 2 = 0..10 V, 3 = 0..5 V; Bit 4 Bezug Netto |
+| `wt_input_terminals` | Holding (R/W) | 497 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5304 | Virtuelle Eingangsklemmen (Bit 0 Eingang 1, Bit 1 Eingang 2): die FCU hat keine eigenen 24-V-Eingaenge fuer den Transmitter, SPS oder Web-Oberflaeche schalten sie hier |
+| `wt_signal_source` | Holding (R/W) | 498 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5305 | Messsignal-Quelle: 0 = Waegezelle A (HX711), 1 = Simulation (WtSimulatedRaw, z. B. von der Web-Oberflaeche mit virtuellen Gewichten) |
+| `wt_simulated_raw` | Holding (R/W) | 452..453 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5306 | Simulierter A/D-Wert (wie Register 220: 1 mV/V = 2147484) |
+| `wt_fault_simulation` | Holding (R/W) | 499 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5307 | Fehler-Simulation fuer den Unterricht: Bit 0 Speisung/Fuehler unterbrochen, Bit 1 Signalleitung unterbrochen, Bit 2 Signalleitungen kurzgeschlossen, Bit 3 Signal verpolt |
+| `wt_command_result` | Input (R) | 420 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5308 | Ergebnis des letzten Befehls: 0 ausgefuehrt, 1 laeuft (wartet auf Stillstand), 2 kein Stillstand, 3 ausserhalb des Bereichs, 4 Stoerung steht an, 5 Kalibrierung abgelehnt, 6 unbekannter Befehl, 7 Wert ungueltig, 8 Speichern fehlgeschlagen |
+| `wt_ext_status` | Input (R) | 421 | 1 | Bitfeld (WtExtStatusBits) |  |  |  | binary |  | ns=1;i=5309 | Weitere Zustaende (siehe WtExtStatusBits) |
+| `wt_raw_counts` | Input (R) | 422..423 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5310 | A/D-Rohwert, der verarbeitet wird (nach Quelle und Fehler-Simulation) |
+| `wt_signal` | Input (R) | 424..425 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5311 | Messsignal in mV/V x 100000 (mV/V-Test) |
+| `wt_calibration_zero` | Input (R) | 426..427 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5312 | Kalibrierung: A/D-Wert des Nullpunkts (Waage leer) |
+| `wt_calibration_span` | Input (R) | 428..429 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5313 | Kalibrierung: A/D-Spanne fuer die Nennlast (theoretisch: Kennwert x 2147484) |
+| `wt_analog_value` | Input (R) | 430 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5314 | Analogausgang in uA (Strom) bzw. mV (Spannung) |
+| `wt_gross_signed` | Input (R) | 432..433 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5315 | Bruttogewicht mit Vorzeichen (ohne Komma) - bequemer als Betrag + Statusbit |
+| `wt_net_signed` | Input (R) | 434..435 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5316 | Nettogewicht mit Vorzeichen (ohne Komma) |
+| `wt_zero_offset` | Input (R) | 436..437 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5317 | Nullstellspeicher: Summe aller Nullstellungen seit der Kalibrierung (ohne Komma) |
+| `wt_tare` | Input (R) | 438..439 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5318 | Aktive Tara (ohne Komma) |
 
 ### WS2812
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `ws2812_ch1_pattern` | Holding (R/W) | 100 | 1 | uint16 |  |  |  | decimal | PE5/TIM15_CH1 | ns=1;i=5213 | Lichtmuster (0 aus, 1 rot, 2 gelb, 3 gruen, 4 blau/weiss); 0xFFFF: einzelne LEDs ueber WS2812_CH1_PIXEL gesetzt |
-| `ws2812_ch2_pattern` | Holding (R/W) | 101 | 1 | uint16 |  |  |  | decimal | PE6/TIM15_CH2 | ns=1;i=5214 | Farbe aus der Palette (0 schwarz, 1 rot, 2 gruen, 3 blau, 4 weiss, 5 gelb, 6 cyan, 7 magenta); 0xFFFF: ueber WS2812_CH2_PIXEL gesetzt |
-| `ws2812_ch1_pixel` | Holding (R/W, Command) | 102..103 | 2 | uint32[^byteorder] |  |  |  | index-rgb565 | PE5/TIM15_CH1 | ns=1;i=5215 | Eine LED des Streifens setzen: hohes Wort LED-Index (0..7), niedriges Wort Farbe RGB565; beide Worte in einem Schreibvorgang; liest danach 0xFFFFFFFF (bereit) |
-| `ws2812_ch2_pixel` | Holding (R/W, Command) | 104..105 | 2 | uint32[^byteorder] |  |  |  | index-rgb565 | PE6/TIM15_CH2 | ns=1;i=5216 | Die einzelne LED setzen: hohes Wort LED-Index (0), niedriges Wort Farbe RGB565; beide Worte in einem Schreibvorgang; liest danach 0xFFFFFFFF (bereit) |
+| `ws2812_ch1_pattern` | Holding (R/W) | 100 | 1 | uint16 |  |  |  | decimal | PE5/TIM15_CH1 | ns=1;i=5319 | Lichtmuster (0 aus, 1 rot, 2 gelb, 3 gruen, 4 blau/weiss); 0xFFFF: einzelne LEDs ueber WS2812_CH1_PIXEL gesetzt |
+| `ws2812_ch2_pattern` | Holding (R/W) | 101 | 1 | uint16 |  |  |  | decimal | PE6/TIM15_CH2 | ns=1;i=5320 | Farbe aus der Palette (0 schwarz, 1 rot, 2 gruen, 3 blau, 4 weiss, 5 gelb, 6 cyan, 7 magenta); 0xFFFF: ueber WS2812_CH2_PIXEL gesetzt |
+| `ws2812_ch1_pixel` | Holding (R/W, Command) | 102..103 | 2 | uint32[^byteorder] |  |  |  | index-rgb565 | PE5/TIM15_CH1 | ns=1;i=5321 | Eine LED des Streifens setzen: hohes Wort LED-Index (0..7), niedriges Wort Farbe RGB565; beide Worte in einem Schreibvorgang; liest danach 0xFFFFFFFF (bereit) |
+| `ws2812_ch2_pixel` | Holding (R/W, Command) | 104..105 | 2 | uint32[^byteorder] |  |  |  | index-rgb565 | PE6/TIM15_CH2 | ns=1;i=5322 | Die einzelne LED setzen: hohes Wort LED-Index (0), niedriges Wort Farbe RGB565; beide Worte in einem Schreibvorgang; liest danach 0xFFFFFFFF (bereit) |
 
 ## Input-Register nach Adresse (FC04)
 
@@ -458,6 +579,51 @@ Input-Register (nur lesen): Funktionscode 04. Holding-Register (lesen/schreiben)
 | 434..435 | 2 | Waegetransmitter | `wt_net_signed` | int32[^byteorder] |  |
 | 436..437 | 2 | Waegetransmitter | `wt_zero_offset` | int32[^byteorder] |  |
 | 438..439 | 2 | Waegetransmitter | `wt_tare` | int32[^byteorder] |  |
+| 500 | 1 | IO-Link-Sensor Prozessdaten | `iol_pd_in` | uint16 |  |
+| 501 | 1 | IO-Link-Sensor Prozessdaten | `iol_level` | uint16 | Digits |
+| 502 | 1 | IO-Link-Sensor Prozessdaten | `iol_quality_of_run` | uint16 | 0,01 |
+| 503 | 1 | IO-Link-Sensor Prozessdaten | `iol_device_status` | uint16 |  |
+| 504 | 1 | IO-Link-Sensor Prozessdaten | `iol_teach_result` | uint16 |  |
+| 505 | 1 | IO-Link-Sensor Prozessdaten | `iol_quality_of_teach` | uint16 | % |
+| 506 | 1 | IO-Link-Sensor Prozessdaten | `iol_event1` | uint16 |  |
+| 507 | 1 | IO-Link-Sensor Prozessdaten | `iol_event2` | uint16 |  |
+| 508 | 1 | IO-Link-Sensor Prozessdaten | `iol_event3` | uint16 |  |
+| 509 | 1 | IO-Link-Sensor Prozessdaten | `iol_event_counter` | uint16 |  |
+| 510 | 1 | IO-Link-Sensor Prozessdaten | `iol_last_event_code` | uint16 |  |
+| 511 | 1 | IO-Link-Sensor Prozessdaten | `iol_last_event_mode` | uint16 |  |
+| 512 | 1 | IO-Link-Sensor Prozessdaten | `iol_teach_flash` | uint16 |  |
+| 513..514 | 2 | IO-Link-Sensor Prozessdaten | `iol_switch_count` | uint32[^byteorder] |  |
+| 515..516 | 2 | IO-Link-Sensor Prozessdaten | `iol_operating_hours` | uint32[^byteorder] | h |
+| 517 | 1 | IO-Link-Sensor Prozessdaten | `iol_port_state` | uint16 |  |
+| 518 | 1 | IO-Link-Sensor Prozessdaten | `iol_temperature` | int16 | degC |
+| 519 | 1 | IO-Link-Sensor Prozessdaten | `iol_command_result` | uint16 |  |
+| 520 | 1 | IO-Link-Sensor Prozessdaten | `iol_object1` | uint16 |  |
+| 521 | 1 | IO-Link-Sensor Prozessdaten | `iol_object1_x` | int16 | mm |
+| 522 | 1 | IO-Link-Sensor Prozessdaten | `iol_object2` | uint16 |  |
+| 523 | 1 | IO-Link-Sensor Prozessdaten | `iol_object2_x` | int16 | mm |
+| 524 | 1 | IO-Link-Sensor Prozessdaten | `iol_object3` | uint16 |  |
+| 525 | 1 | IO-Link-Sensor Prozessdaten | `iol_object3_x` | int16 | mm |
+| 526 | 1 | IO-Link-Sensor Prozessdaten | `iol_object4` | uint16 |  |
+| 527 | 1 | IO-Link-Sensor Prozessdaten | `iol_object4_x` | int16 | mm |
+| 528 | 1 | IO-Link-Sensor Prozessdaten | `iol_dirt` | uint16 | Promille |
+| 529 | 1 | IO-Link-Sensor Prozessdaten | `iol_serial` | uint16 |  |
+| 530 | 1 | IO-Link-Sensor Prozessdaten | `iol_belt_speed` | uint16 | mm/s |
+| 540 | 1 | IO-Link-Sensor Prozessdaten | `iol_history0_code` | uint16 |  |
+| 541 | 1 | IO-Link-Sensor Prozessdaten | `iol_history0_mode` | uint16 |  |
+| 542 | 1 | IO-Link-Sensor Prozessdaten | `iol_history1_code` | uint16 |  |
+| 543 | 1 | IO-Link-Sensor Prozessdaten | `iol_history1_mode` | uint16 |  |
+| 544 | 1 | IO-Link-Sensor Prozessdaten | `iol_history2_code` | uint16 |  |
+| 545 | 1 | IO-Link-Sensor Prozessdaten | `iol_history2_mode` | uint16 |  |
+| 546 | 1 | IO-Link-Sensor Prozessdaten | `iol_history3_code` | uint16 |  |
+| 547 | 1 | IO-Link-Sensor Prozessdaten | `iol_history3_mode` | uint16 |  |
+| 548 | 1 | IO-Link-Sensor Prozessdaten | `iol_history4_code` | uint16 |  |
+| 549 | 1 | IO-Link-Sensor Prozessdaten | `iol_history4_mode` | uint16 |  |
+| 550 | 1 | IO-Link-Sensor Prozessdaten | `iol_history5_code` | uint16 |  |
+| 551 | 1 | IO-Link-Sensor Prozessdaten | `iol_history5_mode` | uint16 |  |
+| 552 | 1 | IO-Link-Sensor Prozessdaten | `iol_history6_code` | uint16 |  |
+| 553 | 1 | IO-Link-Sensor Prozessdaten | `iol_history6_mode` | uint16 |  |
+| 554 | 1 | IO-Link-Sensor Prozessdaten | `iol_history7_code` | uint16 |  |
+| 555 | 1 | IO-Link-Sensor Prozessdaten | `iol_history7_mode` | uint16 |  |
 
 ## Holding-Register nach Adresse (FC03/06/16)
 
@@ -574,6 +740,67 @@ Input-Register (nur lesen): Funktionscode 04. Holding-Register (lesen/schreiben)
 | 497 | 1 | Waegetransmitter | `wt_input_terminals` | uint16 |  |
 | 498 | 1 | Waegetransmitter | `wt_signal_source` | uint16 |  |
 | 499 | 1 | Waegetransmitter | `wt_fault_simulation` | uint16 |  |
+| 500 | 1 | IO-Link-Sensor Parameter | `iol_sp1` | uint16 | Digits |
+| 501 | 1 | IO-Link-Sensor Parameter | `iol_sp2` | uint16 | Digits |
+| 502 | 1 | IO-Link-Sensor Parameter | `iol_logic1` | uint16 |  |
+| 503 | 1 | IO-Link-Sensor Parameter | `iol_mode1` | uint16 |  |
+| 504 | 1 | IO-Link-Sensor Parameter | `iol_hyst1` | uint16 | Digits |
+| 505 | 1 | IO-Link-Sensor Parameter | `iol_sp1_b` | uint16 | Digits |
+| 506 | 1 | IO-Link-Sensor Parameter | `iol_sp2_b` | uint16 | Digits |
+| 507 | 1 | IO-Link-Sensor Parameter | `iol_logic2` | uint16 |  |
+| 508 | 1 | IO-Link-Sensor Parameter | `iol_mode2` | uint16 |  |
+| 509 | 1 | IO-Link-Sensor Parameter | `iol_hyst2` | uint16 | Digits |
+| 510 | 1 | IO-Link-Sensor Parameter | `iol_teach_mode` | uint16 |  |
+| 511 | 1 | IO-Link-Sensor Parameter | `iol_timer_mode` | uint16 |  |
+| 512 | 1 | IO-Link-Sensor Parameter | `iol_time1` | uint16 | ms |
+| 513 | 1 | IO-Link-Sensor Parameter | `iol_time2` | uint16 | ms |
+| 514 | 1 | IO-Link-Sensor Parameter | `iol_pin2_config` | uint16 |  |
+| 515 | 1 | IO-Link-Sensor Parameter | `iol_out_type` | uint16 |  |
+| 516 | 1 | IO-Link-Sensor Parameter | `iol_out_type2` | uint16 |  |
+| 517 | 1 | IO-Link-Sensor Parameter | `iol_qor_warn` | uint16 |  |
+| 518 | 1 | IO-Link-Sensor Parameter | `iol_access_locks` | uint16 |  |
+| 519 | 1 | IO-Link-Sensor Parameter | `iol_find_me` | uint16 |  |
+| 520 | 1 | IO-Link-Sensor Parameter | `iol_sender_off` | uint16 |  |
+| 521 | 1 | IO-Link-Sensor Parameter | `iol_teach_channel` | uint16 |  |
+| 522 | 1 | IO-Link-Sensor Parameter | `iol_system_command` | uint16 |  |
+| 523 | 1 | IO-Link-Sensor Parameter | `iol_local_ui` | uint16 |  |
+| 524 | 1 | IO-Link-Sensor Parameter | `iol_isdu_index` | uint16 |  |
+| 525 | 1 | IO-Link-Sensor Parameter | `iol_isdu_subindex` | uint16 |  |
+| 526 | 1 | IO-Link-Sensor Parameter | `iol_isdu_control` | uint16 |  |
+| 527 | 1 | IO-Link-Sensor Parameter | `iol_isdu_status` | uint16 |  |
+| 528 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data0` | uint16 |  |
+| 529 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data1` | uint16 |  |
+| 530 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data2` | uint16 |  |
+| 531 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data3` | uint16 |  |
+| 532 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data4` | uint16 |  |
+| 533 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data5` | uint16 |  |
+| 534 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data6` | uint16 |  |
+| 535 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data7` | uint16 |  |
+| 536 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data8` | uint16 |  |
+| 537 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data9` | uint16 |  |
+| 538 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data10` | uint16 |  |
+| 539 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data11` | uint16 |  |
+| 540 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data12` | uint16 |  |
+| 541 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data13` | uint16 |  |
+| 542 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data14` | uint16 |  |
+| 543 | 1 | IO-Link-Sensor Parameter | `iol_isdu_data15` | uint16 |  |
+| 544 | 1 | IO-Link-Sensor Parameter | `iol_port_mode` | uint16 |  |
+| 545 | 1 | IO-Link-Sensor Parameter | `iol_port_validation` | uint16 |  |
+| 546 | 1 | IO-Link-Sensor Parameter | `iol_port_ds_mode` | uint16 |  |
+| 547 | 1 | IO-Link-Sensor Parameter | `iol_port_action` | uint16 |  |
+| 560 | 1 | IO-Link-Sensor Szene | `iol_scene_speed_source` | uint16 |  |
+| 561 | 1 | IO-Link-Sensor Szene | `iol_scene_speed` | uint16 | mm/s |
+| 562 | 1 | IO-Link-Sensor Szene | `iol_scene_objects` | uint16 |  |
+| 563 | 1 | IO-Link-Sensor Szene | `iol_scene_gap` | uint16 | mm |
+| 564 | 1 | IO-Link-Sensor Szene | `iol_scene_beam_height` | uint16 | mm |
+| 565 | 1 | IO-Link-Sensor Szene | `iol_scene_distance` | uint16 | mm |
+| 566 | 1 | IO-Link-Sensor Szene | `iol_scene_align` | uint16 |  |
+| 567 | 1 | IO-Link-Sensor Szene | `iol_scene_dirt_rate` | uint16 | %/min |
+| 568 | 1 | IO-Link-Sensor Szene | `iol_scene_hold` | uint16 |  |
+| 569 | 1 | IO-Link-Sensor Szene | `iol_scene_faults` | uint16 |  |
+| 570 | 1 | IO-Link-Sensor Szene | `iol_scene_action` | uint16 |  |
+| 571 | 1 | IO-Link-Sensor Szene | `iol_scene_run` | uint16 |  |
+| 572 | 1 | IO-Link-Sensor Szene | `iol_lightbarrier1_source` | uint16 |  |
 
 ## Bitfeld-Typen
 

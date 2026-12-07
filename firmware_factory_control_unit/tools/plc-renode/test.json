@@ -1,6 +1,6 @@
 {
-  "bytes": 5556,
-  "crc": 2818972562,
+  "bytes": 5592,
+  "crc": 1678793602,
   "symbols": {
     "PLC_PRG.n": 752,
     "PLC_PRG.tick": 756,
@@ -12,7 +12,7 @@
     "PLC_PRG.move.Busy": 827,
     "PLC_PRG.move.Error": 829,
     "PLC_PRG.move.ErrorID": 830,
-    "ConveyorPwm": 572,
+    "ConveyorPwm": 576,
     "TimerTick": 8
   },
   "statements": {

@@ -2,6 +2,9 @@
 
 The firmware runs on rto5s (submodule `rto5s/`); its rules (`rto5s/CLAUDE.md`) apply here too.
 
+## Where work happens (binding)
+- Only in the main checkout `C:\repos\factory_in_a_box`, on `master` (rto5s: on `main`). No additional git worktrees, no feature or backup branches: finished, tested steps are committed to master directly. Pushing needs Klaus's yes.
+
 ## Which tests run (binding)
 - Changed packages run all their tests, unchanged ones only basic tests; everything runs only when the user asks for a full test.
 - rto5s: `python rto5s/tools/test.py` selects them. Web: `npm run typecheck` for all workspaces, `npm test -w <workspace>` for the changed ones. `src/`: the host tests in `tests/host` (seconds).

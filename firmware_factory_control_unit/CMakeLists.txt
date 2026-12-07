@@ -68,3 +68,9 @@ rtos_add_firmware(firmware_factory_control_unit
     FLASH_DATA_START ${FCU_FLASH_DATA_START})
 target_include_directories(firmware_factory_control_unit PRIVATE src src/features src/hal/${FCU_HAL} ${FCU_GENERATED})
 target_compile_options(firmware_factory_control_unit PRIVATE -Wall -Wextra -Werror --embed-dir=${FCU_ASSETS})
+# network.cpp checks the OPC UA address space at compile time (static_assert AllReferencesResolve:
+# every reference against every node, nodes x references). With the FU-20 (300..) and WT-40 (400..)
+# blocks this needs more than GCC's default 2^25 constexpr operations (fails as "non-constant
+# condition for static assertion", without a note); 2^26 is enough, 2^27 leaves room for the
+# IO-Link block (500..).
+set_source_files_properties(src/network.cpp PROPERTIES COMPILE_OPTIONS -fconstexpr-ops-limit=134217728)

@@ -88,17 +88,45 @@ void power(std::uint32_t now) noexcept {
     }
 }
 
+/// One ToF (TOFSense, measuring by itself at 50 Hz): its latest result into the registers. Status 0 =
+/// valid distance, 1 = not found (or not answering), 2 = no valid measurement (nothing in range, too
+/// little signal). An absent module is probed again every second - its 5 V supply may come later
+/// than the FCU's; one that stops answering three cycles in a row counts as absent.
 template <class Tof>
-void tof(std::size_t i, std::uint16_t distance_reg, std::uint16_t status_reg) noexcept {
+void tof(std::size_t i, std::uint32_t now, std::uint16_t distance_reg, std::uint16_t status_reg,
+         std::uint16_t signal_reg) noexcept {
+    static unsigned failures = 0;
+    static std::uint32_t last_probe = 0;
     if (!tof_present[i]) {
         registers.set_input(status_reg, 1);
+        if (now - last_probe < 1'000) {
+            return;
+        }
+        last_probe = now;
+        if (!Tof::probe()) {
+            return;
+        }
+        tof_present[i] = true;
+        failures = 0;
+        RTOS_LOG_INFO("ToF %u (TOFSense at 0x%02X) found", static_cast<unsigned>(i + 1), Tof::address);
+    }
+    const auto m = Tof::read();
+    if (!m) {
+        if (++failures >= 3) {
+            tof_present[i] = false;
+            last_probe = now;
+            RTOS_LOG_WARN("ToF %u (TOFSense at 0x%02X) does not answer", static_cast<unsigned>(i + 1), Tof::address);
+        }
         return;
     }
-    if (const auto mm = Tof::poll()) {  // the measurement started one cycle ago
-        registers.set_input(distance_reg, *mm);
-        registers.set_input(status_reg, 0);
+    failures = 0;
+    registers.set_input(signal_reg, m->signal_strength);
+    if (!m->valid) {
+        registers.set_input(status_reg, 2);
+        return;
     }
-    (void)Tof::start();
+    registers.set_input(distance_reg, static_cast<std::uint16_t>(std::min<std::uint32_t>(m->distance_mm, 0xFFFF)));
+    registers.set_input(status_reg, 0);
 }
 
 /// The HX711 is read by interrupts alone (DOUT edge -> SPI -> end of transfer); here only the
@@ -312,12 +340,12 @@ void setup(bool supply_up) noexcept {
     hw::close_analog_switches();
     chip::gpio::configure<pins::io_pins>();
     hw::I2c1::init();
-    hw::I2cTof2::init();
+    hw::I2cTof::init();
     hw::enable_i2c_irqs<hw::I2c1>();
-    hw::enable_i2c_irqs<hw::I2cTof2>();
+    hw::enable_i2c_irqs<hw::I2cTof>();
     // the scans first: the sensors' own probing (NACKs) must not colour them
     scan<hw::I2c1>(1, scans[0]);
-    scan<hw::I2cTof2>(hw::i2c_tof2_bus, scans[1]);
+    scan<hw::I2cTof>(hw::i2c_tof_bus, scans[1]);
     scan<hw::I2cSupply>(hw::i2c_supply_bus, scans[2]);
 
     supply_present = hw::Supply::probe() && hw::Supply::init() && hw::Supply::enable_conversion_ready_alert();
@@ -340,7 +368,8 @@ void setup(bool supply_up) noexcept {
     tof_present[2] = hw::Tof3::probe();
     for (std::size_t i = 0; i < 3; ++i) {
         if (!tof_present[i]) {
-            RTOS_LOG_WARN("ToF %u (VL53L0X) not found", static_cast<unsigned>(i + 1));
+            RTOS_LOG_WARN("ToF %u (TOFSense at 0x%02X) not found, probed again every second", static_cast<unsigned>(i + 1),
+                          static_cast<unsigned>(hw::Tof1::address + i));
         }
     }
     block_detection::setup();
@@ -425,9 +454,9 @@ void cycle(std::uint32_t now) noexcept {
     }
     inputs();
     power(now);
-    tof<hw::Tof1>(0, rm::input::tof1_distance_mm, rm::input::tof1_status);
-    tof<hw::Tof2>(1, rm::input::tof2_distance_mm, rm::input::tof2_status);
-    tof<hw::Tof3>(2, rm::input::tof3_distance_mm, rm::input::tof3_status);
+    tof<hw::Tof1>(0, now, rm::input::tof1_distance_mm, rm::input::tof1_status, rm::input::tof1_signal);
+    tof<hw::Tof2>(1, now, rm::input::tof2_distance_mm, rm::input::tof2_status, rm::input::tof2_signal);
+    tof<hw::Tof3>(2, now, rm::input::tof3_distance_mm, rm::input::tof3_status, rm::input::tof3_signal);
     block_detection::cycle(now);
     scale(now);
     weighing::cycle(now);  // after scale(): the new HX711 average in ScaleAWeight
@@ -453,7 +482,7 @@ std::span<const std::uint8_t, 16> i2c_scan(I2cBus bus) noexcept { return scans[s
 unsigned i2c_bus_number(I2cBus bus) noexcept {
     switch (bus) {
         case I2cBus::I2c1: return 1;
-        case I2cBus::Tof2: return hw::i2c_tof2_bus;
+        case I2cBus::Tof: return hw::i2c_tof_bus;
         case I2cBus::Supply: return hw::i2c_supply_bus;
     }
     return 0;
@@ -527,8 +556,8 @@ extern "C" void SPI2_IRQHandler() noexcept {
 
 extern "C" void I2C1_EV_IRQHandler() noexcept { fcu::hw::I2c1::on_event_irq(); }
 extern "C" void I2C1_ER_IRQHandler() noexcept { fcu::hw::I2c1::on_error_irq(); }
-extern "C" void FCU_I2C_TOF2_EV_IRQ_HANDLER() noexcept { fcu::hw::I2cTof2::on_event_irq(); }
-extern "C" void FCU_I2C_TOF2_ER_IRQ_HANDLER() noexcept { fcu::hw::I2cTof2::on_error_irq(); }
+extern "C" void FCU_I2C_TOF_EV_IRQ_HANDLER() noexcept { fcu::hw::I2cTof::on_event_irq(); }
+extern "C" void FCU_I2C_TOF_ER_IRQ_HANDLER() noexcept { fcu::hw::I2cTof::on_error_irq(); }
 extern "C" void FCU_I2C_SUPPLY_EV_IRQ_HANDLER() noexcept { fcu::hw::I2cSupply::on_event_irq(); }
 extern "C" void FCU_I2C_SUPPLY_ER_IRQ_HANDLER() noexcept { fcu::hw::I2cSupply::on_error_irq(); }
 

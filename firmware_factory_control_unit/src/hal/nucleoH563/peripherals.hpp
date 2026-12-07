@@ -2,8 +2,8 @@
 // configuration a compile-time value. hw::test_rig: the I/O cycle reads no sensor and drives nothing but
 // the valves (the user LEDs); the buses below are never started (io.cpp), their pins idle.
 //
-//   ToF 2 bus   I2C2 (ToF 2 VL53L0X)                                  100 kHz
-//   supply bus  I2C4 (INA226, ToF 3 VL53L0X)                          100 kHz
+//   ToF bus     I2C2 (ToF 1..3 TOFSense-F2 Mini (0x09..0x0B))                     100 kHz
+//   supply bus  I2C4 (INA226)                                          100 kHz
 //   servo bus   UART7 (Feetech servos of the RoArm-M3)                1 Mbit/s
 //   DMA         GPDMA1 channels 2-5 (LED strip, single LED, steppers 1/2)
 //   ADC1        pressure sensor (INP18, 12 bits); CPU temperature: the DTS
@@ -19,8 +19,8 @@
 #include "pins.hpp"
 
 // Interrupt vectors of the firmware's handlers (names: the chip's vector table).
-#define FCU_I2C_TOF2_EV_IRQ_HANDLER I2C2_EV_IRQHandler
-#define FCU_I2C_TOF2_ER_IRQ_HANDLER I2C2_ER_IRQHandler
+#define FCU_I2C_TOF_EV_IRQ_HANDLER I2C2_EV_IRQHandler
+#define FCU_I2C_TOF_ER_IRQ_HANDLER I2C2_ER_IRQHandler
 #define FCU_I2C_SUPPLY_EV_IRQ_HANDLER I2C4_EV_IRQHandler
 #define FCU_I2C_SUPPLY_ER_IRQ_HANDLER I2C4_ER_IRQHandler
 #define FCU_STEPPER1_DMA_IRQ_HANDLER GPDMA1_CH4_IRQHandler
@@ -38,9 +38,9 @@
 namespace fcu::hw {
 
 // ---- buses ------------------------------------------------------------------------------------
-inline constexpr unsigned i2c_tof2_bus = 2, i2c_supply_bus = 4;  ///< the buses' numbers (logs, terminal)
+inline constexpr unsigned i2c_tof_bus = 2, i2c_supply_bus = 4;  ///< the buses' numbers (logs, terminal)
 using I2c1 = chip::I2cMaster<chip::I2cId::I2c1, {.kernel_hz = clocks.pclk1_hz(), .cpu_hz = board::sysclk_hz}, I2cWait<1>>;
-using I2cTof2 = chip::I2cMaster<chip::I2cId::I2c2, {.kernel_hz = clocks.pclk1_hz(), .cpu_hz = board::sysclk_hz}, I2cWait<2>>;
+using I2cTof = chip::I2cMaster<chip::I2cId::I2c2, {.kernel_hz = clocks.pclk1_hz(), .cpu_hz = board::sysclk_hz}, I2cWait<2>>;
 using I2cSupply = chip::I2cMaster<chip::I2cId::I2c4, {.kernel_hz = clocks.pclk3_hz(), .cpu_hz = board::sysclk_hz}, I2cWait<4>>;
 using ServoUart = chip::BufferedUart<chip::UsartId::Uart7, {.kernel_hz = clocks.pclk1_hz(), .baud = 1'000'000}, 256, 256>;
 

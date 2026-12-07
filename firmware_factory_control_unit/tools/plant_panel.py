@@ -6,7 +6,7 @@ the sensors are what the user sets, the actuators what the firmware drives.
              stepper axes (position from the TMC2209 model: STEP/DIR and VACTUAL, end stop, enable),
              the WS2812 strip and single LED (decoded from the firmware's DMA buffers), LED_INFO
   sensors    light barriers 1/2, GPIO 1/2, pressure (ADC1 INP18), CPU temperature (ADC3), load cell
-             (HX711), ToF 1-3 (VL53L0X), supply voltage and current (INA226),
+             (HX711), ToF 1-3 (TOFSense-F2 Mini), supply voltage and current (INA226),
              power good
 
 Everything goes through the Renode monitor (one socket, one command at a time). The models are rto5s'
@@ -59,9 +59,9 @@ SENSORS = {
     "pressure": (1024, lambda v: [f"sysbus.adc12 SetInput 0 18 {int(v) << 4}"]),          # 12-bit raw as the register shows it
     "cpu_temp": (35.0, lambda v: [f"sysbus.adc3 SetInput 0 18 {_temperature_raw(float(v))}"]),
     "scale": (0, lambda v: [f"sysbus.gpioPortC.hx711 ChannelA {int(v)}"]),
-    "tof1": (100, lambda v: [f"sysbus.i2c1.tof1 DistanceMillimeters {int(v)}"]),
+    "tof1": (100, lambda v: [f"sysbus.i2c4.tof1 DistanceMillimeters {int(v)}"]),
     "tof2": (200, lambda v: [f"sysbus.i2c4.tof2 DistanceMillimeters {int(v)}"]),
-    "tof3": (300, lambda v: [f"sysbus.i2c3.tof3 DistanceMillimeters {int(v)}"]),
+    "tof3": (300, lambda v: [f"sysbus.i2c4.tof3 DistanceMillimeters {int(v)}"]),
     "supply_mv": (24000, lambda v: [f"sysbus.i2c3.ina226 BusMillivolts {int(v)}"]),
     "current_ma": (500, lambda v: [f"sysbus.i2c3.ina226 ShuntMicrovolts {int(v) * 2}"]),  # 2 mOhm shunt
     # the USB charger at the CH224Q (its status register 0x09 and the PD contract's current)

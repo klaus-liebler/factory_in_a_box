@@ -6,7 +6,7 @@ Input-Register (nur lesen): Funktionscode 04. Holding-Register (lesen/schreiben)
 
 | Bank | Anzahl Register-Definitionen | Adressbereich |
 |---|---|---|
-| Input | 150 | 0..555 |
+| Input | 153 | 0..555 |
 | Holding | 172 | 20..572 |
 
 ## Nach Gruppe
@@ -384,89 +384,92 @@ Input-Register (nur lesen): Funktionscode 04. Holding-Register (lesen/schreiben)
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `tof1_distance_mm` | Input (R) | 140 | 1 | uint16 | mm |  |  | decimal | I2C_1 (IRQ Rev1 PC15, Rev2 PC14) | ns=1;i=5254 | Abstand Sensor 1 (VL53L0X) |
-| `tof1_status` | Input (R) | 141 | 1 | uint16 |  |  |  | status | I2C_1 (IRQ Rev1 PC15, Rev2 PC14) | ns=1;i=5255 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
-| `tof2_distance_mm` | Input (R) | 142 | 1 | uint16 | mm |  |  | decimal | I2C_2 (IRQ Rev1 PH1, Rev2 PE15) | ns=1;i=5256 | Abstand Sensor 2 (VL53L0X) |
-| `tof2_status` | Input (R) | 143 | 1 | uint16 |  |  |  | status | I2C_2 (IRQ Rev1 PH1, Rev2 PE15) | ns=1;i=5257 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
-| `tof3_distance_mm` | Input (R) | 144 | 1 | uint16 | mm |  |  | decimal | I2C_4 (IRQ Rev1 PA3, Rev2 PD10) | ns=1;i=5258 | Abstand Sensor 3 (VL53L0X) |
-| `tof3_status` | Input (R) | 145 | 1 | uint16 |  |  |  | status | I2C_4 (IRQ Rev1 PA3, Rev2 PD10) | ns=1;i=5259 | 0 = ok, ungleich 0 = Fehler (aktuell: 1 = nicht erkannt/keine gueltige Messung) |
+| `tof1_distance_mm` | Input (R) | 140 | 1 | uint16 | mm |  |  | decimal | ToF-Bus 0x09 | ns=1;i=5254 | Abstand Sensor 1 (TOFSense-F2 Mini, ID 1, Adresse 0x09); gilt, wenn Tof1Status 0 ist |
+| `tof1_status` | Input (R) | 141 | 1 | uint16 |  |  |  | status | ToF-Bus 0x09 | ns=1;i=5255 | 0 = gueltiger Abstand, 1 = nicht gefunden/antwortet nicht, 2 = keine gueltige Messung (nichts im Messbereich, zu wenig Signal) |
+| `tof2_distance_mm` | Input (R) | 142 | 1 | uint16 | mm |  |  | decimal | ToF-Bus 0x0A | ns=1;i=5256 | Abstand Sensor 2 (TOFSense-F2 Mini, ID 2, Adresse 0x0A); gilt, wenn Tof2Status 0 ist |
+| `tof2_status` | Input (R) | 143 | 1 | uint16 |  |  |  | status | ToF-Bus 0x0A | ns=1;i=5257 | 0 = gueltiger Abstand, 1 = nicht gefunden/antwortet nicht, 2 = keine gueltige Messung (nichts im Messbereich, zu wenig Signal) |
+| `tof3_distance_mm` | Input (R) | 144 | 1 | uint16 | mm |  |  | decimal | ToF-Bus 0x0B | ns=1;i=5258 | Abstand Sensor 3 (TOFSense-F2 Mini, ID 3, Adresse 0x0B); gilt, wenn Tof3Status 0 ist |
+| `tof3_status` | Input (R) | 145 | 1 | uint16 |  |  |  | status | ToF-Bus 0x0B | ns=1;i=5259 | 0 = gueltiger Abstand, 1 = nicht gefunden/antwortet nicht, 2 = keine gueltige Messung (nichts im Messbereich, zu wenig Signal) |
+| `tof1_signal` | Input (R) | 146 | 1 | uint16 |  |  |  | decimal | ToF-Bus 0x09 | ns=1;i=5260 | Signalstaerke Sensor 1 (groesser = staerkeres Echo, haengt vom Reflexionsgrad des Ziels ab) |
+| `tof2_signal` | Input (R) | 147 | 1 | uint16 |  |  |  | decimal | ToF-Bus 0x0A | ns=1;i=5261 | Signalstaerke Sensor 2 |
+| `tof3_signal` | Input (R) | 148 | 1 | uint16 |  |  |  | decimal | ToF-Bus 0x0B | ns=1;i=5262 | Signalstaerke Sensor 3 |
 
 ### Pneumatikventile
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `valve1` | Holding (R/W) | 20 | 1 | uint16 |  |  |  | bool | Rev1 PD10, Rev2 PA8 | ns=1;i=5260 | Pneumatikventil 1 |
-| `valve2` | Holding (R/W) | 21 | 1 | uint16 |  |  |  | bool | Rev1 PD5, Rev2 PC6 | ns=1;i=5261 | Pneumatikventil 2 |
-| `valve3` | Holding (R/W) | 22 | 1 | uint16 |  |  |  | bool | PD11 | ns=1;i=5262 | Pneumatikventil 3 |
-| `vacuum_valve` | Holding (R/W) | 23 | 1 | uint16 |  |  |  | bool | Rev2 PB14 | ns=1;i=5263 | Vakuumventil (nur Hardware-Revision 2) |
-| `vacuum_pump` | Holding (R/W) | 24 | 1 | uint16 |  |  |  | bool | Rev2 PC11 | ns=1;i=5264 | Vakuumpumpe (nur Hardware-Revision 2) |
+| `valve1` | Holding (R/W) | 20 | 1 | uint16 |  |  |  | bool | Rev1 PD10, Rev2 PA8 | ns=1;i=5263 | Pneumatikventil 1 |
+| `valve2` | Holding (R/W) | 21 | 1 | uint16 |  |  |  | bool | Rev1 PD5, Rev2 PC6 | ns=1;i=5264 | Pneumatikventil 2 |
+| `valve3` | Holding (R/W) | 22 | 1 | uint16 |  |  |  | bool | PD11 | ns=1;i=5265 | Pneumatikventil 3 |
+| `vacuum_valve` | Holding (R/W) | 23 | 1 | uint16 |  |  |  | bool | Rev2 PB14 | ns=1;i=5266 | Vakuumventil (nur Hardware-Revision 2) |
+| `vacuum_pump` | Holding (R/W) | 24 | 1 | uint16 |  |  |  | bool | Rev2 PC11 | ns=1;i=5267 | Vakuumpumpe (nur Hardware-Revision 2) |
 
 ### Waegetransmitter
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `wt_firmware_version` | Input (R) | 400 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5265 | Firmware-Version des Transmitters (100 = 1.00) |
-| `wt_instrument_type` | Input (R) | 401 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5266 | Geraetetyp (40 = WT-40) |
-| `wt_program_type` | Input (R) | 404 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5267 | Programmtyp (0 = BASE: Waegen mit 3 Grenzwerten) |
-| `wt_command` | Holding (R/W, Command) | 405 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5268 | Befehlsregister: 7 Tarieren, 8 Nullstellen, 9 Tara loeschen, 99 Einstellungen speichern, 100 Nullpunkt kalibrieren (Waage leer), 101 Kalibrieren mit Gewicht WtCalibrationWeight, 104 Kalibrierung mit Gewicht verwerfen (zurueck zur theoretischen), 130 Tara-Vorgabe WtPresetTare, 65xx Einstellung ueber WtExchange lesen/schreiben (docs/waegetransmitter.md). Die FCU setzt das Register nach Annahme auf 0; das Ergebnis steht in WtCommandResult. |
-| `wt_status` | Input (R) | 406 | 1 | Bitfeld (WtStatusBits) |  |  |  | binary |  | ns=1;i=5269 | Statusregister (siehe WtStatusBits) |
-| `wt_gross_weight` | Input (R) | 407..408 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5270 | Bruttogewicht, Betrag ohne Komma (Vorzeichen: WtStatus Bit 7) |
-| `wt_net_weight` | Input (R) | 409..410 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5271 | Nettogewicht, Betrag ohne Komma (Vorzeichen: WtStatus Bit 8) |
-| `wt_divisions_units` | Input (R) | 413 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5272 | High-Byte Einheit (0 kg, 1 g), Low-Byte Ziffernschritt-Index (9 = 0,1 ... 3 = 10) |
-| `wt_inputs` | Input (R) | 416 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5273 | Digitaleingaenge: Bit 0 Eingang 1, Bit 1 Eingang 2 |
-| `wt_outputs` | Holding (R/W) | 417 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5274 | Schaltausgaenge: Bit 0..2 = Ausgang 1..3 geschlossen. Schreibbar fuer Ausgaenge mit Funktion "fernbedient"; die anderen Bits ueberschreibt die FCU. |
-| `wt_setpoint1` | Holding (R/W) | 418..419 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5275 | Grenzwert 1 (ohne Komma) |
-| `wt_setpoint2` | Holding (R/W) | 420..421 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5276 | Grenzwert 2 (ohne Komma) |
-| `wt_setpoint3` | Holding (R/W) | 422..423 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5277 | Grenzwert 3 (ohne Komma) |
-| `wt_hysteresis1` | Holding (R/W) | 438..439 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5278 | Hysterese 1 (ohne Komma) |
-| `wt_hysteresis2` | Holding (R/W) | 440..441 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5279 | Hysterese 2 (ohne Komma) |
-| `wt_hysteresis3` | Holding (R/W) | 442..443 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5280 | Hysterese 3 (ohne Komma) |
-| `wt_exchange` | Holding (R/W) | 450..451 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5281 | Austauschregister R1/W1 fuer die Befehle 65xx (Einstellung lesen/schreiben) |
-| `wt_calibration_weight` | Holding (R/W) | 464..465 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5282 | Kalibriergewicht fuer Befehl 101 (ohne Komma); die FCU setzt es nach erfolgreicher Kalibrierung auf 0 |
-| `wt_analog_zero` | Holding (R/W) | 466..467 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5283 | Analogausgang: Gewicht bei Bereichsanfang (4 mA / 0 mA / 0 V), ohne Komma |
-| `wt_analog_full_scale` | Holding (R/W) | 468..469 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5284 | Analogausgang: Gewicht bei Bereichsende (20 mA / 10 V / 5 V), ohne Komma |
-| `wt_preset_tare` | Holding (R/W) | 472..473 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5285 | Tara-Vorgabe fuer Befehl 130 (ohne Komma) |
-| `wt_full_scale` | Holding (R/W) | 474..475 | 2 | uint32[^byteorder] |  | 1 | 999999 | decimal |  | ns=1;i=5286 | Nennlast (Messbereichsendwert) in ganzen Einheiten, z. B. 1000 g |
-| `wt_sensitivity` | Holding (R/W) | 476..477 | 2 | uint32[^byteorder] |  | 50000 | 700000 | decimal |  | ns=1;i=5287 | Kennwert der Waegezelle in mV/V x 100000 (z. B. 100000 = 1,00000 mV/V) |
-| `wt_division` | Holding (R/W) | 478 | 1 | uint16 |  | 3 | 12 | decimal |  | ns=1;i=5288 | Ziffernschritt-Index (3 = 10, 4 = 5, 5 = 2, 6 = 1, 7 = 0,5, 8 = 0,2, 9 = 0,1, 10 = 0,05, 11 = 0,02, 12 = 0,01) |
-| `wt_unit` | Holding (R/W) | 479 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5289 | Einheit: 0 = kg, 1 = g |
-| `wt_max_capacity` | Holding (R/W) | 480..481 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5290 | Hoechstlast (ohne Komma); Ueberlast ab Hoechstlast + 9 d. 0 = Nennlast |
-| `wt_filter` | Holding (R/W) | 482 | 1 | uint16 |  | 0 | 9 | decimal |  | ns=1;i=5291 | Filterstufe 0..9 (gleitender Mittelwert, ca. 0,05 ... 7 s) |
-| `wt_stability_range` | Holding (R/W) | 483 | 1 | uint16 |  | 1 | 10 | decimal |  | ns=1;i=5292 | Stillstandsbereich in Ziffernschritten (1..10) |
-| `wt_stability_time` | Holding (R/W) | 484 | 1 | uint16 | 0.1s | 1 | 30 | decimal |  | ns=1;i=5293 | Stillstandszeit in 0,1 s (1..30) |
-| `wt_zero_range` | Holding (R/W) | 485..486 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5294 | Nullstellbereich: Summe aller Nullstellungen hoechstens +/- dieses Gewicht (ohne Komma) |
-| `wt_zero_tracking` | Holding (R/W) | 487 | 1 | uint16 |  | 0 | 5 | decimal |  | ns=1;i=5295 | Nullnachfuehrung in Ziffernschritten (0 = aus, 1..5) |
-| `wt_power_on_zero` | Holding (R/W) | 488..489 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5296 | Einschalt-Nullstellen: beim Start auf Null, wenn \|Brutto\| hoechstens so gross (0 = aus) |
-| `wt_underload` | Holding (R/W) | 490..491 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5297 | Unterlastgrenze: Meldung, wenn Brutto kleiner als -Wert (ohne Komma) |
-| `wt_output1_config` | Holding (R/W) | 492 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5298 | Ausgang 1: Bit 0..2 Funktion (0 aus, 1 Gewicht, 2 Gewicht bei Stillstand, 3 Sammelalarm, 4 fernbedient), Bit 4 Bezug Netto, Bit 5 Oeffner, Bit 8..15 Verzoegerung in 0,1 s |
-| `wt_output2_config` | Holding (R/W) | 493 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5299 | Ausgang 2 (wie WtOutput1Config) |
-| `wt_output3_config` | Holding (R/W) | 494 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5300 | Ausgang 3 (wie WtOutput1Config) |
-| `wt_input_config` | Holding (R/W) | 495 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5301 | Eingangsfunktionen: Bit 0..3 Eingang 1, Bit 4..7 Eingang 2 (0 keine, 1 Nullstellen, 2 Tarieren, 3 Tara loeschen, 4 Anzeige halten) |
-| `wt_analog_config` | Holding (R/W) | 496 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5302 | Analogausgang: 0 = 4..20 mA, 1 = 0..20 mA, 2 = 0..10 V, 3 = 0..5 V; Bit 4 Bezug Netto |
-| `wt_input_terminals` | Holding (R/W) | 497 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5303 | Virtuelle Eingangsklemmen (Bit 0 Eingang 1, Bit 1 Eingang 2): die FCU hat keine eigenen 24-V-Eingaenge fuer den Transmitter, SPS oder Web-Oberflaeche schalten sie hier |
-| `wt_signal_source` | Holding (R/W) | 498 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5304 | Messsignal-Quelle: 0 = Waegezelle A (HX711), 1 = Simulation (WtSimulatedRaw, z. B. von der Web-Oberflaeche mit virtuellen Gewichten) |
-| `wt_simulated_raw` | Holding (R/W) | 452..453 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5305 | Simulierter A/D-Wert (wie Register 220: 1 mV/V = 2147484) |
-| `wt_fault_simulation` | Holding (R/W) | 499 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5306 | Fehler-Simulation fuer den Unterricht: Bit 0 Speisung/Fuehler unterbrochen, Bit 1 Signalleitung unterbrochen, Bit 2 Signalleitungen kurzgeschlossen, Bit 3 Signal verpolt |
-| `wt_command_result` | Input (R) | 420 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5307 | Ergebnis des letzten Befehls: 0 ausgefuehrt, 1 laeuft (wartet auf Stillstand), 2 kein Stillstand, 3 ausserhalb des Bereichs, 4 Stoerung steht an, 5 Kalibrierung abgelehnt, 6 unbekannter Befehl, 7 Wert ungueltig, 8 Speichern fehlgeschlagen |
-| `wt_ext_status` | Input (R) | 421 | 1 | Bitfeld (WtExtStatusBits) |  |  |  | binary |  | ns=1;i=5308 | Weitere Zustaende (siehe WtExtStatusBits) |
-| `wt_raw_counts` | Input (R) | 422..423 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5309 | A/D-Rohwert, der verarbeitet wird (nach Quelle und Fehler-Simulation) |
-| `wt_signal` | Input (R) | 424..425 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5310 | Messsignal in mV/V x 100000 (mV/V-Test) |
-| `wt_calibration_zero` | Input (R) | 426..427 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5311 | Kalibrierung: A/D-Wert des Nullpunkts (Waage leer) |
-| `wt_calibration_span` | Input (R) | 428..429 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5312 | Kalibrierung: A/D-Spanne fuer die Nennlast (theoretisch: Kennwert x 2147484) |
-| `wt_analog_value` | Input (R) | 430 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5313 | Analogausgang in uA (Strom) bzw. mV (Spannung) |
-| `wt_gross_signed` | Input (R) | 432..433 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5314 | Bruttogewicht mit Vorzeichen (ohne Komma) - bequemer als Betrag + Statusbit |
-| `wt_net_signed` | Input (R) | 434..435 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5315 | Nettogewicht mit Vorzeichen (ohne Komma) |
-| `wt_zero_offset` | Input (R) | 436..437 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5316 | Nullstellspeicher: Summe aller Nullstellungen seit der Kalibrierung (ohne Komma) |
-| `wt_tare` | Input (R) | 438..439 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5317 | Aktive Tara (ohne Komma) |
+| `wt_firmware_version` | Input (R) | 400 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5268 | Firmware-Version des Transmitters (100 = 1.00) |
+| `wt_instrument_type` | Input (R) | 401 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5269 | Geraetetyp (40 = WT-40) |
+| `wt_program_type` | Input (R) | 404 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5270 | Programmtyp (0 = BASE: Waegen mit 3 Grenzwerten) |
+| `wt_command` | Holding (R/W, Command) | 405 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5271 | Befehlsregister: 7 Tarieren, 8 Nullstellen, 9 Tara loeschen, 99 Einstellungen speichern, 100 Nullpunkt kalibrieren (Waage leer), 101 Kalibrieren mit Gewicht WtCalibrationWeight, 104 Kalibrierung mit Gewicht verwerfen (zurueck zur theoretischen), 130 Tara-Vorgabe WtPresetTare, 65xx Einstellung ueber WtExchange lesen/schreiben (docs/waegetransmitter.md). Die FCU setzt das Register nach Annahme auf 0; das Ergebnis steht in WtCommandResult. |
+| `wt_status` | Input (R) | 406 | 1 | Bitfeld (WtStatusBits) |  |  |  | binary |  | ns=1;i=5272 | Statusregister (siehe WtStatusBits) |
+| `wt_gross_weight` | Input (R) | 407..408 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5273 | Bruttogewicht, Betrag ohne Komma (Vorzeichen: WtStatus Bit 7) |
+| `wt_net_weight` | Input (R) | 409..410 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5274 | Nettogewicht, Betrag ohne Komma (Vorzeichen: WtStatus Bit 8) |
+| `wt_divisions_units` | Input (R) | 413 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5275 | High-Byte Einheit (0 kg, 1 g), Low-Byte Ziffernschritt-Index (9 = 0,1 ... 3 = 10) |
+| `wt_inputs` | Input (R) | 416 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5276 | Digitaleingaenge: Bit 0 Eingang 1, Bit 1 Eingang 2 |
+| `wt_outputs` | Holding (R/W) | 417 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5277 | Schaltausgaenge: Bit 0..2 = Ausgang 1..3 geschlossen. Schreibbar fuer Ausgaenge mit Funktion "fernbedient"; die anderen Bits ueberschreibt die FCU. |
+| `wt_setpoint1` | Holding (R/W) | 418..419 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5278 | Grenzwert 1 (ohne Komma) |
+| `wt_setpoint2` | Holding (R/W) | 420..421 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5279 | Grenzwert 2 (ohne Komma) |
+| `wt_setpoint3` | Holding (R/W) | 422..423 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5280 | Grenzwert 3 (ohne Komma) |
+| `wt_hysteresis1` | Holding (R/W) | 438..439 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5281 | Hysterese 1 (ohne Komma) |
+| `wt_hysteresis2` | Holding (R/W) | 440..441 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5282 | Hysterese 2 (ohne Komma) |
+| `wt_hysteresis3` | Holding (R/W) | 442..443 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5283 | Hysterese 3 (ohne Komma) |
+| `wt_exchange` | Holding (R/W) | 450..451 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5284 | Austauschregister R1/W1 fuer die Befehle 65xx (Einstellung lesen/schreiben) |
+| `wt_calibration_weight` | Holding (R/W) | 464..465 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5285 | Kalibriergewicht fuer Befehl 101 (ohne Komma); die FCU setzt es nach erfolgreicher Kalibrierung auf 0 |
+| `wt_analog_zero` | Holding (R/W) | 466..467 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5286 | Analogausgang: Gewicht bei Bereichsanfang (4 mA / 0 mA / 0 V), ohne Komma |
+| `wt_analog_full_scale` | Holding (R/W) | 468..469 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5287 | Analogausgang: Gewicht bei Bereichsende (20 mA / 10 V / 5 V), ohne Komma |
+| `wt_preset_tare` | Holding (R/W) | 472..473 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5288 | Tara-Vorgabe fuer Befehl 130 (ohne Komma) |
+| `wt_full_scale` | Holding (R/W) | 474..475 | 2 | uint32[^byteorder] |  | 1 | 999999 | decimal |  | ns=1;i=5289 | Nennlast (Messbereichsendwert) in ganzen Einheiten, z. B. 1000 g |
+| `wt_sensitivity` | Holding (R/W) | 476..477 | 2 | uint32[^byteorder] |  | 50000 | 700000 | decimal |  | ns=1;i=5290 | Kennwert der Waegezelle in mV/V x 100000 (z. B. 100000 = 1,00000 mV/V) |
+| `wt_division` | Holding (R/W) | 478 | 1 | uint16 |  | 3 | 12 | decimal |  | ns=1;i=5291 | Ziffernschritt-Index (3 = 10, 4 = 5, 5 = 2, 6 = 1, 7 = 0,5, 8 = 0,2, 9 = 0,1, 10 = 0,05, 11 = 0,02, 12 = 0,01) |
+| `wt_unit` | Holding (R/W) | 479 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5292 | Einheit: 0 = kg, 1 = g |
+| `wt_max_capacity` | Holding (R/W) | 480..481 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5293 | Hoechstlast (ohne Komma); Ueberlast ab Hoechstlast + 9 d. 0 = Nennlast |
+| `wt_filter` | Holding (R/W) | 482 | 1 | uint16 |  | 0 | 9 | decimal |  | ns=1;i=5294 | Filterstufe 0..9 (gleitender Mittelwert, ca. 0,05 ... 7 s) |
+| `wt_stability_range` | Holding (R/W) | 483 | 1 | uint16 |  | 1 | 10 | decimal |  | ns=1;i=5295 | Stillstandsbereich in Ziffernschritten (1..10) |
+| `wt_stability_time` | Holding (R/W) | 484 | 1 | uint16 | 0.1s | 1 | 30 | decimal |  | ns=1;i=5296 | Stillstandszeit in 0,1 s (1..30) |
+| `wt_zero_range` | Holding (R/W) | 485..486 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5297 | Nullstellbereich: Summe aller Nullstellungen hoechstens +/- dieses Gewicht (ohne Komma) |
+| `wt_zero_tracking` | Holding (R/W) | 487 | 1 | uint16 |  | 0 | 5 | decimal |  | ns=1;i=5298 | Nullnachfuehrung in Ziffernschritten (0 = aus, 1..5) |
+| `wt_power_on_zero` | Holding (R/W) | 488..489 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5299 | Einschalt-Nullstellen: beim Start auf Null, wenn \|Brutto\| hoechstens so gross (0 = aus) |
+| `wt_underload` | Holding (R/W) | 490..491 | 2 | uint32[^byteorder] |  |  |  | decimal |  | ns=1;i=5300 | Unterlastgrenze: Meldung, wenn Brutto kleiner als -Wert (ohne Komma) |
+| `wt_output1_config` | Holding (R/W) | 492 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5301 | Ausgang 1: Bit 0..2 Funktion (0 aus, 1 Gewicht, 2 Gewicht bei Stillstand, 3 Sammelalarm, 4 fernbedient), Bit 4 Bezug Netto, Bit 5 Oeffner, Bit 8..15 Verzoegerung in 0,1 s |
+| `wt_output2_config` | Holding (R/W) | 493 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5302 | Ausgang 2 (wie WtOutput1Config) |
+| `wt_output3_config` | Holding (R/W) | 494 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5303 | Ausgang 3 (wie WtOutput1Config) |
+| `wt_input_config` | Holding (R/W) | 495 | 1 | uint16 |  |  |  | hex |  | ns=1;i=5304 | Eingangsfunktionen: Bit 0..3 Eingang 1, Bit 4..7 Eingang 2 (0 keine, 1 Nullstellen, 2 Tarieren, 3 Tara loeschen, 4 Anzeige halten) |
+| `wt_analog_config` | Holding (R/W) | 496 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5305 | Analogausgang: 0 = 4..20 mA, 1 = 0..20 mA, 2 = 0..10 V, 3 = 0..5 V; Bit 4 Bezug Netto |
+| `wt_input_terminals` | Holding (R/W) | 497 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5306 | Virtuelle Eingangsklemmen (Bit 0 Eingang 1, Bit 1 Eingang 2): die FCU hat keine eigenen 24-V-Eingaenge fuer den Transmitter, SPS oder Web-Oberflaeche schalten sie hier |
+| `wt_signal_source` | Holding (R/W) | 498 | 1 | uint16 |  | 0 | 1 | decimal |  | ns=1;i=5307 | Messsignal-Quelle: 0 = Waegezelle A (HX711), 1 = Simulation (WtSimulatedRaw, z. B. von der Web-Oberflaeche mit virtuellen Gewichten) |
+| `wt_simulated_raw` | Holding (R/W) | 452..453 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5308 | Simulierter A/D-Wert (wie Register 220: 1 mV/V = 2147484) |
+| `wt_fault_simulation` | Holding (R/W) | 499 | 1 | uint16 |  |  |  | binary |  | ns=1;i=5309 | Fehler-Simulation fuer den Unterricht: Bit 0 Speisung/Fuehler unterbrochen, Bit 1 Signalleitung unterbrochen, Bit 2 Signalleitungen kurzgeschlossen, Bit 3 Signal verpolt |
+| `wt_command_result` | Input (R) | 420 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5310 | Ergebnis des letzten Befehls: 0 ausgefuehrt, 1 laeuft (wartet auf Stillstand), 2 kein Stillstand, 3 ausserhalb des Bereichs, 4 Stoerung steht an, 5 Kalibrierung abgelehnt, 6 unbekannter Befehl, 7 Wert ungueltig, 8 Speichern fehlgeschlagen |
+| `wt_ext_status` | Input (R) | 421 | 1 | Bitfeld (WtExtStatusBits) |  |  |  | binary |  | ns=1;i=5311 | Weitere Zustaende (siehe WtExtStatusBits) |
+| `wt_raw_counts` | Input (R) | 422..423 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5312 | A/D-Rohwert, der verarbeitet wird (nach Quelle und Fehler-Simulation) |
+| `wt_signal` | Input (R) | 424..425 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5313 | Messsignal in mV/V x 100000 (mV/V-Test) |
+| `wt_calibration_zero` | Input (R) | 426..427 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5314 | Kalibrierung: A/D-Wert des Nullpunkts (Waage leer) |
+| `wt_calibration_span` | Input (R) | 428..429 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5315 | Kalibrierung: A/D-Spanne fuer die Nennlast (theoretisch: Kennwert x 2147484) |
+| `wt_analog_value` | Input (R) | 430 | 1 | uint16 |  |  |  | decimal |  | ns=1;i=5316 | Analogausgang in uA (Strom) bzw. mV (Spannung) |
+| `wt_gross_signed` | Input (R) | 432..433 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5317 | Bruttogewicht mit Vorzeichen (ohne Komma) - bequemer als Betrag + Statusbit |
+| `wt_net_signed` | Input (R) | 434..435 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5318 | Nettogewicht mit Vorzeichen (ohne Komma) |
+| `wt_zero_offset` | Input (R) | 436..437 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5319 | Nullstellspeicher: Summe aller Nullstellungen seit der Kalibrierung (ohne Komma) |
+| `wt_tare` | Input (R) | 438..439 | 2 | int32[^byteorder] |  |  |  | decimal |  | ns=1;i=5320 | Aktive Tara (ohne Komma) |
 
 ### WS2812
 
 | Bezeichnung | Bank | Adresse | Worte | Typ | Einheit | Min | Max | Anzeige | GPIO/I2C | OPC-UA-NodeId | Beschreibung |
 |---|---|---:|---:|---|---|---:|---:|---|---|---|---|
-| `ws2812_ch1_pattern` | Holding (R/W) | 100 | 1 | uint16 |  |  |  | decimal | PE5/TIM15_CH1 | ns=1;i=5318 | Lichtmuster (0 aus, 1 rot, 2 gelb, 3 gruen, 4 blau/weiss); 0xFFFF: einzelne LEDs ueber WS2812_CH1_PIXEL gesetzt |
-| `ws2812_ch2_pattern` | Holding (R/W) | 101 | 1 | uint16 |  |  |  | decimal | PE6/TIM15_CH2 | ns=1;i=5319 | Farbe aus der Palette (0 schwarz, 1 rot, 2 gruen, 3 blau, 4 weiss, 5 gelb, 6 cyan, 7 magenta); 0xFFFF: ueber WS2812_CH2_PIXEL gesetzt |
-| `ws2812_ch1_pixel` | Holding (R/W, Command) | 102..103 | 2 | uint32[^byteorder] |  |  |  | index-rgb565 | PE5/TIM15_CH1 | ns=1;i=5320 | Eine LED des Streifens setzen: hohes Wort LED-Index (0..7), niedriges Wort Farbe RGB565; beide Worte in einem Schreibvorgang; liest danach 0xFFFFFFFF (bereit) |
-| `ws2812_ch2_pixel` | Holding (R/W, Command) | 104..105 | 2 | uint32[^byteorder] |  |  |  | index-rgb565 | PE6/TIM15_CH2 | ns=1;i=5321 | Die einzelne LED setzen: hohes Wort LED-Index (0), niedriges Wort Farbe RGB565; beide Worte in einem Schreibvorgang; liest danach 0xFFFFFFFF (bereit) |
+| `ws2812_ch1_pattern` | Holding (R/W) | 100 | 1 | uint16 |  |  |  | decimal | PE5/TIM15_CH1 | ns=1;i=5321 | Lichtmuster (0 aus, 1 rot, 2 gelb, 3 gruen, 4 blau/weiss); 0xFFFF: einzelne LEDs ueber WS2812_CH1_PIXEL gesetzt |
+| `ws2812_ch2_pattern` | Holding (R/W) | 101 | 1 | uint16 |  |  |  | decimal | PE6/TIM15_CH2 | ns=1;i=5322 | Farbe aus der Palette (0 schwarz, 1 rot, 2 gruen, 3 blau, 4 weiss, 5 gelb, 6 cyan, 7 magenta); 0xFFFF: ueber WS2812_CH2_PIXEL gesetzt |
+| `ws2812_ch1_pixel` | Holding (R/W, Command) | 102..103 | 2 | uint32[^byteorder] |  |  |  | index-rgb565 | PE5/TIM15_CH1 | ns=1;i=5323 | Eine LED des Streifens setzen: hohes Wort LED-Index (0..7), niedriges Wort Farbe RGB565; beide Worte in einem Schreibvorgang; liest danach 0xFFFFFFFF (bereit) |
+| `ws2812_ch2_pixel` | Holding (R/W, Command) | 104..105 | 2 | uint32[^byteorder] |  |  |  | index-rgb565 | PE6/TIM15_CH2 | ns=1;i=5324 | Die einzelne LED setzen: hohes Wort LED-Index (0), niedriges Wort Farbe RGB565; beide Worte in einem Schreibvorgang; liest danach 0xFFFFFFFF (bereit) |
 
 ## Input-Register nach Adresse (FC04)
 
@@ -512,6 +515,9 @@ Input-Register (nur lesen): Funktionscode 04. Holding-Register (lesen/schreiben)
 | 143 | 1 | ToF-Sensoren | `tof2_status` | uint16 |  |
 | 144 | 1 | ToF-Sensoren | `tof3_distance_mm` | uint16 | mm |
 | 145 | 1 | ToF-Sensoren | `tof3_status` | uint16 |  |
+| 146 | 1 | ToF-Sensoren | `tof1_signal` | uint16 |  |
+| 147 | 1 | ToF-Sensoren | `tof2_signal` | uint16 |  |
+| 148 | 1 | ToF-Sensoren | `tof3_signal` | uint16 |  |
 | 160 | 1 | Blockerkennung | `block_slot` | uint16 |  |
 | 161 | 1 | Blockerkennung | `block_count` | uint16 |  |
 | 162 | 1 | Blockerkennung | `block_source` | uint16 |  |

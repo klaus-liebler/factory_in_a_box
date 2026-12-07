@@ -1,7 +1,7 @@
 // Peripherals of FCU revision 3 (STM32H743), every configuration a compile-time value:
 //
-//   ToF 2 bus   I2C4 (ToF 2 VL53L0X)                                  100 kHz
-//   supply bus  I2C3 (INA226, ToF 3 VL53L0X, the CH224Q USB-PD sink: status and current read) 100 kHz
+//   ToF bus     I2C4 (ToF 1..3 TOFSense-F2 Mini (0x09..0x0B), jack IJ1)           100 kHz
+//   supply bus  I2C3 (INA226, the CH224Q USB-PD sink: status and current read) 100 kHz
 //   servo bus   USART1 (Feetech servos of the RoArm-M3)               1 Mbit/s
 //   Malibotti   USART6 (J16)                                          115200
 //   DMA         DMA1 streams 0-3 via DMAMUX1 (LED strip, single LED, steppers 1/2)
@@ -18,8 +18,8 @@
 #include "pins.hpp"
 
 // Interrupt vectors of the firmware's handlers (names: the chip's vector table).
-#define FCU_I2C_TOF2_EV_IRQ_HANDLER I2C4_EV_IRQHandler
-#define FCU_I2C_TOF2_ER_IRQ_HANDLER I2C4_ER_IRQHandler
+#define FCU_I2C_TOF_EV_IRQ_HANDLER I2C4_EV_IRQHandler
+#define FCU_I2C_TOF_ER_IRQ_HANDLER I2C4_ER_IRQHandler
 #define FCU_I2C_SUPPLY_EV_IRQ_HANDLER I2C3_EV_IRQHandler
 #define FCU_I2C_SUPPLY_ER_IRQ_HANDLER I2C3_ER_IRQHandler
 #define FCU_STEPPER1_DMA_IRQ_HANDLER DMA1_Stream2_IRQHandler
@@ -37,9 +37,9 @@
 namespace fcu::hw {
 
 // ---- buses ------------------------------------------------------------------------------------
-inline constexpr unsigned i2c_tof2_bus = 4, i2c_supply_bus = 3;  ///< the buses' numbers (logs, terminal)
+inline constexpr unsigned i2c_tof_bus = 4, i2c_supply_bus = 3;  ///< the buses' numbers (logs, terminal)
 using I2c1 = chip::I2cMaster<chip::I2cId::I2c1, {.kernel_hz = clocks.pclk1_hz(), .cpu_hz = board::sysclk_hz}, I2cWait<1>>;
-using I2cTof2 = chip::I2cMaster<chip::I2cId::I2c4, {.kernel_hz = clocks.pclk4_hz(), .cpu_hz = board::sysclk_hz}, I2cWait<4>>;
+using I2cTof = chip::I2cMaster<chip::I2cId::I2c4, {.kernel_hz = clocks.pclk4_hz(), .cpu_hz = board::sysclk_hz}, I2cWait<4>>;
 using I2cSupply = chip::I2cMaster<chip::I2cId::I2c3, {.kernel_hz = clocks.pclk1_hz(), .cpu_hz = board::sysclk_hz}, I2cWait<3>>;
 using ServoUart = chip::BufferedUart<chip::UsartId::Usart1, {.kernel_hz = clocks.pclk2_hz(), .baud = 1'000'000}, 256, 256>;
 /// The Malibotti robot (J16, docs/malibotti-uart.md): frames of a few dozen bytes.

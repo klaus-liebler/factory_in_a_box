@@ -72,6 +72,14 @@ try:
     print("   registers:", regs)
     check("light barrier 1 interrupted -> register 1", regs["Lightbarrier1 (180)"] == 1)
     check("ToF 1 555 mm", regs["Tof1DistanceMm (140)"] == 555)
+    tof = mb.read(0x04, 140, 9)  # distance/status of ToF 1..3, then their signal strengths
+    print("   ToF 140..148:", tof)
+    check("ToF 1..3 (TOFSense at 0x09..0x0B on I2C4) valid", tof[1] == 0 and tof[3] == 0 and tof[5] == 0)
+    check("ToF 2 and 3 at the platform's 200 and 300 mm", tof[2] == 200 and tof[4] == 300)
+    check("ToF signal strengths from the model (1000)", tof[6:9] == [1000, 1000, 1000])
+    block = mb.read(0x04, 160, 3)  # BlockSlot, BlockCount, BlockSource
+    print("   block detection 160..162:", block)
+    check("block detection: random slot 1..3, counted, source random", 1 <= block[0] <= 3 and block[1] >= 1 and block[2] == 1)
     check("pressure 2000", abs(regs["PressureRaw (200)"] - 2000) <= 1)
     check("CPU temperature 50 C", abs(regs["CpuTemperatureC (12)"] - 50) <= 1)
     check("PD current 1500 mA (CH224Q)", regs["PwrPdCurrentMa (115)"] == 1500)

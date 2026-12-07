@@ -37,7 +37,7 @@ The FCU is a BACnet device (BACnet/IP, UDP 47808, rto5s `rtos::bacnet`, rto5s do
 ## Adding an object
 
 ```csharp
-/// <summary>Abstand Sensor 1 (VL53L0X)</summary>
+/// <summary>Abstand Sensor 1 (TOFSense-F2 Mini)</summary>
 [ModbusRegister(Access.ReadOnly, Unit = "mm"), ModbusMapping(Address = 140)]
 [BacnetObject(BacnetObjectType.AnalogInput, 6, Name = "Abstand 1", Units = "Millimeters", CovIncrement = 5,
     FaultRegister = nameof(Tof1Status))]

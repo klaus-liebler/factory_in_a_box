@@ -43,9 +43,9 @@ inline constexpr Pin robot_rx{GpioPort::E, 7};         ///< UART7 (RoArm-M3 serv
 inline constexpr Pin robot_tx{GpioPort::E, 8};
 
 // ---- sensors ----------------------------------------------------------------------------------
-inline constexpr Pin i2c1_scl{GpioPort::B, 8}, i2c1_sda{GpioPort::B, 9};                ///< colour, ToF 1
-inline constexpr Pin i2c_tof2_scl{GpioPort::B, 10}, i2c_tof2_sda{GpioPort::B, 12};      ///< I2C2: ToF 2
-inline constexpr Pin i2c_supply_scl{GpioPort::D, 12}, i2c_supply_sda{GpioPort::D, 13};  ///< I2C4: INA226, ToF 3
+inline constexpr Pin i2c1_scl{GpioPort::B, 8}, i2c1_sda{GpioPort::B, 9};                ///< I2C1 (the AI camera later)
+inline constexpr Pin i2c_tof_scl{GpioPort::B, 10}, i2c_tof_sda{GpioPort::B, 12};      ///< I2C2: ToF 1..3
+inline constexpr Pin i2c_supply_scl{GpioPort::D, 12}, i2c_supply_sda{GpioPort::D, 13};  ///< I2C4: INA226
 inline constexpr Pin hx711_dout{GpioPort::C, 2};   ///< SPI2_MISO (HX711 DOUT)
 inline constexpr Pin hx711_clock{GpioPort::C, 3};  ///< SPI2_MOSI (bit patterns clock the HX711)
 inline constexpr Pin tof1_irq{GpioPort::C, 15};
@@ -104,8 +104,8 @@ inline constexpr auto io_pins = hal::join(
         gpio::alternate(robot_rx, S::UART7_RX, gpio::Speed::Low, gpio::Pull::Up), gpio::alternate(robot_tx, S::UART7_TX, gpio::Speed::Low),
         gpio::alternate(i2c1_scl, S::I2C1_SCL, gpio::Speed::Low, gpio::Pull::None, true),
         gpio::alternate(i2c1_sda, S::I2C1_SDA, gpio::Speed::Low, gpio::Pull::None, true),
-        gpio::alternate(i2c_tof2_scl, S::I2C2_SCL, gpio::Speed::Low, gpio::Pull::None, true),
-        gpio::alternate(i2c_tof2_sda, S::I2C2_SDA, gpio::Speed::Low, gpio::Pull::None, true),
+        gpio::alternate(i2c_tof_scl, S::I2C2_SCL, gpio::Speed::Low, gpio::Pull::None, true),
+        gpio::alternate(i2c_tof_sda, S::I2C2_SDA, gpio::Speed::Low, gpio::Pull::None, true),
         gpio::alternate(hx711_dout, S::SPI2_MISO, gpio::Speed::Low), gpio::alternate(hx711_clock, S::SPI2_MOSI, gpio::Speed::Low),
         gpio::input(tof1_irq), gpio::input(tof2_irq), gpio::input(tof3_irq), gpio::input(color_irq),
         gpio::alternate(ws2812_1, S::TIM15_CH1, gpio::Speed::Medium), gpio::alternate(ws2812_2, S::TIM15_CH2, gpio::Speed::Medium),

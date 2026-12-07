@@ -11,9 +11,10 @@ export const I2C_ADDRESS_CANDIDATES: readonly string[] = [
 	"?",
 	"?",
 	"?",
-	"?",
-	"?", // 0x0a
-	"?",
+	"TOFSense (ID 0: Werkseinstellung)",
+	"TOFSense (ID 1: ToF 1)",
+	"TOFSense (ID 2: ToF 2)", // 0x0a
+	"TOFSense (ID 3: ToF 3)",
 	"AK8975",
 	"AK8975",
 	"MAG3110 AK8975 IST-8310",

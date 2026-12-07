@@ -213,7 +213,7 @@ bool cmd_i2c(Args a, Out& o) {
     if (!bus) return false;
     switch (*bus) {
         case 1: scan<hw::I2c1>(1, o); return true;
-        case hw::i2c_tof2_bus: scan<hw::I2cTof2>(hw::i2c_tof2_bus, o); return true;
+        case hw::i2c_tof_bus: scan<hw::I2cTof>(hw::i2c_tof_bus, o); return true;
         case hw::i2c_supply_bus: scan<hw::I2cSupply>(hw::i2c_supply_bus, o); return true;
         default: return false;
     }

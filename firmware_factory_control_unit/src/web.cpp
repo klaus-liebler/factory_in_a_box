@@ -127,7 +127,7 @@ void system_info(Responder& reply, const ws::system::SystemInfoRequest::Payload&
                 .mcsr = phy.mcsr, .secr = phy.secr, .scsir = phy.scsir, .tcsr = phy.tcsr, .clr = phy.clr};
     // every bus with its number on this revision (the page labels them I2Cn)
     std::array<std::uint8_t, io::i2c_bus_count * ws::system::SystemInfoMessageI2cScans_ELEMENT_SIZE> scans{};
-    constexpr std::array<io::I2cBus, io::i2c_bus_count> buses{io::I2cBus::I2c1, io::I2cBus::Tof2, io::I2cBus::Supply};
+    constexpr std::array<io::I2cBus, io::i2c_bus_count> buses{io::I2cBus::I2c1, io::I2cBus::Tof, io::I2cBus::Supply};
     (void)ws::system::EncodeSystemInfoMessageI2cScansElements(buses, scans.data(), scans.size(), [](io::I2cBus bus) {
         ws::system::I2cBusScan s{};
         s.bus = static_cast<std::uint8_t>(io::i2c_bus_number(bus));

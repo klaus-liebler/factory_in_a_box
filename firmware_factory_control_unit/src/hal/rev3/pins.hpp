@@ -84,9 +84,9 @@ inline constexpr std::optional<EthercatPins> ethercat = EthercatPins{
 /// IRQ (PC14, open drain, active low) wakes the EtherCAT thread through EXTI.
 inline constexpr bool ethercat_irq_wired = true;
 
-/// I2C buses: the supply bus carries the INA226, ToF 3 and the CH224Q; the second ToF bus ToF 2.
-inline constexpr Pin i2c1_scl{GpioPort::B, 8}, i2c1_sda{GpioPort::B, 9};             ///< colour, ToF 1
-inline constexpr Pin i2c_tof2_scl{GpioPort::D, 12}, i2c_tof2_sda{GpioPort::D, 13};   ///< I2C4: ToF 2
+/// I2C buses: the supply bus carries the INA226 and the CH224Q, the ToF bus ToF 1..3.
+inline constexpr Pin i2c1_scl{GpioPort::B, 8}, i2c1_sda{GpioPort::B, 9};             ///< I2C1 (the AI camera later)
+inline constexpr Pin i2c_tof_scl{GpioPort::D, 12}, i2c_tof_sda{GpioPort::D, 13};   ///< I2C4: ToF 1..3
 inline constexpr Pin i2c_supply_scl{GpioPort::A, 8}, i2c_supply_sda{GpioPort::C, 9}; ///< I2C3: INA226
 
 /// Pins needed before the supply is up: the supply bus (INA226), PGOOD, the UEXT select released.
@@ -117,8 +117,8 @@ inline constexpr auto io_pins = hal::join(
         gpio::input(*gpio1, gpio::Pull::Down), gpio::input(*gpio2, gpio::Pull::Down),
         gpio::alternate(i2c1_scl, S::I2C1_SCL, gpio::Speed::Low, gpio::Pull::None, true),
         gpio::alternate(i2c1_sda, S::I2C1_SDA, gpio::Speed::Low, gpio::Pull::None, true),
-        gpio::alternate(i2c_tof2_scl, S::I2C4_SCL, gpio::Speed::Low, gpio::Pull::None, true),
-        gpio::alternate(i2c_tof2_sda, S::I2C4_SDA, gpio::Speed::Low, gpio::Pull::None, true),
+        gpio::alternate(i2c_tof_scl, S::I2C4_SCL, gpio::Speed::Low, gpio::Pull::None, true),
+        gpio::alternate(i2c_tof_sda, S::I2C4_SDA, gpio::Speed::Low, gpio::Pull::None, true),
         gpio::alternate(hx711_dout, S::SPI2_MISO, gpio::Speed::Low), gpio::alternate(hx711_clock, S::SPI2_MOSI, gpio::Speed::Low),
         gpio::input(tof1_irq), gpio::input(tof2_irq), gpio::input(tof3_irq), gpio::input(color_irq),
         gpio::alternate(ws2812_1, S::TIM15_CH1, gpio::Speed::Medium), gpio::alternate(ws2812_2, S::TIM15_CH2, gpio::Speed::Medium),

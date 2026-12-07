@@ -1,6 +1,6 @@
 # Wägetransmitter WT-40 (Lehrgerät, in der FCU eingebettet)
 
-Status: **Entwurf zur Prüfung** (Branch `waegetransmitter`). Logik in TypeScript und C++ gegen gemeinsame
+Status: **Entwurf zur Prüfung**. Logik in TypeScript und C++ gegen gemeinsame
 Szenarien getestet; die Firmware ist noch nicht mit GCC 16 und dem Registergenerator gebaut.
 
 Die Wägezelle A der FCU (HX711, Register 220 `ScaleAWeight`) wird als industrieller Hutschienen-Wägetransmitter
@@ -126,9 +126,10 @@ Die Offline-Einzeldatei wird mit esbuild gebaut, als IIFE mit eingebettetem CSS 
 
 ## 7. Offene Punkte
 
-- Die Firmware ist nicht gebaut. Klaus baut sie lokal (GCC 16, Registergenerator in `dotnet_libs`).
-- Die Holding-Register bis 499 brauchen die höheren Grenzen von `RegistersMessage`. Die kommen aus dem
-  FU-20-Branch.
-- Basis wird `feature/register-paging` (seitenweise `GetRegisters`). `core/registers.ts` liest dann
-  seitenweise; der Workspace selbst bleibt unverändert.
+- Die Firmware ist in der Cloud nicht gebaut (GCC 16, Registergenerator in `dotnet_libs`). Die reine Logik
+  ist per Host-Test geprüft, `weighing.cpp` nur gegen nachgebildete Generator-Header.
+- `docs/generated/modbus-registers.md` enthält den Block 400–499 erst nach dem nächsten Generatorlauf.
 - Die neuen Register können die OPC-UA-NodeIds verschieben. Das ist zu prüfen.
+
+Der Workspace liest nur den Block 400–499 beider Tabellen, mit einer Anfrage alle 200 ms
+(`GetRegistersRequest` mit Start 400 und Anzahl 100, `wt-ws-backend.ts`).

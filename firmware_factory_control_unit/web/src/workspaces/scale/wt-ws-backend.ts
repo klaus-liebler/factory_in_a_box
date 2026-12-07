@@ -1,6 +1,8 @@
 // The WT-40 of the FCU: its register block 400..499 (schema/register_map/WeighingTransmitter.cs) over the
 // binary WebSocket (core/registers.ts). Only this file knows the register names.
-import { fetchRegisters, regValue, writeRegister, type RegisterValues } from "../../core/registers.ts";
+import { modbus } from "../../../generated/ws-protocol.ts";
+import { regValue, writeRegister, type RegisterValues } from "../../core/registers.ts";
+import { wsRequest } from "../../core/ws-client.ts";
 import type { Config } from "./wt-core.ts";
 import type { CommandArgs, WtBackend, WtView } from "./wt-device.ts";
 
@@ -24,13 +26,30 @@ function setCfg(c: Config, key: string, v: number): void {
 	else (c as unknown as Record<string, number>)[key] = v;
 }
 
+const BLOCK_START = 400, BLOCK_COUNT = 100;
+
+/** Only the block 400..499 of both tables, in one request (the page is polled every 200 ms; all registers
+ *  would take two requests of 1.2 kB each). The arrays keep the absolute addresses, so regValue() works. */
+async function fetchBlock(): Promise<RegisterValues> {
+	const resp = await wsRequest(
+		modbus.NAMESPACE_ID,
+		(correlationId) => modbus.GetRegistersRequest.encode({ holdingStart: BLOCK_START, holdingCount: BLOCK_COUNT, inputStart: BLOCK_START, inputCount: BLOCK_COUNT }, correlationId),
+		modbus.RegistersMessage,
+	);
+	const holding: number[] = [], input: number[] = [];
+	holding.length = BLOCK_START; input.length = BLOCK_START;
+	holding.push(...resp.holding);
+	input.push(...resp.input);
+	return { holding, input };
+}
+
 export class WtWsBackend implements WtBackend {
 	readonly kind = "fcu";
 	private last: RegisterValues | null = null;
 	private t0 = performance.now();
 
 	async read(): Promise<WtView> {
-		const r = await fetchRegisters();
+		const r = await fetchBlock();
 		this.last = r;
 		const v = (name: string) => regValue(r, name) ?? 0;
 		const status = v("WT_STATUS");

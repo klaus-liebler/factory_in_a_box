@@ -1,6 +1,15 @@
 // chargeProtocolText: PWR_PD_PROTOCOL (CH224Q register 0x09 layout) as the dashboard shows it.
 import { describe, expect, it } from "vitest";
-import { chargeProtocolText } from "./usb-charge.ts";
+import { chargeProtocolText, pdStatusText } from "./usb-charge.ts";
+
+describe("pdStatusText", () => {
+	it("names the three states of PWR_PD_STATUS", () => {
+		expect(pdStatusText(undefined)).toBe("–");
+		expect(pdStatusText(0)).toBe("Vertrag steht");
+		expect(pdStatusText(1)).toBe("verbunden, Spannung nicht einstellbar");
+		expect(pdStatusText(2)).toBe("kein USB-PD-Netzteil");
+	});
+});
 
 describe("chargeProtocolText", () => {
 	it("names the handshaken protocol, the highest one first", () => {

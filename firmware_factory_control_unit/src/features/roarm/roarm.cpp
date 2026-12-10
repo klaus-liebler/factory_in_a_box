@@ -201,6 +201,7 @@ void servo_io() {
         (void)servos.sync_write_positions(servo_ids, positions, speeds, 20);  // broadcast: no reply to wait for
     }
     bool any_error = false;
+    unsigned supply_dv = 0;  // the lowest supply voltage the answering servos measure
     for (std::size_t i = 0; i < servo_ids.size(); ++i) {
         if (!present_servos[i].present()) {
             servo_status[i] = ws::ServoStatusBits::CommError;
@@ -218,7 +219,9 @@ void servo_io() {
                           : f->voltage_dv < 60             ? ws::ServoStatusBits::Undervoltage
                                                            : ws::ServoStatusBits::Ok;
         any_error = any_error || !f;
+        if (f && (supply_dv == 0 || f->voltage_dv < supply_dv)) supply_dv = f->voltage_dv;
     }
+    rm::set_ro_arm_supply_mv(registers, static_cast<std::uint16_t>(supply_dv * 100));
     const Joints j = tracker.current();
     rm::set_ro_arm_joint1_angle_centi_deg(registers, rad_to_centideg(j[0]));
     rm::set_ro_arm_joint2_angle_centi_deg(registers, rad_to_centideg(j[1]));

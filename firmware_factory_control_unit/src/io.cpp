@@ -114,6 +114,9 @@ void read_supply(std::uint32_t now) noexcept {
 
 void power(std::uint32_t now) noexcept {
     rm::set_pwr_status(registers, supply.present() ? 0 : 1);
+    // eFuse PGOOD (revisions 2/3; revision 1 has no eFuse) and VBUS of the USB device port
+    rm::set_pwr_efuse_good(registers, !pins::power_good || read(*pins::power_good) != pins::power_good_active_low ? 1 : 0);
+    rm::set_pwr_usb_vbus(registers, !pins::usb_vbus_sensed || read(pins::usb_vsense) ? 1 : 0);
     // normally ALERT wakes the thread (events()); without one for 200 ms - a lost edge, a failed
     // acknowledge - read anyway, which also releases ALERT
     if (supply.present() && now - last_supply_read >= 200) {

@@ -44,4 +44,9 @@ public class RoArmStatus
     /// <summary>Aktueller Winkel Gelenk 6 (Gripper)</summary>
     [ModbusRegister(Access.ReadOnly, Unit = "0.01deg"), ModbusMapping(Address = 257)]
     public short RoArmJoint6AngleCentiDeg;
+
+    /// <summary>Versorgungsspannung des Arms, von den Servos gemessen (die niedrigste der antwortenden);
+    /// 0 = kein Servo antwortet</summary>
+    [ModbusRegister(Access.ReadOnly, Unit = "mV"), ModbusMapping(Address = 258)]
+    public ushort RoArmSupplyMv;
 }

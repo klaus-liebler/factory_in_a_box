@@ -21,7 +21,7 @@ import { i2cBusSections } from "../../core/i2c-scan.ts";
 import { ring, sparkline } from "@klaus-liebler/ui-shell/ui/charts.ts";
 import { SCALES } from "../../core/chart-scales.ts";
 import { COLORS } from "@klaus-liebler/ui-shell/ui/colors.ts";
-import { chargeProtocolText } from "./usb-charge.ts";
+import { chargeProtocolText, pdStatusText } from "./usb-charge.ts";
 import "./overview.css";
 
 const HISTORY = 120;
@@ -172,7 +172,10 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 					${this.renderTemperature(v("CPU_TEMPERATURE_C"))}
 					${this.renderCpu()}
 					${this.renderMemory()}
-					${this.renderPower(v)}
+					${this.renderSupply(v)}
+					${this.renderUsbPd(v)}
+					${this.renderSupervisors(v)}
+					${this.renderArmSupply(v)}
 					${this.renderNetwork(v)}
 					${this.renderPlc()}
 					${this.renderIo(v)}
@@ -250,19 +253,60 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 			})}`, { link: "/tasks" });
 	}
 
-	private renderPower(v: (n: string) => number | undefined) {
-		const u = v("PWR_BUS_VOLTAGE_MV"), i = v("PWR_CURRENT_MA"), p = v("PWR_POWER_MW");
-		const pdU = v("PWR_PD_VOLTAGE_MV"), pdI = v("PWR_PD_CURRENT_MA"), pd = v("PWR_PD_STATUS");
-		const pdText = pd === 0 ? `${((pdU ?? 0) / 1000).toFixed(0)} V / ${((pdI ?? 0) / 1000).toFixed(1)} A` : pd === 1 ? "verbunden, Spannung nicht einstellbar" : pd === 2 ? "kein USB-PD-Netzteil" : "–";
-		return this.tile("Versorgung", "power", html`
+	// ---- the measurement sources of the supply, one tile each -------------------------------------------------
+
+	private metric(label: string, value: number | undefined, unit: string, digits: number, scale = 1000) {
+		return html`<div><span>${label}</span><b>${value === undefined ? "–" : (value / scale).toFixed(digits)}</b><small>${unit}</small></div>`;
+	}
+
+	/** INA226 at the input (2 mOhm shunt): bus voltage, current, power, shunt voltage. */
+	private renderSupply(v: (n: string) => number | undefined) {
+		const found = v("PWR_STATUS") === 0;
+		const m = (n: string) => (found ? v(n) : undefined);
+		return this.tile("Eingang (INA226)", "power", html`
 			<div class="ov-metrics">
-				<div><span>Spannung</span><b>${u === undefined ? "–" : (u / 1000).toFixed(2)}</b><small>V</small></div>
-				<div><span>Strom</span><b>${i === undefined ? "–" : (i / 1000).toFixed(3)}</b><small>A</small></div>
-				<div><span>Leistung</span><b>${p === undefined ? "–" : (p / 1000).toFixed(2)}</b><small>W</small></div>
+				${this.metric("Spannung", m("PWR_BUS_VOLTAGE_MV"), "V", 2)}
+				${this.metric("Strom", m("PWR_CURRENT_MA"), "A", 3)}
+				${this.metric("Leistung", m("PWR_POWER_MW"), "W", 2)}
 			</div>
 			${sparkline(this.hist.power, { color: COLORS.ledAmber, ...SCALES.power, capacity: HISTORY })}
-			${this.kv("USB-PD", pdText)}
+			${this.kv("Shunt-Spannung", m("PWR_SHUNT_VOLTAGE_UV") === undefined ? "–" : `${m("PWR_SHUNT_VOLTAGE_UV")} µV`)}
+			${this.kv("Messbaustein", v("PWR_STATUS") === undefined ? "–" : found ? "INA226 antwortet" : "INA226 nicht erreichbar")}`, { link: "/power" });
+	}
+
+	/** CH224Q: the USB-PD contract and the charging protocol (the contract's voltage is the measured one). */
+	private renderUsbPd(v: (n: string) => number | undefined) {
+		const pd = v("PWR_PD_STATUS");
+		const held = pd === 0;
+		return this.tile("USB-PD (CH224Q)", "power", html`
+			<div class="ov-metrics">
+				${this.metric("Spannung", held ? v("PWR_PD_VOLTAGE_MV") : undefined, "V", 1)}
+				${this.metric("Strom max.", held ? v("PWR_PD_CURRENT_MA") : undefined, "A", 2)}
+				${this.metric("Leistung max.", held ? ((v("PWR_PD_VOLTAGE_MV") ?? 0) * (v("PWR_PD_CURRENT_MA") ?? 0)) / 1000 : undefined, "W", 0)}
+			</div>
+			${this.kv("Zustand", pdStatusText(pd))}
 			${this.kv("Ladeprotokoll", chargeProtocolText(v("PWR_PD_PROTOCOL")))}`, { link: "/power" });
+	}
+
+	/** The supervisors that report only a state: the eFuse's PGOOD, VBUS of the USB device port. */
+	private renderSupervisors(v: (n: string) => number | undefined) {
+		const b = (n: string) => { const x = v(n); return x === undefined ? undefined : x !== 0; };
+		const good = b("PWR_EFUSE_GOOD"), vbus = b("PWR_USB_VBUS");
+		return this.tile("Überwachung", "power", html`
+			<div class="ov-leds">
+				${this.led(good === undefined ? undefined : true, good === false ? "eFuse hat abgeschaltet" : "eFuse: Ausgang gut", good ? "green" : "red")}
+				${this.led(vbus, vbus ? "USB-Host angesteckt (VBUS)" : "kein USB-Host (VBUS)")}
+			</div>
+			${this.kv("eFuse TPS26631", "meldet nur PGOOD, misst keinen Strom")}`, { link: "/power" });
+	}
+
+	/** The RoArm's supply as its servos measure it (the lowest of the answering ones). */
+	private renderArmSupply(v: (n: string) => number | undefined) {
+		const mv = v("RO_ARM_SUPPLY_MV");
+		const known = mv !== undefined && mv !== 0;
+		return this.tile("RoArm-Versorgung", "robot", html`
+			<div class="ov-metrics">${this.metric("Spannung", known ? mv : undefined, "V", 1)}</div>
+			${this.kv("Quelle", mv === undefined ? "–" : known ? "von den Servos gemessen" : "kein Servo antwortet")}`, { link: "/roarm-teach" });
 	}
 
 	private renderNetwork(v: (n: string) => number | undefined) {

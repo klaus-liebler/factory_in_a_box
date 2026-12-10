@@ -50,4 +50,13 @@ public class Power
     /// ueber I2C; Revision 1: nur Bit3 vom eigenen USB-PD-Sink; Revision 2: 0)</summary>
     [ModbusRegister(Access.ReadOnly, Display = "binary"), ModbusMapping(Address = 118)]
     public ushort PwrPdProtocol;
+
+    /// <summary>eFuse (TPS26631) PGOOD: 1 = Ausgang eingeschaltet und gut, 0 = abgeschaltet
+    /// (Ueberstrom, Unter-/Ueberspannung); Revisionen 2/3, Revision 1 ohne eFuse: immer 1</summary>
+    [ModbusRegister(Access.ReadOnly, Gpio = "Rev3 PA10", Display = "bool"), ModbusMapping(Address = 119)]
+    public ushort PwrEfuseGood;
+
+    /// <summary>USB-Geraeteanschluss: 1 = VBUS vorhanden (ein Host ist angesteckt)</summary>
+    [ModbusRegister(Access.ReadOnly, Gpio = "Rev3 PC0", Display = "bool"), ModbusMapping(Address = 120)]
+    public ushort PwrUsbVbus;
 }

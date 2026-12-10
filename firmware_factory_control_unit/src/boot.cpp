@@ -9,6 +9,7 @@
 #include "gitconstants.hh"
 #include "hardware.hpp"
 #include "power_delivery.hpp"
+#include "rtos/time.hpp"
 #include "system.hpp"
 
 namespace fcu::boot {
@@ -128,7 +129,13 @@ void update_pd_registers() noexcept {
 void poll_pd_events() noexcept {
     if constexpr (hw::test_rig) return;  // no supply monitor
     pd::poll();
-    update_pd_registers();
+    // the registers every 500 ms: the contract rarely changes, and on revision 3 each update is
+    // ~6 I2C transfers at 100 kHz (INA226, CH224Q), 2.7 ms of every 50-ms I/O cycle
+    static std::uint32_t next_update = 0;
+    if (const std::uint32_t now = kernel.now(); rtos::reached(now, next_update)) {
+        next_update = now + 500;
+        update_pd_registers();
+    }
 }
 
 bool wait_for_supply() noexcept {

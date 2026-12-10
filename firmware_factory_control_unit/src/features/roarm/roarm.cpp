@@ -172,13 +172,26 @@ void tick_mission(std::uint32_t now) {
 }
 
 // ---- servo bus: positions out, feedback in -----------------------------------------------------------
-void servo_io() {
+/// A servo that does not answer is asked again once per second only: without the arm on the bus,
+/// seven reply timeouts (FeetechBus: 5 ms each, waited out) filled 41 of the I/O cycle's 50 ms.
+constexpr std::uint32_t silent_retry_ms = 1'000;
+std::array<bool, 7> silent{};
+std::array<std::uint32_t, 7> retry_at{};
+
+void servo_io(std::uint32_t now) {
     const auto positions = servo_positions(tracker.current());
     constexpr std::array<std::uint16_t, 7> speeds{};  // 0: the servos' default; the tracker shapes the motion
-    (void)servos.sync_write_positions(servo_ids, positions, speeds, 20);
+    (void)servos.sync_write_positions(servo_ids, positions, speeds, 20);  // broadcast: no reply to wait for
     bool any_error = false;
     for (std::size_t i = 0; i < servo_ids.size(); ++i) {
+        if (silent[i] && !rtos::reached(now, retry_at[i])) {
+            servo_status[i] = ws::ServoStatusBits::CommError;
+            any_error = true;
+            continue;
+        }
         const auto f = servos.feedback(servo_ids[i]);
+        silent[i] = !f;
+        retry_at[i] = now + silent_retry_ms;
         servo_status[i] = !f                               ? ws::ServoStatusBits::CommError
                           : f->temperature_c > 70          ? ws::ServoStatusBits::Overheat
                           : std::abs(f->load) > 900        ? ws::ServoStatusBits::Overload
@@ -345,7 +358,7 @@ void cycle(std::uint32_t now) noexcept {
         tick_mission(now);
     }
     tracker.tick(dt);
-    servo_io();
+    servo_io(now);
     pose_broadcast(now);
 }
 

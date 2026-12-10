@@ -37,6 +37,20 @@ using chip::gpio::write;
 // ---- I2C boot scans ---------------------------------------------------------------------------
 std::array<std::array<std::uint8_t, 16>, 3> scans{};
 
+// ---- diagnostics for the heartbeat: interrupts per source, wake-ups, busy time ---------------------
+/// The interrupt sources the heartbeat counts (a floating input shows up as a storm here).
+enum class Source : std::uint8_t { Barrier1, Barrier2, Barrier3, Hx711Dout, Spi2, Alert, Diag1, Diag2, Esc, Count };
+std::array<std::atomic<std::uint32_t>, static_cast<std::size_t>(Source::Count)> irq_count{};
+void count(Source s) noexcept { irq_count[static_cast<std::size_t>(s)].fetch_add(1, std::memory_order_relaxed); }
+/// I/O thread only: since the last heartbeat
+std::uint32_t wakeups = 0, cycles = 0, busy_max_cycles = 0;
+std::uint64_t busy_cycles = 0;
+void busy(std::uint32_t since) noexcept {
+    const std::uint32_t c = board::CycleCounter::now() - since;
+    busy_cycles += c;
+    busy_max_cycles = std::max(busy_max_cycles, c);
+}
+
 template <class Bus>
 void scan(unsigned bus, std::array<std::uint8_t, 16>& out) noexcept {
     out = {};
@@ -277,7 +291,54 @@ void health(std::uint32_t now) noexcept {
     rm::set_timer_tick(registers, static_cast<std::uint16_t>(now));
 }
 
-std::uint32_t next_heartbeat = 0, next_pneumatics = 0;
+std::uint32_t next_heartbeat = 0, next_pneumatics = 0, next_led = 0, last_heartbeat = 0;
+
+/// The info LED blinks slowly (1 Hz) while the I/O cycle runs: it stops when the cycle hangs.
+void info_led(std::uint32_t now) noexcept {
+    if (!rtos::reached(now, next_led)) {
+        return;
+    }
+    next_led = now + 500;
+    board::led_info_toggle();
+}
+
+/// The ADC temperature sensor (revision 3) has raw values; the DTS of the STM32H563 none.
+template <class Temperature>
+void adc_diagnostics() noexcept {
+    if constexpr (requires { Temperature::raw(); }) {
+        RTOS_LOG_INFO("adc: CPU temperature raw %u (TS_CAL1 %u, TS_CAL2 %u), pressure raw %u",
+                      static_cast<unsigned>(Temperature::raw()), static_cast<unsigned>(Temperature::cal1()),
+                      static_cast<unsigned>(Temperature::cal2()), static_cast<unsigned>(rm::pressure_raw(registers)));
+    }
+}
+
+/// Busy time of the I/O thread (cycle and events), its wake-ups and the interrupts per source since
+/// the last heartbeat; on revision 3 the ADC's raw values (CPU temperature, pressure).
+void diagnostics(std::uint32_t now) noexcept {
+    constexpr std::uint32_t cycles_per_us = board::sysclk_hz / 1'000'000;
+    const std::uint32_t window_ms = std::max<std::uint32_t>(1, now - last_heartbeat);
+    last_heartbeat = now;
+    const auto busy_us = static_cast<std::uint32_t>(busy_cycles / cycles_per_us);
+    const std::uint32_t permille = static_cast<std::uint32_t>(std::min<std::uint64_t>(1000, busy_us / window_ms));
+    RTOS_LOG_INFO("io: busy %u.%u %% (cycle avg %u us, max %u us), %u cycles, %u wake-ups in %u ms",
+                  static_cast<unsigned>(permille / 10), static_cast<unsigned>(permille % 10),
+                  static_cast<unsigned>(cycles != 0 ? busy_us / cycles : 0),
+                  static_cast<unsigned>(busy_max_cycles / cycles_per_us), static_cast<unsigned>(cycles),
+                  static_cast<unsigned>(wakeups), static_cast<unsigned>(window_ms));
+    busy_cycles = 0;
+    busy_max_cycles = 0;
+    cycles = 0;
+    wakeups = 0;
+    std::array<std::uint32_t, static_cast<std::size_t>(Source::Count)> n{};
+    for (std::size_t i = 0; i < n.size(); ++i) {
+        n[i] = irq_count[i].exchange(0, std::memory_order_relaxed);
+    }
+    using enum Source;
+    auto at = [&](Source s) { return static_cast<unsigned>(n[static_cast<std::size_t>(s)]); };
+    RTOS_LOG_INFO("irq: lb1 %u lb2 %u lb3 %u hx711 %u spi2 %u alert %u diag1 %u diag2 %u esc %u", at(Barrier1),
+                  at(Barrier2), at(Barrier3), at(Hx711Dout), at(Spi2), at(Alert), at(Diag1), at(Diag2), at(Esc));
+    adc_diagnostics<hw::CpuTemperature>();
+}
 
 void heartbeat(std::uint32_t now) noexcept {
     if (!rtos::reached(now, next_heartbeat)) {
@@ -292,6 +353,7 @@ void heartbeat(std::uint32_t now) noexcept {
     } else {
         RTOS_LOG_INFO("heartbeat: CPU %d C, supply monitor missing", rm::cpu_temperature_c(registers));
     }
+    diagnostics(now);
 }
 
 void pneumatics_broadcast(std::uint32_t now) noexcept {
@@ -427,15 +489,30 @@ void holding_written(void*, std::uint16_t start, std::uint16_t count) noexcept {
 }
 
 void events(std::uint32_t bits) noexcept {
+    const std::uint32_t start = board::CycleCounter::now();
+    ++wakeups;
     if ((bits & event_stall) != 0) {
         steppers::homing_poll(kernel.now());  // the stop at once, not at the next poll
     }
     if ((bits & event_supply) != 0 && supply_present) {
         read_supply(kernel.now());
     }
+    busy(start);
+}
+
+namespace {
+void cycle_work(std::uint32_t now) noexcept;
 }
 
 void cycle(std::uint32_t now) noexcept {
+    const std::uint32_t start = board::CycleCounter::now();
+    ++cycles;
+    cycle_work(now);
+    busy(start);
+}
+
+namespace {
+void cycle_work(std::uint32_t now) noexcept {
     if constexpr (hw::test_rig) {
         inputs_test_rig();
         block_detection::cycle(now);
@@ -475,9 +552,11 @@ void cycle(std::uint32_t now) noexcept {
     leds();
     outputs();
     health(now);
+    info_led(now);
     heartbeat(now);
     pneumatics_broadcast(now);
 }
+}  // namespace
 
 std::span<const std::uint8_t, 16> i2c_scan(I2cBus bus) noexcept { return scans[static_cast<std::size_t>(bus)]; }
 
@@ -508,6 +587,7 @@ template <unsigned Irq>
 void exti_irq() noexcept {
     if constexpr (hw::ScaleReady::irq == Irq) {
         if (hw::ScaleReady::take()) {
+            count(Source::Hx711Dout);
             hw::ScaleReady::disable();  // the data bits toggle DOUT: no edges until the reading is done
             if (!hw::Scale::start_read()) {
                 hw::ScaleReady::enable();  // not ready (the software trigger with DOUT high)
@@ -515,28 +595,43 @@ void exti_irq() noexcept {
         }
     }
     if constexpr (hw::SupplyAlert::irq == Irq) {
-        if (hw::SupplyAlert::take() && event_thread != nullptr) {
-            kernel.notify_from_isr(*event_thread, event_slot, event_supply, rtos::NotifyAction::SetBits);
+        if (hw::SupplyAlert::take()) {
+            count(Source::Alert);
+            if (event_thread != nullptr) {
+                kernel.notify_from_isr(*event_thread, event_slot, event_supply, rtos::NotifyAction::SetBits);
+            }
         }
     }
     if constexpr (hw::Barrier1::irq == Irq) {
         const auto edge = hw::Barrier1::take();
+        if (edge.rising || edge.falling) count(Source::Barrier1);
         if (hw::test_rig ? edge.rising : edge.falling) barrier_interrupted[0] = true;  // test rig: the button
     }
     if constexpr (hw::Barrier2::irq == Irq) {
-        if (hw::Barrier2::take().falling) barrier_interrupted[1] = true;
+        const auto edge = hw::Barrier2::take();
+        if (edge.rising || edge.falling) count(Source::Barrier2);
+        if (edge.falling) barrier_interrupted[1] = true;
     }
     if constexpr (hw::has_barrier3 && hw::Barrier3::irq == Irq) {
-        if (hw::Barrier3::take().falling) barrier_interrupted[2] = true;
+        const auto edge = hw::Barrier3::take();
+        if (edge.rising || edge.falling) count(Source::Barrier3);
+        if (edge.falling) barrier_interrupted[2] = true;
     }
     if constexpr (hw::has_stepper_diag && hw::Diag1::irq == Irq) {
-        if (hw::Diag1::take().rising) stall_from_isr(0);
+        const auto edge = hw::Diag1::take();
+        if (edge.rising || edge.falling) count(Source::Diag1);
+        if (edge.rising) stall_from_isr(0);
     }
     if constexpr (hw::has_stepper_diag && hw::Diag2::irq == Irq) {
-        if (hw::Diag2::take().rising) stall_from_isr(1);
+        const auto edge = hw::Diag2::take();
+        if (edge.rising || edge.falling) count(Source::Diag2);
+        if (edge.rising) stall_from_isr(1);
     }
     if constexpr (hw::has_ethercat_irq && hw::EscIrq::irq == Irq) {
-        if (hw::EscIrq::take()) ethercat::irq_from_isr();
+        if (hw::EscIrq::take()) {
+            count(Source::Esc);
+            ethercat::irq_from_isr();
+        }
     }
 }
 }  // namespace
@@ -551,6 +646,7 @@ FCU_EXTI_HANDLERS(FCU_DEFINE_EXTI_HANDLER)
 
 /// HX711: the SPI's end of transfer - the reading that the DOUT edge started.
 extern "C" void SPI2_IRQHandler() noexcept {
+    fcu::io::count(fcu::io::Source::Spi2);
     (void)fcu::hw::Scale::complete();
     (void)fcu::hw::ScaleReady::take();  // the edges of the data bits
     fcu::hw::ScaleReady::enable();

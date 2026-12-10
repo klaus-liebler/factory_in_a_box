@@ -106,7 +106,9 @@ inline constexpr auto io_pins = hal::join(
         gpio::output(*vacuum_valve), gpio::output(*vacuum_pump),
         gpio::alternate(conveyor_pwm, S::TIM4_CH3, gpio::Speed::Low), gpio::alternate(compressor_pwm, S::TIM4_CH4, gpio::Speed::Low),
         gpio::analog(pressure_sensor, S::ADC1_INP18),
-        gpio::input(light_barrier1), gpio::input(light_barrier2),
+        // EXTI inputs pulled to their idle level: without a sensor (or an NPN output off) they would
+        // float, and every noise edge is an interrupt
+        gpio::input(light_barrier1, gpio::Pull::Up), gpio::input(light_barrier2, gpio::Pull::Up),
         gpio::alternate(stepper1_step, S::TIM2_CH1, gpio::Speed::Medium), gpio::output(stepper1_dir),
         gpio::alternate(stepper2_step, S::TIM3_CH1, gpio::Speed::Medium), gpio::output(stepper2_dir),
         gpio::output(stepper_enable, /*high = disabled*/ true),
@@ -119,8 +121,11 @@ inline constexpr auto io_pins = hal::join(
         gpio::alternate(i2c1_sda, S::I2C1_SDA, gpio::Speed::Low, gpio::Pull::None, true),
         gpio::alternate(i2c_tof_scl, S::I2C4_SCL, gpio::Speed::Low, gpio::Pull::None, true),
         gpio::alternate(i2c_tof_sda, S::I2C4_SDA, gpio::Speed::Low, gpio::Pull::None, true),
-        gpio::alternate(hx711_dout, S::SPI2_MISO, gpio::Speed::Low), gpio::alternate(hx711_clock, S::SPI2_MOSI, gpio::Speed::Low),
-        gpio::input(tof1_irq), gpio::input(tof2_irq), gpio::input(tof3_irq), gpio::input(color_irq),
+        // DOUT high = no reading ready: an absent HX711 stays quiet instead of floating (EXTI)
+        gpio::alternate(hx711_dout, S::SPI2_MISO, gpio::Speed::Low, gpio::Pull::Up),
+        gpio::alternate(hx711_clock, S::SPI2_MOSI, gpio::Speed::Low),
+        gpio::input(tof1_irq, gpio::Pull::Up), gpio::input(tof2_irq, gpio::Pull::Up), gpio::input(tof3_irq, gpio::Pull::Up),
+        gpio::input(color_irq, gpio::Pull::Up),
         gpio::alternate(ws2812_1, S::TIM15_CH1, gpio::Speed::Medium), gpio::alternate(ws2812_2, S::TIM15_CH2, gpio::Speed::Medium),
         gpio::alternate(can_rx, S::FDCAN1_RX, gpio::Speed::Low), gpio::alternate(can_tx, S::FDCAN1_TX, gpio::Speed::Low),
         gpio::input(usb_vsense),

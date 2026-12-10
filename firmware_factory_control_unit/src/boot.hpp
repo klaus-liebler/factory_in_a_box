@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 namespace fcu::boot {
 
@@ -37,8 +38,10 @@ void announce() noexcept;
 bool wait_for_supply() noexcept;
 
 /// USB-PD state for the registers and the log (I/O thread). With a CH224: derived from the
-/// INA226 bus voltage (status 0 from 18 V, else 2; current unknown: 0).
-void update_pd_registers() noexcept;
-void poll_pd_events() noexcept;
+/// INA226 bus voltage (status 0 from 18 V, else 2; current unknown: 0). `bus_mv`: the caller's
+/// latest INA226 measurement, nothing without one.
+void update_pd_registers(std::optional<std::int32_t> bus_mv) noexcept;
+/// The PD controller and the PD registers (every 500 ms), from the I/O cycle.
+void poll_pd_events(std::optional<std::int32_t> bus_mv) noexcept;
 
 }  // namespace fcu::boot

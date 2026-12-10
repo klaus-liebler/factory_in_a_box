@@ -8,6 +8,7 @@
 #include <numbers>
 #include <type_traits>
 
+#include "device_presence.hpp"
 #include "hardware.hpp"
 #include "plc.hpp"
 #include "roarm/kinematics.hpp"
@@ -172,27 +173,46 @@ void tick_mission(std::uint32_t now) {
 }
 
 // ---- servo bus: positions out, feedback in -----------------------------------------------------------
-/// A servo that does not answer is asked again once per second only: without the arm on the bus,
-/// seven reply timeouts (FeetechBus: 5 ms each, waited out) filled 41 of the I/O cycle's 50 ms.
-constexpr std::uint32_t silent_retry_ms = 1'000;
-std::array<bool, 7> silent{};
-std::array<std::uint32_t, 7> retry_at{};
+/// The servos found at the start (src/device_presence.hpp): only they are asked for feedback.
+/// Without the arm on the bus, seven reply timeouts (FeetechBus: 5 ms each, waited out) filled 41 of
+/// the I/O cycle's 50 ms.
+std::array<DevicePresence, 7> present_servos{};
 
-void servo_io(std::uint32_t now) {
-    const auto positions = servo_positions(tracker.current());
-    constexpr std::array<std::uint16_t, 7> speeds{};  // 0: the servos' default; the tracker shapes the motion
-    (void)servos.sync_write_positions(servo_ids, positions, speeds, 20);  // broadcast: no reply to wait for
+void probe_servos() {
+    unsigned found = 0;
+    for (std::size_t i = 0; i < servo_ids.size(); ++i) {
+        present_servos[i].found(servos.feedback(servo_ids[i]).has_value());
+        found += present_servos[i].present() ? 1u : 0u;
+    }
+    if (found == servo_ids.size()) {
+        RTOS_LOG_INFO("roarm: %u servos answer", found);
+    } else {
+        RTOS_LOG_WARN("roarm: %u of %u servos answer - the others are not addressed until a restart", found,
+                      static_cast<unsigned>(servo_ids.size()));
+    }
+}
+
+void servo_io() {
+    const bool any_present =
+        std::ranges::any_of(present_servos, [](const DevicePresence& p) { return p.present(); });
+    if (any_present) {
+        const auto positions = servo_positions(tracker.current());
+        constexpr std::array<std::uint16_t, 7> speeds{};  // 0: the servos' default; the tracker shapes the motion
+        (void)servos.sync_write_positions(servo_ids, positions, speeds, 20);  // broadcast: no reply to wait for
+    }
     bool any_error = false;
     for (std::size_t i = 0; i < servo_ids.size(); ++i) {
-        if (silent[i] && !rtos::reached(now, retry_at[i])) {
+        if (!present_servos[i].present()) {
             servo_status[i] = ws::ServoStatusBits::CommError;
             any_error = true;
             continue;
         }
         const auto f = servos.feedback(servo_ids[i]);
-        silent[i] = !f;
-        retry_at[i] = now + silent_retry_ms;
-        servo_status[i] = !f                               ? ws::ServoStatusBits::CommError
+        if (present_servos[i].result(f.has_value())) {
+            RTOS_LOG_WARN("roarm: servo %u does not answer - no longer addressed until a restart",
+                          static_cast<unsigned>(servo_ids[i]));
+        }
+        servo_status[i] = !f                              ? ws::ServoStatusBits::CommError
                           : f->temperature_c > 70          ? ws::ServoStatusBits::Overheat
                           : std::abs(f->load) > 900        ? ws::ServoStatusBits::Overload
                           : f->voltage_dv < 60             ? ws::ServoStatusBits::Undervoltage
@@ -341,6 +361,7 @@ void pose_broadcast(std::uint32_t now) {
 void setup() noexcept {
     servo_uart.start();
     enable_irq(hw::ServoUart::irq, irq_priority_net);
+    probe_servos();
     (void)missions::mount();  // the SD card; without one the missions come when it does (missions.hpp)
 }
 
@@ -358,7 +379,7 @@ void cycle(std::uint32_t now) noexcept {
         tick_mission(now);
     }
     tracker.tick(dt);
-    servo_io(now);
+    servo_io();
     pose_broadcast(now);
 }
 

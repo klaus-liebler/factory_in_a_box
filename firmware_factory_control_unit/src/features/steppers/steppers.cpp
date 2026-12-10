@@ -4,8 +4,10 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <optional>
 #include <type_traits>
 
+#include "device_presence.hpp"
 #include "hardware.hpp"
 #include "plc.hpp"
 #include "rtos/devices/tmc2209.hpp"
@@ -56,6 +58,8 @@ struct Axis {
     void (*const set_position)(Registers&, std::int32_t) noexcept;
     void (*const set_status)(Registers&, std::uint16_t) noexcept;
     Tmc tmc;
+    /// The TMC2209 answered at the start (src/device_presence.hpp); otherwise only steps go out.
+    DevicePresence driver{};
 
     wst::TmcSettings settings = default_settings;
     wst::Profile profile = default_profile;
@@ -106,6 +110,7 @@ struct Axis {
         while ((256u >> mres) != ms) ++mres;
         settings = s;
         home_params.stall_threshold = s.sgThrs;
+        if (!driver.present()) return "the TMC2209 is not addressed (missing since the start or dropped out)";
         std::uint32_t pwm = tmc.read(tm::pwmconf).value_or(tm::pwmconf_reset);
         pwm = s.pwmAutoscale ? pwm | tm::pwmconf_autoscale : pwm & ~tm::pwmconf_autoscale;
         pwm = s.pwmAutograd ? pwm | tm::pwmconf_autograd : pwm & ~tm::pwmconf_autograd;
@@ -118,7 +123,16 @@ struct Axis {
         (void)tmc.write(tm::sgthrs, s.sgThrs);
         apply_cool();
         // the writes are not answered: one read shows whether the chip is there
-        return tmc.read(tm::gconf) ? nullptr : "the TMC2209 does not answer (the settings are kept)";
+        const bool answered = tmc.read(tm::gconf).has_value();
+        report(answered);
+        return answered ? nullptr : "the TMC2209 does not answer (the settings are kept)";
+    }
+
+    /// One answered (or unanswered) access; three failures in a row drop the driver.
+    void report(bool answered) noexcept {
+        if (driver.result(answered)) {
+            RTOS_LOG_WARN("stepper %u: TMC2209 does not answer - no longer addressed until a restart", number());
+        }
     }
 
     /// StartHoming: 1 starts a homing (Modbus, the test bench, the boot), the result 0 done, 2 timeout, 3 error.
@@ -126,13 +140,14 @@ struct Axis {
         if (!homing) {
             if (registers.holding(start_homing_reg) == 1 && !stepper.moving()) {
                 diag_stall = false;
-                homing = tmc.start_homing(home_params, now);
+                homing = driver.present() && tmc.start_homing(home_params, now);
                 homed = false;
                 last_homing = Homed::none;
                 if (!homing) {
                     last_homing = Homed::error;
                     registers.set_holding(start_homing_reg, 3);
-                    RTOS_LOG_WARN("stepper %u: homing not started (TMC2209 does not answer)", number());
+                    RTOS_LOG_WARN("stepper %u: homing not started (TMC2209 %s)", number(),
+                                  driver.present() ? "does not answer" : "not addressed");
                 }
             }
             return;
@@ -308,11 +323,17 @@ void on_home(Responder& respond, auto& a, const wst::HomeRequest::Payload& q) no
 }
 
 void on_status(Responder& respond, auto& a, const wst::StatusRequest::Payload&) noexcept {
-    const auto drv = a.tmc.read(tm::drv_status);
-    const auto sg = a.tmc.read(tm::sg_result);
-    const auto ts = a.tmc.read(tm::tstep);
-    const auto pwm = a.tmc.read(tm::pwm_scale);
-    const auto gs = a.tmc.read(tm::gstat);
+    // a TMC2209 that is not addressed: its fields stay empty (tmcOk false) without five reply timeouts
+    using Reg = std::optional<std::uint32_t>;
+    Reg drv, sg, ts, pwm, gs;
+    if (a.driver.present()) {
+        drv = a.tmc.read(tm::drv_status);
+        sg = a.tmc.read(tm::sg_result);
+        ts = a.tmc.read(tm::tstep);
+        pwm = a.tmc.read(tm::pwm_scale);
+        gs = a.tmc.read(tm::gstat);
+        a.report(drv.has_value());
+    }
     wst::StatusResponse::Payload p{};
     p.tmcOk = drv && sg && ts && pwm && gs;
     p.position = a.stepper.position();
@@ -369,8 +390,10 @@ void setup(bool supply_up) noexcept {
     // not homed says so in its status (Bit5 clear); homing again: write 1 to StartHoming.
     for_each_axis([&](auto& a) {
         const bool ok = a.tmc.init(dev::Tmc2209Microsteps::M16);
+        a.driver.found(ok);
         if (!ok) {
-            RTOS_LOG_WARN("stepper %u: TMC2209 does not answer (steps still go out)", a.number());
+            RTOS_LOG_WARN("stepper %u: TMC2209 does not answer - not addressed until a restart (steps still go out)",
+                          a.number());
         } else {
             (void)a.apply_settings(a.settings);
             if (supply_up) registers.set_holding(a.start_homing_reg, 1);

@@ -5,6 +5,7 @@
 
 #include "board/fcu.hpp"
 #include "device_ids.hh"
+#include "device_presence.hpp"
 #include "firmware_constants.hh"
 #include "gitconstants.hh"
 #include "hardware.hpp"
@@ -28,13 +29,13 @@ std::array<std::uint32_t, 3> chip_uid() noexcept {
 constexpr std::int32_t supply_min_mv = 18'000;
 constexpr int pd_request_mv = 20'000;  // revisions 2/3: the CH224K's/CH224Q's request (CFG1)
 constexpr std::uint16_t pd_protocol_bit = 1u << 3;  // PWR_PD_PROTOCOL: PD handshaken (CH224Q register 0x09 layout)
-bool usb_pd_found = false;                          // the CH224Q answered on the supply bus (revision 3)
+DevicePresence usb_pd;  // the CH224Q on the supply bus (revision 3): found at the start or never
 
 /// Revision 3: finds the CH224Q on the supply bus and logs what it handshook.
 void probe_usb_pd() noexcept {
     if constexpr (hw::pd_status_over_i2c) {
-        usb_pd_found = hw::UsbPd::probe();
-        if (!usb_pd_found) {
+        usb_pd.found(hw::UsbPd::probe());
+        if (!usb_pd.present()) {
             RTOS_LOG_WARN("supply: %.*s (I2C%u, 0x22/0x23) does not answer - USB-PD status unknown", RTOS_SV(hw::pd_controller),
                           hw::i2c_supply_bus);
             return;
@@ -93,7 +94,7 @@ void announce() noexcept {
     register_map::set_chip_id(registers, register_map::Uid96{uid[0], uid[1], uid[2]});
 }
 
-void update_pd_registers() noexcept {
+void update_pd_registers(std::optional<std::int32_t> bus_mv) noexcept {
     if (const auto s = pd::status()) {  // the MCU's own sink (revision 1)
         const std::uint16_t status = !s->connected ? 2 : (s->active_mv < pd_request_mv ? 1 : 0);
         register_map::set_pwr_pd_voltage_mv(registers, static_cast<std::uint16_t>(s->active_mv));
@@ -102,16 +103,19 @@ void update_pd_registers() noexcept {
         register_map::set_pwr_pd_protocol(registers, s->connected && s->active_mv > 0 ? pd_protocol_bit : 0);
         return;
     }
-    const auto m = hw::Supply::read();
-    const bool up = m && m->bus_mv >= supply_min_mv;
+    const bool up = bus_mv && *bus_mv >= supply_min_mv;
     if constexpr (hw::pd_status_over_i2c) {
         // the CH224Q (revision 3): the handshaken protocol and the PD contract's current; the voltage of
         // the contract is the measured one (its voltage register is write-only)
-        if (usb_pd_found) {
+        if (usb_pd.present()) {
             const auto st = hw::UsbPd::status();
+            if (usb_pd.result(st.has_value())) {
+                RTOS_LOG_ERROR("supply: %.*s does not answer - no longer addressed until a restart",
+                               RTOS_SV(hw::pd_controller));
+            }
             const bool pd = st && st->pd();
             const auto ma = pd ? hw::UsbPd::max_current_ma() : std::nullopt;
-            register_map::set_pwr_pd_voltage_mv(registers, pd && m ? static_cast<std::uint16_t>(m->bus_mv) : 0);
+            register_map::set_pwr_pd_voltage_mv(registers, pd && bus_mv ? static_cast<std::uint16_t>(*bus_mv) : 0);
             register_map::set_pwr_pd_current_ma(registers, static_cast<std::uint16_t>(ma.value_or(0)));
             register_map::set_pwr_pd_status(registers, !pd ? 2 : (up ? 0 : 1));
             register_map::set_pwr_pd_protocol(registers, st ? st->raw : 0);
@@ -120,21 +124,21 @@ void update_pd_registers() noexcept {
     }
     // a CH224K (revision 2), or a CH224Q that does not answer: the measured bus voltage is all there
     // is. At 18 V or more the 20 V contract (or another supply) holds.
-    register_map::set_pwr_pd_voltage_mv(registers, up ? static_cast<std::uint16_t>(m->bus_mv) : 0);
+    register_map::set_pwr_pd_voltage_mv(registers, up ? static_cast<std::uint16_t>(*bus_mv) : 0);
     register_map::set_pwr_pd_current_ma(registers, 0);
     register_map::set_pwr_pd_status(registers, up ? 0 : 2);
     register_map::set_pwr_pd_protocol(registers, 0);
 }
 
-void poll_pd_events() noexcept {
+void poll_pd_events(std::optional<std::int32_t> bus_mv) noexcept {
     if constexpr (hw::test_rig) return;  // no supply monitor
     pd::poll();
-    // the registers every 500 ms: the contract rarely changes, and on revision 3 each update is
-    // ~6 I2C transfers at 100 kHz (INA226, CH224Q), 2.7 ms of every 50-ms I/O cycle
+    // the registers every 500 ms: the contract rarely changes, and on revision 3 each update costs
+    // I2C transfers to the CH224Q at 100 kHz
     static std::uint32_t next_update = 0;
     if (const std::uint32_t now = kernel.now(); rtos::reached(now, next_update)) {
         next_update = now + 500;
-        update_pd_registers();
+        update_pd_registers(bus_mv);
     }
 }
 
@@ -168,7 +172,7 @@ bool wait_for_supply() noexcept {
     }
     if (mv >= supply_min_mv) {
         RTOS_LOG_INFO("supply: %ld mV present%s", static_cast<long>(mv), hw::mcu_power_delivery ? ", USB-PD not needed" : "");
-        update_pd_registers();
+        update_pd_registers(mv);
         return true;
     }
     if constexpr (hw::mcu_power_delivery) {
@@ -181,7 +185,7 @@ bool wait_for_supply() noexcept {
     }
     rtos::Tick last_log = kernel.now();
     while (mv < supply_min_mv) {
-        poll_pd_events();
+        poll_pd_events(mv >= 0 ? std::optional<std::int32_t>(mv) : std::nullopt);
         kernel.sleep(10);
         mv = bus_mv();
         if (kernel.now() - last_log >= 5'000) {
@@ -190,8 +194,8 @@ bool wait_for_supply() noexcept {
                           static_cast<long>(mv));
         }
     }
-    poll_pd_events();
-    update_pd_registers();
+    poll_pd_events(mv);
+    update_pd_registers(mv);
     RTOS_LOG_INFO("supply: %ld mV reached", static_cast<long>(mv));
     return true;
 }

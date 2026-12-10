@@ -8,6 +8,7 @@
 
 #include "block_detection/block_detection.hpp"
 #include "boot.hpp"
+#include "device_presence.hpp"
 #include "hardware.hpp"
 #include "network.hpp"
 #include "plc_project.hpp"
@@ -88,8 +89,8 @@ std::atomic<bool> barrier_interrupted[3] = {};  // latched by EXTI, taken by inp
 std::atomic<std::uint32_t> scale_readings_seen{0};
 
 // ---- sensors ------------------------------------------------------------------------------------
-bool supply_present = false, tof_present[3] = {};
-unsigned supply_failures = 0;
+/// Probed in setup(); not addressed again once absent (src/device_presence.hpp).
+DevicePresence supply, tofs[3];
 std::uint32_t last_supply_read = 0;
 
 /// The INA226 measurement into the registers; acknowledge() releases ALERT for the next one.
@@ -98,58 +99,46 @@ void read_supply(std::uint32_t now) noexcept {
     const auto m = hw::Supply::read();
     (void)hw::Supply::acknowledge();
     if (m) {
-        supply_failures = 0;
         rm::set_pwr_bus_voltage_mv(registers, static_cast<std::uint16_t>(m->bus_mv));
         rm::set_pwr_shunt_voltage_uv(registers, static_cast<std::uint16_t>(m->shunt_uv));
         rm::set_pwr_current_ma(registers, static_cast<std::uint16_t>(m->current_ma));
         rm::set_pwr_power_mw(registers, static_cast<std::uint16_t>(m->power_mw));
-    } else if (++supply_failures <= 3 || supply_failures % 20 == 0) {
-        RTOS_LOG_WARN("INA226: read failed (%u in a row)", supply_failures);
-        hw::I2cSupply::recover();
+    } else {
+        hw::I2cSupply::recover();  // a hung bus: the next read gets a fresh one
+    }
+    if (supply.result(m.has_value())) {
+        RTOS_LOG_ERROR("INA226: %u reads failed in a row - no longer addressed until a restart",
+                       static_cast<unsigned>(DevicePresence::default_limit));
     }
 }
 
 void power(std::uint32_t now) noexcept {
-    rm::set_pwr_status(registers, supply_present ? 0 : 1);
+    rm::set_pwr_status(registers, supply.present() ? 0 : 1);
     // normally ALERT wakes the thread (events()); without one for 200 ms - a lost edge, a failed
     // acknowledge - read anyway, which also releases ALERT
-    if (supply_present && now - last_supply_read >= 200) {
+    if (supply.present() && now - last_supply_read >= 200) {
         read_supply(now);
     }
 }
 
 /// One ToF (TOFSense, measuring by itself at 50 Hz): its latest result into the registers. Status 0 =
 /// valid distance, 1 = not found (or not answering), 2 = no valid measurement (nothing in range, too
-/// little signal). An absent module is probed again every second - its 5 V supply may come later
-/// than the FCU's; one that stops answering three cycles in a row counts as absent.
+/// little signal). Found at the start or never; three failed reads in a row drop it.
 template <class Tof>
-void tof(std::size_t i, std::uint32_t now, std::uint16_t distance_reg, std::uint16_t status_reg,
+void tof(std::size_t i, std::uint32_t, std::uint16_t distance_reg, std::uint16_t status_reg,
          std::uint16_t signal_reg) noexcept {
-    static unsigned failures = 0;
-    static std::uint32_t last_probe = 0;
-    if (!tof_present[i]) {
+    if (!tofs[i].present()) {
         registers.set_input(status_reg, 1);
-        if (now - last_probe < 1'000) {
-            return;
-        }
-        last_probe = now;
-        if (!Tof::probe()) {
-            return;
-        }
-        tof_present[i] = true;
-        failures = 0;
-        RTOS_LOG_INFO("ToF %u (TOFSense at 0x%02X) found", static_cast<unsigned>(i + 1), Tof::address);
-    }
-    const auto m = Tof::read();
-    if (!m) {
-        if (++failures >= 3) {
-            tof_present[i] = false;
-            last_probe = now;
-            RTOS_LOG_WARN("ToF %u (TOFSense at 0x%02X) does not answer", static_cast<unsigned>(i + 1), Tof::address);
-        }
         return;
     }
-    failures = 0;
+    const auto m = Tof::read();
+    if (tofs[i].result(m.has_value())) {
+        RTOS_LOG_WARN("ToF %u (TOFSense at 0x%02X) does not answer - no longer addressed until a restart",
+                      static_cast<unsigned>(i + 1), Tof::address);
+    }
+    if (!m) {
+        return;
+    }
     registers.set_input(signal_reg, m->signal_strength);
     if (!m->valid) {
         registers.set_input(status_reg, 2);
@@ -299,7 +288,7 @@ void health(std::uint32_t now) noexcept {
     namespace bit = rm::input::health_state_bit;
     std::uint16_t h = 0;
     if (!s.ethernet_link) h |= 1u << bit::eth_link_down;
-    if (!supply_present && !hw::test_rig) h |= 1u << bit::power_fault;  // the test rig has no supply monitor
+    if (!supply.present() && !hw::test_rig) h |= 1u << bit::power_fault;  // the test rig has no supply monitor
     if (rm::can_bus_state(registers) == 2) h |= 1u << bit::can_error;
     if (rm::cpu_temperature_c(registers) > 85) h |= 1u << bit::overtemperature;
     if (h == 0) h = 1u << bit::ok;
@@ -375,7 +364,7 @@ void heartbeat(std::uint32_t now) noexcept {
     next_heartbeat = now + 3'000;
     if (hw::test_rig) {
         RTOS_LOG_INFO("heartbeat: CPU %d C (NUCLEO-H563ZI test rig)", rm::cpu_temperature_c(registers));
-    } else if (supply_present) {
+    } else if (supply.present()) {
         RTOS_LOG_INFO("heartbeat: CPU %d C, bus %u mV, %d mA", rm::cpu_temperature_c(registers),
                       rm::pwr_bus_voltage_mv(registers), static_cast<std::int16_t>(rm::pwr_current_ma(registers)));
     } else {
@@ -440,7 +429,7 @@ void setup(bool supply_up) noexcept {
     scan<hw::I2cTof>(hw::i2c_tof_bus, scans[1]);
     scan<hw::I2cSupply>(hw::i2c_supply_bus, scans[2]);
 
-    supply_present = hw::Supply::probe() && hw::Supply::init() && hw::Supply::enable_conversion_ready_alert();
+    supply.found(hw::Supply::probe() && hw::Supply::init() && hw::Supply::enable_conversion_ready_alert());
     hw::SupplyAlert::init();
     hw::SupplyAlert::enable();
     enable_irq(hw::SupplyAlert::irq, irq_priority_net);  // kernel-aware: notifies the I/O thread
@@ -455,12 +444,12 @@ void setup(bool supply_up) noexcept {
         hw::Barrier3::enable();
         enable_irq(hw::Barrier3::irq, irq_priority_net);
     }
-    tof_present[0] = hw::Tof1::probe();
-    tof_present[1] = hw::Tof2::probe();
-    tof_present[2] = hw::Tof3::probe();
+    tofs[0].found(hw::Tof1::probe());
+    tofs[1].found(hw::Tof2::probe());
+    tofs[2].found(hw::Tof3::probe());
     for (std::size_t i = 0; i < 3; ++i) {
-        if (!tof_present[i]) {
-            RTOS_LOG_WARN("ToF %u (TOFSense at 0x%02X) not found, probed again every second", static_cast<unsigned>(i + 1),
+        if (!tofs[i].present()) {
+            RTOS_LOG_WARN("ToF %u (TOFSense at 0x%02X) not found - not addressed until a restart", static_cast<unsigned>(i + 1),
                           static_cast<unsigned>(hw::Tof1::address + i));
         }
     }
@@ -522,7 +511,7 @@ void events(std::uint32_t bits) noexcept {
     if ((bits & event_stall) != 0) {
         steppers::homing_poll(kernel.now());  // the stop at once, not at the next poll
     }
-    if ((bits & event_supply) != 0 && supply_present) {
+    if ((bits & event_supply) != 0 && supply.present()) {
         read_supply(kernel.now());
     }
     busy(start);
@@ -569,7 +558,11 @@ void cycle_work(std::uint32_t now) noexcept {
     timed(SWeighing, [&] { weighing::cycle(now); });  // after scale(): the new HX711 average in ScaleAWeight
     timed(SCpuTemp, [] { cpu_temperature(); });
     timed(SCan, [] { can(); });
-    timed(SPd, [] { boot::poll_pd_events(); });
+    // the bus voltage as measured above: the PD registers do not read the INA226 a second time
+    timed(SPd, [] {
+        boot::poll_pd_events(supply.present() ? std::optional<std::int32_t>(rm::pwr_bus_voltage_mv(registers))
+                                              : std::nullopt);
+    });
     timed(SSteppers, [&] { steppers::cycle(now); });
     timed(SRoarm, [&] { roarm::cycle(now); });
     timed(SMalibotti, [&] { malibotti::cycle(now); });

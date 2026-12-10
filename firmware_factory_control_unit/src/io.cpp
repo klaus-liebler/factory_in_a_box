@@ -50,6 +50,22 @@ void busy(std::uint32_t since) noexcept {
     busy_cycles += c;
     busy_max_cycles = std::max(busy_max_cycles, c);
 }
+/// The sections of the cycle (real FCU) with their time since the last heartbeat: the heartbeat
+/// names the most expensive ones.
+enum Section : std::uint8_t {
+    SInputs, SPower, STof1, STof2, STof3, SBlocks, SScale, SWeighing, SCpuTemp, SCan, SPd, SSteppers, SRoarm,
+    SMalibotti, SFu20, SIolink, SPlc, STerminal, SLeds, SOutputs, SHealth, SPneumatics, SCount
+};
+inline constexpr std::array<const char*, SCount> section_names{
+    "inputs", "power", "tof1", "tof2", "tof3", "blocks", "scale", "weighing", "cputemp", "can", "pd",
+    "steppers", "roarm", "malibotti", "fu20", "iolink", "plc", "terminal", "leds", "outputs", "health", "pneumatics"};
+std::array<std::uint64_t, SCount> section_cycles{};
+template <class F>
+void timed(Section s, F&& f) noexcept {
+    const std::uint32_t start = board::CycleCounter::now();
+    f();
+    section_cycles[s] += board::CycleCounter::now() - start;
+}
 
 template <class Bus>
 void scan(unsigned bus, std::array<std::uint8_t, 16>& out) noexcept {
@@ -325,6 +341,18 @@ void diagnostics(std::uint32_t now) noexcept {
                   static_cast<unsigned>(cycles != 0 ? busy_us / cycles : 0),
                   static_cast<unsigned>(busy_max_cycles / cycles_per_us), static_cast<unsigned>(cycles),
                   static_cast<unsigned>(wakeups), static_cast<unsigned>(window_ms));
+    // the five most expensive sections, average per cycle
+    std::array<std::uint8_t, SCount> order{};
+    for (std::size_t i = 0; i < order.size(); ++i) order[i] = static_cast<std::uint8_t>(i);
+    std::partial_sort(order.begin(), order.begin() + 5, order.end(),
+                      [](std::uint8_t a, std::uint8_t b) { return section_cycles[a] > section_cycles[b]; });
+    auto avg_us = [&](std::uint8_t s) {
+        return static_cast<unsigned>(cycles != 0 ? section_cycles[s] / cycles_per_us / cycles : 0);
+    };
+    RTOS_LOG_INFO("io top: %s %u, %s %u, %s %u, %s %u, %s %u (us/cycle)", section_names[order[0]], avg_us(order[0]),
+                  section_names[order[1]], avg_us(order[1]), section_names[order[2]], avg_us(order[2]),
+                  section_names[order[3]], avg_us(order[3]), section_names[order[4]], avg_us(order[4]));
+    section_cycles = {};
     busy_cycles = 0;
     busy_max_cycles = 0;
     cycles = 0;
@@ -531,30 +559,30 @@ void cycle_work(std::uint32_t now) noexcept {
         pneumatics_broadcast(now);
         return;
     }
-    inputs();
-    power(now);
-    tof<hw::Tof1>(0, now, rm::input::tof1_distance_mm, rm::input::tof1_status, rm::input::tof1_signal);
-    tof<hw::Tof2>(1, now, rm::input::tof2_distance_mm, rm::input::tof2_status, rm::input::tof2_signal);
-    tof<hw::Tof3>(2, now, rm::input::tof3_distance_mm, rm::input::tof3_status, rm::input::tof3_signal);
-    block_detection::cycle(now);
-    scale(now);
-    weighing::cycle(now);  // after scale(): the new HX711 average in ScaleAWeight
-    cpu_temperature();
-    can();
-    boot::poll_pd_events();
-    steppers::cycle(now);
-    roarm::cycle(now);
-    malibotti::cycle(now);
-    fu20::cycle(now);  // before the outputs: it sets ConveyorPwm
-    iolink_sensor::cycle(now);  // after the inputs: it may replace light barrier 1
-    plc::project::cycle();
-    terminal::cycle();
-    leds();
-    outputs();
-    health(now);
+    timed(SInputs, [] { inputs(); });
+    timed(SPower, [&] { power(now); });
+    timed(STof1, [&] { tof<hw::Tof1>(0, now, rm::input::tof1_distance_mm, rm::input::tof1_status, rm::input::tof1_signal); });
+    timed(STof2, [&] { tof<hw::Tof2>(1, now, rm::input::tof2_distance_mm, rm::input::tof2_status, rm::input::tof2_signal); });
+    timed(STof3, [&] { tof<hw::Tof3>(2, now, rm::input::tof3_distance_mm, rm::input::tof3_status, rm::input::tof3_signal); });
+    timed(SBlocks, [&] { block_detection::cycle(now); });
+    timed(SScale, [&] { scale(now); });
+    timed(SWeighing, [&] { weighing::cycle(now); });  // after scale(): the new HX711 average in ScaleAWeight
+    timed(SCpuTemp, [] { cpu_temperature(); });
+    timed(SCan, [] { can(); });
+    timed(SPd, [] { boot::poll_pd_events(); });
+    timed(SSteppers, [&] { steppers::cycle(now); });
+    timed(SRoarm, [&] { roarm::cycle(now); });
+    timed(SMalibotti, [&] { malibotti::cycle(now); });
+    timed(SFu20, [&] { fu20::cycle(now); });  // before the outputs: it sets ConveyorPwm
+    timed(SIolink, [&] { iolink_sensor::cycle(now); });  // after the inputs: it may replace light barrier 1
+    timed(SPlc, [] { plc::project::cycle(); });
+    timed(STerminal, [] { terminal::cycle(); });
+    timed(SLeds, [] { leds(); });
+    timed(SOutputs, [] { outputs(); });
+    timed(SHealth, [&] { health(now); });
     info_led(now);
     heartbeat(now);
-    pneumatics_broadcast(now);
+    timed(SPneumatics, [&] { pneumatics_broadcast(now); });
 }
 }  // namespace
 

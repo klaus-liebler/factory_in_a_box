@@ -293,11 +293,10 @@ export class OverviewApp extends LitElement implements WorkspaceApp {
 		const b = (n: string) => { const x = v(n); return x === undefined ? undefined : x !== 0; };
 		const good = b("PWR_EFUSE_GOOD"), vbus = b("PWR_USB_VBUS");
 		return this.tile("Überwachung", "power", html`
-			<div class="ov-leds">
-				${this.led(good === undefined ? undefined : true, good === false ? "eFuse hat abgeschaltet" : "eFuse: Ausgang gut", good ? "green" : "red")}
-				${this.led(vbus, vbus ? "USB-Host angesteckt (VBUS)" : "kein USB-Host (VBUS)")}
-			</div>
-			${this.kv("eFuse TPS26631", "meldet nur PGOOD, misst keinen Strom")}`, { link: "/power" });
+			<div class="ov-kv" title="TPS26631: meldet nur PGOOD, misst keinen Strom"><span>eFuse</span>
+				<b>${this.led(good === undefined ? undefined : true, good === undefined ? "–" : good ? "gut" : "abgeschaltet", good ? "green" : "red")}</b></div>
+			<div class="ov-kv"><span>USB-Host (VBUS)</span>
+				<b>${this.led(vbus, vbus === undefined ? "–" : vbus ? "angesteckt" : "nein")}</b></div>`, { link: "/power" });
 	}
 
 	/** The RoArm's supply as its servos measure it (the lowest of the answering ones). */

@@ -274,6 +274,7 @@ namespace Builder
 
 		private static void GenerateAllAndBuild(IBuildContextStm32 ctx, Action<IBuildContextStm32> generateCertificates)
 		{
+			BoardArchiveRecord.Ensure(ctx);  // a new board: board_info.json before the steps that read it
 			NucleoBoard.MarkIfNucleoPreset(ctx);
 			Console.WriteLine($"Board {ctx.BoardUid} ({ctx.BoardTypeName} {ctx.BoardTypeVersion}), Preset {ctx.Preset}");
 			BuildStepRunner.Invoke(ctx, generateCertificates);

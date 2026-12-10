@@ -337,7 +337,9 @@ dieses Zuschnitts zugunsten von genau einem Verzeichnis pro Board verworfen; die
 dieselbe SQLite-Zwischenlösung, s. Commit f57f7f2, und zieht hier nach):
 
 **`board_info.json`** -- aktueller Zustand dieses einen Boards, bei jedem erfolgreichen Flash komplett
-neu geschrieben:
+neu geschrieben. Ein neues Board bekommt sie schon beim ersten Build (`BoardArchiveRecord.Ensure` am Anfang
+der Pipeline: Chip-UID, Hostname, Default-Board-Type, noch ohne Passwort), weil `GenerateWebCredentials`
+das Einmalpasswort darin ablegt:
 
 ```json
 {

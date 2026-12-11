@@ -237,3 +237,23 @@ nächste Revision.
 - **Fremdgeräte:** werden vorerst nicht beschafft. Die Master-Seite wird deshalb gegen die
   virtuellen Knoten in MatPerfekt und FCU gegen FCU getestet; die Profilmodule CiA 402/401 (Schritt 6) warten, bis Geräte da sind.
 - **Testgegenstelle:** MatPerfekt (Klaus bringt ihm parallel CANopen bei), siehe Abschnitt 5.
+
+## 8 Stand (11.12.2026)
+
+- **Schritte 2 und 3 erledigt, dazu aus Schritt 4 und 7:** Der Slave in rto5s (`include/rtos/canopen/`,
+  Doku `rto5s/docs/canopen.md`) kann NMT, Heartbeat-Producer und -Consumer (1016h, 1029h), SDO
+  beschleunigt, segmentiert und Block, PDO mit dynamischem Mapping, SYNC-Consumer, EMCY (1003h, 1014h,
+  8130h, 8210h) und 1010h/1011h. Die PDO-Regeln folgen der virtuellen FCU in MatPerfekt.
+- **Generator:** `register_map_canopen.hpp` und `generated/FactoryControlUnit.eds`; die EDS stimmt
+  Objekt für Objekt mit der Referenz-EDS aus MatPerfekt überein (nur die Kopfzeilen weichen ab).
+- **Firmware:** Thread `can` (`src/canopen.cpp`, Konfiguration `src/canopen_config.hpp`, Host-Test
+  `tests/host/canopen_config_test.cpp`). Er fragt den RX-FIFO jede Millisekunde ab und schreibt einmal pro
+  Sekunde die Zähler und den Buszustand in die Region „CAN-Bus“. Bei Bus-Off fährt er den Controller
+  wieder hoch.
+- **Offen:** RX-Interrupt statt Abfrage, Hardware-Filter, Feldbus-Hoheit, Web-Anzeige, Speichern von
+  1010h über einen Neustart hinaus (heute nur im RAM, wie in MatPerfekt), Test an der echten FCU gegen
+  MatPerfekt.
+- **Abweichungen vom Verhalten der virtuellen FCU in MatPerfekt:**
+  - Der Heartbeat geht bei jedem NMT-Zustandswechsel sofort raus und nicht erst im nächsten Takt.
+  - Alle TPDOs werden beim Eintritt in OPERATIONAL einmal gesendet.
+  - Es gibt kein RTR, also weder Node Guarding noch die Übertragungsarten 252 und 253.

@@ -13,6 +13,7 @@
 #include "hardware.hpp"
 #include "network.hpp"
 #include "plc_project.hpp"
+#include "canopen.hpp"
 #include "ethercat.hpp"
 #include "fu20/fu20.hpp"
 #include "iolink_sensor/iolink_sensor.hpp"
@@ -55,11 +56,11 @@ void busy(std::uint32_t since) noexcept {
 /// The sections of the cycle (real FCU) with their time since the last heartbeat: the heartbeat
 /// names the most expensive ones.
 enum Section : std::uint8_t {
-    SInputs, SPower, STof1, STof2, STof3, SBlocks, SScale, SWeighing, SCpuTemp, SCan, SPd, SSteppers, SRoarm,
+    SInputs, SPower, STof1, STof2, STof3, SBlocks, SScale, SWeighing, SCpuTemp, SPd, SSteppers, SRoarm,
     SMalibotti, SFu20, SIolink, SPlc, STerminal, SLeds, SOutputs, SHealth, SCount
 };
 inline constexpr std::array<const char*, SCount> section_names{
-    "inputs", "power", "tof1", "tof2", "tof3", "blocks", "scale", "weighing", "cputemp", "can", "pd",
+    "inputs", "power", "tof1", "tof2", "tof3", "blocks", "scale", "weighing", "cputemp", "pd",
     "steppers", "roarm", "malibotti", "fu20", "iolink", "plc", "terminal", "leds", "outputs", "health"};
 std::array<std::uint64_t, SCount> section_cycles{};
 template <class F>
@@ -181,19 +182,6 @@ void cpu_temperature() noexcept {
     if (hw::CpuTemperature::ready()) {
         hw::CpuTemperature::start();  // the value for the next cycle
     }
-}
-
-std::uint32_t can_rx = 0;
-void can() noexcept {
-    chip::CanFrame f;
-    while (hw::Can::receive(f)) {
-        ++can_rx;
-    }
-    const chip::CanStatus s = hw::Can::status();
-    rm::set_can_rx_count(registers, can_rx);
-    rm::set_can_error_count(registers, std::uint32_t{s.tx_errors} + s.rx_errors);
-    rm::set_can_last_error(registers, s.last_error);
-    rm::set_can_bus_state(registers, s.bus_off ? 2 : (s.error_passive ? 1 : 0));
 }
 
 // ---- pneumatics, motors ------------------------------------------------------------------------
@@ -468,9 +456,6 @@ void setup(bool supply_up) noexcept {
     }
     hw::Pressure::start_continuous();
     hw::CpuTemperature::init();
-    if (!hw::Can::init()) {
-        RTOS_LOG_WARN("FDCAN1: init failed");
-    }
 
     hw::MotorPwm::init();
     hw::MotorPwm::configure_pwm<3>();
@@ -499,6 +484,7 @@ void setup(bool supply_up) noexcept {
         iolink_sensor::setup();
     }
     ethercat::start();  // its own thread: releases the ESC from reset (until now it was held there)
+    canopen::start();   // its own thread: FDCAN1, the CANopen slave (the region "CAN-Bus" is its)
 }
 
 void set_event_thread(Kernel::Thread& thread) noexcept { event_thread = &thread; }
@@ -561,7 +547,6 @@ void cycle_work(std::uint32_t now) noexcept {
     timed(SScale, [&] { scale(now); });
     if constexpr (build::device_simulators) timed(SWeighing, [&] { weighing::cycle(now); });  // after scale(): the new HX711 average in ScaleAWeight
     timed(SCpuTemp, [] { cpu_temperature(); });
-    timed(SCan, [] { can(); });
     // the bus voltage as measured above: the PD registers do not read the INA226 a second time
     timed(SPd, [] {
         boot::poll_pd_events(supply.present() ? std::optional<std::int32_t>(rm::pwr_bus_voltage_mv(registers))

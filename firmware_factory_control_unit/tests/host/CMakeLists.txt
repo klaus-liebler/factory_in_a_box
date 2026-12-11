@@ -35,6 +35,7 @@ add_executable(fcu_host_tests
     missions_test.cpp
     plc_project_store_test.cpp
     ethercat_config_test.cpp  # src/ethercat_config.hpp, header only
+    canopen_config_test.cpp  # src/canopen_config.hpp, header only
     ws2812_test.cpp  # src/ws2812.hpp, header only
     ws_permissions_test.cpp  # src/ws_permissions.hpp, header only
     auth_mode_test.cpp  # src/auth_mode.hpp, header only

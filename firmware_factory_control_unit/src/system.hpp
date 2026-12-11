@@ -28,7 +28,7 @@
 namespace fcu {
 
 struct KernelConfig : rtos::DefaultConfig {
-    static constexpr std::size_t max_threads = 7;  // net, ecat, io, plc, log, ui (revision 3) and one spare
+    static constexpr std::size_t max_threads = 8;  // net, ecat, can, io, plc, log, ui (revision 3) and one spare
     static constexpr std::size_t notify_slots = 2;
 };
 
@@ -45,6 +45,7 @@ using Journal = rtos::log::Journal<48, 120, Kernel::Lock>;
 
 inline constexpr std::uint8_t net_priority = 8;
 inline constexpr std::uint8_t ethercat_priority = 9;  ///< below net: the bit-banged SPI must not starve the network
+inline constexpr std::uint8_t canopen_priority = 9;  ///< as ethercat: SDO and PDO latency within a millisecond
 inline constexpr std::uint8_t io_priority = 10;
 inline constexpr std::uint8_t plc_priority = 11;  ///< below io: the I/O cycle never waits for the program
 inline constexpr std::uint8_t log_priority = 14;

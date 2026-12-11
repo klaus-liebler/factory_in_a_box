@@ -153,9 +153,13 @@ void tof(std::size_t i, std::uint32_t, std::uint16_t distance_reg, std::uint16_t
 }
 
 /// The HX711 is read by interrupts alone (DOUT edge -> SPI -> end of transfer); here only the
-/// average goes into the registers, and status 1 when no reading came for a second.
+/// average goes into the registers, and status 1 when no reading came for a second. With the SPI in
+/// software (revision 3, gpio_spi.hpp) it is read here instead, a ready conversion each cycle: 64 bits
+/// at 1 us in the I/O thread, not in the DOUT interrupt: there (70 us) the FCU hung within seconds
+/// in an endless I2C3 event interrupt (TXIS, no byte left; 11.12.2026), here it runs.
 std::uint32_t scale_last_count = 0, scale_last_change = 0;
 void scale(std::uint32_t now) noexcept {
+    if constexpr (!hw::hx711_on_spi_block) (void)hw::Scale::poll();
     const std::uint32_t n = hw::Scale::readings();
     if (n != scale_last_count) {
         scale_last_count = n;
@@ -469,11 +473,13 @@ void setup(bool supply_up) noexcept {
 
     hw::Spi2::init();
     (void)hw::Scale::init();
-    hw::ScaleReady::init();
-    enable_irq(hw::ScaleReady::irq, irq_priority_net);
-    enable_irq(hw::Spi2::irq, irq_priority_net);
-    hw::ScaleReady::enable();
-    hw::ScaleReady::trigger();  // DOUT may be low already: the handler looks at the level
+    if constexpr (hw::hx711_on_spi_block) {  // else polled in scale()
+        hw::ScaleReady::init();
+        enable_irq(hw::ScaleReady::irq, irq_priority_net);
+        enable_irq(hw::Spi2::irq, irq_priority_net);
+        hw::ScaleReady::enable();
+        hw::ScaleReady::trigger();  // DOUT may be low already: the handler looks at the level
+    }
     if (!hw::Pressure::init()) {
         RTOS_LOG_WARN("ADC1: calibration failed");
     }

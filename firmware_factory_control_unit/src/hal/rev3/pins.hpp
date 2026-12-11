@@ -107,6 +107,8 @@ inline constexpr std::optional<EthercatPins> ethercat = EthercatPins{
 inline constexpr bool ethercat_irq_wired = true;
 /// RUN LED D16 on RUNLED/EE_EMUL0 (pin 45, 3k3 to GND for the strap): the ESC drives it from the AL state.
 inline constexpr bool ethercat_run_led = true;
+/// ERR LED D17 on ERRLED (pin 9, 3k3 to GND for the strap): enabled through the SII (ASIC configuration).
+inline constexpr bool ethercat_err_led = true;
 
 /// I2C buses: the supply bus carries the INA226 and the CH224Q. No ToF bus: its I2C4 pins (PD12/PD13)
 /// are J15 pins 5/6, PD13 the display's backlight.

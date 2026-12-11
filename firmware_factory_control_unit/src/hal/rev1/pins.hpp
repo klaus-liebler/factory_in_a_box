@@ -78,6 +78,7 @@ inline constexpr std::optional<EthercatPins> ethercat =
 inline constexpr bool ethercat_irq_wired = false;
 /// RUNLED/EE_EMUL0 is wired straight to GND for the strap, no LED: the firmware keeps the pin off.
 inline constexpr bool ethercat_run_led = false;
+inline constexpr bool ethercat_err_led = false;
 /// GPIO 1/2 inputs, the Malibotti connector: revision 3 only.
 inline constexpr std::optional<Pin> gpio1 = std::nullopt;
 inline constexpr std::optional<Pin> gpio2 = std::nullopt;

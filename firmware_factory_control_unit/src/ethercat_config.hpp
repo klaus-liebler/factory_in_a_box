@@ -30,10 +30,14 @@ static_assert(pdi_spi_direct_mapped == 0x82, "the only PDI the driver runs: SPI 
 inline constexpr ec::SlaveLayout layout = rme::layout;
 inline constexpr std::size_t sii_words = 256;  ///< 4 Kbit
 
-[[nodiscard]] constexpr ec::SiiConfig sii_config(std::uint32_t serial) noexcept {
+/// ASIC configuration 0142h bit 14: the ESC drives the ERR LED pin (only where an LED hangs on it).
+inline constexpr std::uint16_t asic_err_led_enable = 0x4000;
+
+[[nodiscard]] constexpr ec::SiiConfig sii_config(std::uint32_t serial, bool err_led = false) noexcept {
     namespace sii = ec::sii;
     return {.pdi_control = pdi_spi_direct_mapped,
             .esc_config = 0,  // the PDI acknowledges the AL states
+            .asic_config = err_led ? asic_err_led_enable : std::uint16_t{0},
             .vendor_id = rme::vendor_id,
             .product_code = rme::product_code,
             .revision = rme::revision,
@@ -55,7 +59,9 @@ inline constexpr std::size_t sii_words = 256;  ///< 4 Kbit
             }}};
 }
 
-[[nodiscard]] constexpr auto sii_image(std::uint32_t serial) noexcept { return ec::make_sii<sii_words>(sii_config(serial)); }
+[[nodiscard]] constexpr auto sii_image(std::uint32_t serial, bool err_led = false) noexcept {
+    return ec::make_sii<sii_words>(sii_config(serial, err_led));
+}
 
 /// The object dictionary of a device: hardware revision (1009h), firmware version (100Ah: *Software),
 /// serial number (1018h:04).

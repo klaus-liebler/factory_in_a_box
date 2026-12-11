@@ -100,7 +100,7 @@ struct App {
 App app;
 
 constexpr std::uint32_t serial = DEVICE_CHIP_UID_W0 ^ DEVICE_CHIP_UID_W1 ^ DEVICE_CHIP_UID_W2;
-constinit const auto sii = sii_image(serial);
+constinit const auto sii = sii_image(serial, pins::ethercat_err_led);
 constexpr std::string_view software_version = git::VERSION;
 /// The object dictionary: standard objects + the register map (CoE reads and writes go through the
 /// register bank like Modbus: the PLC's write filter and the write hook apply).

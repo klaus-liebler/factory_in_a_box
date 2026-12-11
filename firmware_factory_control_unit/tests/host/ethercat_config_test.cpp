@@ -37,6 +37,15 @@ TEST(EthercatConfig, ConfigurationAreaKeepsTheStrappedPdiType) {
     EXPECT_EQ(crc, 0);
 }
 
+TEST(EthercatConfig, ErrLedOnlyWhereTheBoardHasOne) {
+    // Revision 3 has the ERR LED D17 on ERRLED: without bit 14 of the ASIC configuration (SII word 5)
+    // the ESC never drives the pin and the LED stays dark. Revision 1 keeps the pin un-driven.
+    EXPECT_EQ(image[5], 0);
+    constexpr auto with_led = ecat::sii_image(0xCAFE'F00D, true);
+    EXPECT_EQ(with_led[5], 0x4000);
+    EXPECT_EQ(with_led[7] & 0xFF, ec::sii_config_crc(with_led));
+}
+
 TEST(EthercatConfig, IdentityMailboxAndName) {
     EXPECT_EQ(image[0x0A] | (image[0x0B] << 16), rm::ethercat::product_code);
     EXPECT_EQ(image[0x0C], rm::ethercat::revision);

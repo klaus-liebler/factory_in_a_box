@@ -78,6 +78,7 @@ inline constexpr std::optional<Pin> uext_cs = std::nullopt;
 inline constexpr std::optional<EthercatPins> ethercat = std::nullopt;
 inline constexpr bool ethercat_irq_wired = false;
 inline constexpr bool ethercat_run_led = false;
+inline constexpr bool ethercat_err_led = false;
 inline constexpr std::optional<Pin> gpio1 = std::nullopt;
 inline constexpr std::optional<Pin> gpio2 = std::nullopt;
 

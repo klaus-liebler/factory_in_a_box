@@ -1,11 +1,11 @@
 // Der FU-20 der FCU-Firmware (src/features/fu20) hinter derselben Schnittstelle wie das Browser-Modell
 // (drive-base.js DriveBase, wie model.js Drive): Bedienfeld, 3D-Gerät und FU-Assistent bleiben unverändert, gerechnet wird aber im
 // Gerät. apply() übernimmt die zuletzt gelesenen Register (Block 300..399) in p und s; jede Bedienhandlung
-// wird ein Registerschreibzugriff (Parameter, Fu20BopCmd, Makros, Steuerwort/Sollwert, Klemmen, Last).
+// wird ein Registerschreibzugriff (Parameter, BopCmd, Makros, Steuerwort/Sollwert, Klemmen, Last).
 //
 // io = { get(name): number | undefined, write(name, value): Promise<void> } -- name ohne Unterstriche,
-// z. B. "FU20P1120" (fu20-app.ts bildet das auf die Registerkarte ab); der zweite FU-20 (Kompressor)
-// hat das Präfix FU20KOMP (TARGETS).
+// z. B. "VFDCONVEYORP1120" (fu20-app.ts bildet das auf die Registerkarte ab); der zweite FU-20 (Kompressor)
+// hat das Präfix VFDCOMPRESSOR (TARGETS).
 
 import { DriveBase } from './drive-base.js';
 import { PARAMS, PARAM_BY_ID, FAULTS, WARNINGS } from './params.js';
@@ -14,17 +14,17 @@ const TAU = 2 * Math.PI;
 const WARN_BITS = [501, 502, 511, 541];
 const MODES = ['AUTO', 'HAND', 'JOG'];
 const OFFS = ['none', 'OFF1', 'OFF2', 'OFF3'];
-/** Fu20BopCmd (src/features/fu20/fu20_device.hpp BopCommand). */
+/** VfdConveyorBopCmd / VfdCompressorBopCmd (src/features/fu20/fu20_device.hpp BopCommand). */
 export const BOP = { on: 1, off1: 2, off2: 3, jogPressed: 4, jogReleased: 5, reverse: 6, ack: 7, mode: 8, mopUp: 9, mopDown: 10, mopUpFast: 11, mopDownFast: 12, leaveSetup: 13 };
 const PARAM_ERRORS = { 1: 'Wertebereich', 2: 'kein zulässiger Auswahlwert', 3: 'nur bei P0010 = 1 (Schnellinbetriebnahme) änderbar', 4: 'nur im Stillstand änderbar', 5: 'ohne Wirkung (P0970 nur bei P0010 = 30, P3900 nur bei P0010 = 1)' };
 
-export const regName = (id) => 'FU20' + id.toUpperCase();
+export const regName = (id) => 'VFDCONVEYOR' + id.toUpperCase();
 
 /** Was ein FU-20 der Firmware stellt (src/features/fu20/fu20.cpp): Registerpräfix, Lage der Blöcke und
- *  der PWM-Ausgang, den er bei FU20ENABLE = 1 aus seiner Drehzahl setzt. */
+ *  der PWM-Ausgang, den er bei ...ENABLE = 1 aus seiner Drehzahl setzt. */
 export const TARGETS = {
-  conveyor: { id: 'conveyor', prefix: 'FU20', field: 'Fu20', label: 'Förderband', motor: 'Förderbandmotor', pwmReg: 40, pwmName: 'ConveyorPwm', channel: 'TIM4_CH3', hold: 300, input: 300 },
-  compressor: { id: 'compressor', prefix: 'FU20KOMP', field: 'Fu20Komp', label: 'Kompressor', motor: 'Kompressormotor', pwmReg: 41, pwmName: 'CompressorPwm', channel: 'TIM4_CH4', hold: 200, input: 270 },
+  conveyor: { id: 'conveyor', prefix: 'VFDCONVEYOR', field: 'VfdConveyor', label: 'Förderband', motor: 'Förderbandmotor', pwmReg: 40, pwmName: 'ConveyorPwm', channel: 'TIM4_CH3', hold: 300, input: 300 },
+  compressor: { id: 'compressor', prefix: 'VFDCOMPRESSOR', field: 'VfdCompressor', label: 'Kompressor', motor: 'Kompressormotor', pwmReg: 41, pwmName: 'CompressorPwm', channel: 'TIM4_CH4', hold: 200, input: 270 },
 };
 const scale = (id) => 10 ** (PARAM_BY_ID[id]?.dec ?? 0);
 
@@ -45,7 +45,7 @@ export class RegisterDrive extends DriveBase {
     this.outputPwm = 0;  // der Ausgang, den dieser FU-20 stellt (ConveyorPwm / CompressorPwm)
   }
 
-  /** Registername dieses Geräts ohne Unterstriche, z. B. r('ZSW1') = "FU20KOMPZSW1" beim Kompressor. */
+  /** Registername dieses Geräts ohne Unterstriche, z. B. r('ZSW1') = "VFDCOMPRESSORZSW1" beim Kompressor. */
   r(name) { return this.target.prefix + name; }
   regName(id) { return this.target.prefix + id.toUpperCase(); }
 
@@ -217,7 +217,7 @@ export class RegisterDrive extends DriveBase {
     this.write(this.r('STW1'), on ? stw : 0x047e);
   }
 
-  /** Kopplung an den Ausgang: Fu20Enable und Fu20PwmAtRated (Seite "Förderband" / "Kompressor" im FU-Assistent). */
+  /** Kopplung an den Ausgang: ...Enable und ...PwmAtRated (Seite "Förderband" / "Kompressor" im FU-Assistent). */
   setConveyor(enable, pwmAtRated) {
     if (enable !== undefined) this.write(this.r('ENABLE'), enable ? 1 : 0);
     if (pwmAtRated !== undefined) this.write(this.r('PWMATRATED'), Math.max(0, Math.min(1000, Math.round(pwmAtRated))));

@@ -13,6 +13,6 @@ export function addSimulators(add: AddWorkspace): void {
 }
 
 export function addFu20(add: AddWorkspace): void {
-	add("/fu20", "FU Förderband", "actuator", "fu20-app", "FU-20: Umrichter für das Förderband, Bedienfeld und Inbetriebnahme");
-	add("/fu20-kompressor", "FU Kompressor", "actuator", "fu20-kompressor-app", "FU-20: Umrichter für den Kompressor, Bedienfeld und Inbetriebnahme");
+	add("/vfd-conveyor", "FU Förderband", "actuator", "vfd-conveyor-app", "FU-20: Umrichter für das Förderband, Bedienfeld und Inbetriebnahme");
+	add("/vfd-compressor", "FU Kompressor", "actuator", "vfd-compressor-app", "FU-20: Umrichter für den Kompressor, Bedienfeld und Inbetriebnahme");
 }

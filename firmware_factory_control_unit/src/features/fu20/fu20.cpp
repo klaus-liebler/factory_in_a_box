@@ -19,34 +19,34 @@ namespace {
 namespace rm = register_map;
 
 /// Lage eines Geräts in der Registerbank. Der Kompressor hat Register für Register denselben Aufbau wie
-/// das Förderband (schema/register_map/Fu20Komp*.cs sind Kopien von Fu20*.cs), nur an anderer Stelle:
+/// das Förderband (schema/register_map/VfdCompressor*.cs sind Kopien von VfdConveyor*.cs), nur an anderer Stelle:
 /// Holding 200..261 statt 300..361, Input 270..288 statt 300..318 (EtherCAT braucht Adressen unter 512).
 template <std::uint16_t HoldBase, std::uint16_t InputBase>
 constexpr bool block_fits() {
     return HoldBase + hold::count <= rm::holding_count && InputBase + input::count <= rm::input_count;
 }
 
-constexpr std::uint16_t conveyor_hold = rm::holding::fu20_enable;  // 300
-constexpr std::uint16_t conveyor_input = rm::input::fu20_zsw1;     // 300
-static_assert(rm::holding::fu20_p0003 == conveyor_hold + hold::params);
-static_assert(rm::holding::fu20_p0731 == conveyor_hold + hold::params + param_count - 1);
-static_assert(rm::holding::fu20_conn_macro == conveyor_hold + hold::conn_macro);
-static_assert(rm::holding::fu20_app_macro == conveyor_hold + hold::app_macro);
-static_assert(rm::input::fu20_param_error_par == conveyor_input + input::param_error_par);
+constexpr std::uint16_t conveyor_hold = rm::holding::vfd_conveyor_enable;  // 300
+constexpr std::uint16_t conveyor_input = rm::input::vfd_conveyor_zsw1;     // 300
+static_assert(rm::holding::vfd_conveyor_p0003 == conveyor_hold + hold::params);
+static_assert(rm::holding::vfd_conveyor_p0731 == conveyor_hold + hold::params + param_count - 1);
+static_assert(rm::holding::vfd_conveyor_conn_macro == conveyor_hold + hold::conn_macro);
+static_assert(rm::holding::vfd_conveyor_app_macro == conveyor_hold + hold::app_macro);
+static_assert(rm::input::vfd_conveyor_param_error_par == conveyor_input + input::param_error_par);
 static_assert(block_fits<conveyor_hold, conveyor_input>());
 
-constexpr std::uint16_t compressor_hold = rm::holding::fu20_komp_enable;  // 200
-constexpr std::uint16_t compressor_input = rm::input::fu20_komp_zsw1;     // 270
+constexpr std::uint16_t compressor_hold = rm::holding::vfd_compressor_enable;  // 200
+constexpr std::uint16_t compressor_input = rm::input::vfd_compressor_zsw1;     // 270
 constexpr int hold_shift = compressor_hold - conveyor_hold;
 constexpr int input_shift = compressor_input - conveyor_input;
-static_assert(rm::holding::fu20_komp_pwm_at_rated == rm::holding::fu20_pwm_at_rated + hold_shift);
-static_assert(rm::holding::fu20_komp_p0003 == rm::holding::fu20_p0003 + hold_shift);
-static_assert(rm::holding::fu20_komp_p1120 == rm::holding::fu20_p1120 + hold_shift);
-static_assert(rm::holding::fu20_komp_p0731 == rm::holding::fu20_p0731 + hold_shift);
-static_assert(rm::holding::fu20_komp_conn_macro == rm::holding::fu20_conn_macro + hold_shift);
-static_assert(rm::holding::fu20_komp_app_macro == rm::holding::fu20_app_macro + hold_shift);
-static_assert(rm::input::fu20_komp_r0021 == rm::input::fu20_r0021 + input_shift);
-static_assert(rm::input::fu20_komp_param_error_par == rm::input::fu20_param_error_par + input_shift);
+static_assert(rm::holding::vfd_compressor_pwm_at_rated == rm::holding::vfd_conveyor_pwm_at_rated + hold_shift);
+static_assert(rm::holding::vfd_compressor_p0003 == rm::holding::vfd_conveyor_p0003 + hold_shift);
+static_assert(rm::holding::vfd_compressor_p1120 == rm::holding::vfd_conveyor_p1120 + hold_shift);
+static_assert(rm::holding::vfd_compressor_p0731 == rm::holding::vfd_conveyor_p0731 + hold_shift);
+static_assert(rm::holding::vfd_compressor_conn_macro == rm::holding::vfd_conveyor_conn_macro + hold_shift);
+static_assert(rm::holding::vfd_compressor_app_macro == rm::holding::vfd_conveyor_app_macro + hold_shift);
+static_assert(rm::input::vfd_compressor_r0021 == rm::input::vfd_conveyor_r0021 + input_shift);
+static_assert(rm::input::vfd_compressor_param_error_par == rm::input::vfd_conveyor_param_error_par + input_shift);
 static_assert(block_fits<compressor_hold, compressor_input>());
 static_assert(compressor_hold + hold::count <= conveyor_hold);  // die Blöcke überlappen nicht
 
@@ -60,7 +60,7 @@ public:
 
     void setup() noexcept {
         if (device_.restore(settings::get(key_))) {
-            RTOS_LOG_INFO("fu20 %s: parameters loaded", name_);
+            RTOS_LOG_INFO("%s: parameters loaded", name_);
         }
     }
 
@@ -107,9 +107,9 @@ public:
             copy = staged_;
         }
         if (settings::set(key_, copy)) {
-            RTOS_LOG_INFO("fu20 %s: parameters saved", name_);
+            RTOS_LOG_INFO("%s: parameters saved", name_);
         } else {
-            RTOS_LOG_ERROR("fu20 %s: parameters could not be written to the flash", name_);
+            RTOS_LOG_ERROR("%s: parameters could not be written to the flash", name_);
         }
     }
 
@@ -134,8 +134,8 @@ private:
 void set_conveyor(std::uint16_t duty) noexcept { rm::set_conveyor_pwm(registers, duty); }
 void set_compressor(std::uint16_t duty) noexcept { rm::set_compressor_pwm(registers, duty); }
 
-Instance conveyor{"conveyor", conveyor_hold, conveyor_input, Key{"fu20.params"}, &set_conveyor};
-Instance compressor{"compressor", compressor_hold, compressor_input, Key{"fu20komp.params"}, &set_compressor};
+Instance conveyor{"vfd_conveyor", conveyor_hold, conveyor_input, Key{"vfd_conveyor.params"}, &set_conveyor};
+Instance compressor{"vfd_compressor", compressor_hold, compressor_input, Key{"vfd_compressor.params"}, &set_compressor};
 
 }  // namespace
 

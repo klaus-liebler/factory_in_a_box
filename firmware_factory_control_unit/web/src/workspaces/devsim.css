@@ -1,8 +1,8 @@
 /* Shared frame and "engineering software" look of the device simulators (FU-20, IO-Link sensor):
    device pane (3D scene, hint bar, key help) beside the configuration software (top bar, navigation, pages).
    Markup: .devsim[data-view=beide|geraet|software] > .ds-head? .ds-panes(.ds-device, .ds-sw) .ds-foot */
-fu20-app,iolink-sensor-app{display:block;height:100%}
-fu20-app[hidden],iolink-sensor-app[hidden]{display:none}
+vfd-conveyor-app,vfd-compressor-app,iolink-sensor-app{display:block;height:100%}
+vfd-conveyor-app[hidden],vfd-compressor-app[hidden],iolink-sensor-app[hidden]{display:none}
 .devsim{display:flex;flex-direction:column;height:100%;position:relative;font:14px/1.4 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#1d2329;background:#eef1f4}
 .devsim *{box-sizing:border-box}
 .devsim .ds-head{display:flex;align-items:center;gap:16px;padding:8px 14px;background:#1d2329;color:#e9edf1}

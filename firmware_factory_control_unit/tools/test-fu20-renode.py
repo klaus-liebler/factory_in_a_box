@@ -2,10 +2,10 @@
 """FU-20 Lehrumrichter (docs/fu20.md), end to end in Renode on the TAP adapter (rto5s/emulation/renode/
 setup-tap.ps1): over the WebSocket like the web page, registers written and read in pages.
 
-  start       Fu20Enable = 1, P1040 = 20 Hz (MOP), EIN am Bedienfeld: after the ramp the drive runs at
+  start       VfdConveyorEnable = 1, P1040 = 20 Hz (MOP), EIN am Bedienfeld: after the ramp the drive runs at
               20 Hz and the conveyor's duty (ConveyorPwm) is about 400 per mille (20 of 50 Hz, slip)
   stop        AUS1: frequency and duty go back to 0
-  reset       the parameters are still there (flash, NVS key fu20.params)
+  reset       the parameters are still there (flash, NVS key vfd_conveyor.params)
 
   cmake --build --preset rev3 && python tools/test-fu20-renode.py [--revision 1]
 
@@ -94,7 +94,7 @@ def wait_log(text: str, seconds: float, times: int = 1) -> bool:
 
 MODBUS, GET_REGISTERS, WRITE_HOLDING = 4, 1, 3  # schema/best_binary_buffers/ids.txt
 CONVEYOR_PWM = 40                                 # generated/register_map.hpp
-FU20_ENABLE, FU20_BOP_CMD, P1040 = 300, 303, 328  # holding
+VFD_CONVEYOR_ENABLE, VFD_CONVEYOR_BOP_CMD, P1040 = 300, 303, 328  # holding
 P1120 = 339                                       # Hochlaufzeit, 0,01 s
 R0021, ZSW1 = 308, 300                            # input: Istfrequenz 0,01 Hz, Zustandswort
 ws = None
@@ -149,27 +149,27 @@ try:
     h, i = registers()
     check("register map reaches the FU-20 block", len(h) > 361 and len(i) > 318, (len(h), len(i)))
     check("defaults: P1120 = 10 s", h[P1120] == 1000, h[P1120])
-    check("enable", write(FU20_ENABLE, 1))
+    check("enable", write(VFD_CONVEYOR_ENABLE, 1))
     check("P1040 = 20 Hz", write(P1040, 2000))
-    check("BOP: ON", write(FU20_BOP_CMD, 1))
+    check("BOP: ON", write(VFD_CONVEYOR_BOP_CMD, 1))
     # the emulator may run slower than real time: the ramp (4 s at P1120 = 10 s) takes longer on the wall clock
     h, i = wait_for(lambda h, i: abs(s16(i[R0021]) - 2000) < 5, 60)
     check("ramp up to 20 Hz (r0021)", abs(s16(i[R0021]) - 2000) < 5, s16(i[R0021]))
-    check("BOP command answered 0", h[FU20_BOP_CMD] == 0, h[FU20_BOP_CMD])
+    check("BOP command answered 0", h[VFD_CONVEYOR_BOP_CMD] == 0, h[VFD_CONVEYOR_BOP_CMD])
     pwm = h[CONVEYOR_PWM]
     print(f"  ConveyorPwm at 20 Hz: {pwm} per mille, r0021 {s16(i[R0021]) / 100} Hz, ZSW1 {i[ZSW1]:#06x}")
     check("ConveyorPwm about 400 per mille", 360 <= pwm <= 420, pwm)
-    check("BOP: OFF1", write(FU20_BOP_CMD, 2))
+    check("BOP: OFF1", write(VFD_CONVEYOR_BOP_CMD, 2))
     h, i = wait_for(lambda h, i: s16(i[R0021]) == 0 and h[CONVEYOR_PWM] == 0, 60)
     check("ramp down to standstill, duty 0", s16(i[R0021]) == 0 and h[CONVEYOR_PWM] == 0, (s16(i[R0021]), h[CONVEYOR_PWM]))
-    saves = sum("fu20: parameters saved" in line for line in log)  # P1040 above was saved already
+    saves = sum("vfd_conveyor: parameters saved" in line for line in log)  # P1040 above was saved already
     check("P1120 = 2.5 s", write(P1120, 250))
-    check("parameters saved 2 s after the change", wait_log("fu20: parameters saved", 30, times=saves + 1), log[-5:])
+    check("parameters saved 2 s after the change", wait_log("vfd_conveyor: parameters saved", 30, times=saves + 1), log[-5:])
 
     fa.ws_send(ws, struct.pack("<HHHH", 6, 3, 4, 0) + b"reset now\0")  # terminal
     check("reset requested", wait_log("terminal: reset requested", 10), log[-5:])
     if check("restarted", wait_log("dhcp: bound", 90, times=2), log[-5:]):
-        check("parameters loaded", wait_log("fu20: parameters loaded", 5), log[-5:])
+        check("parameters loaded", wait_log("vfd_conveyor: parameters loaded", 5), log[-5:])
         ws = fa.ws_open(net_test.DEVICE_IP, fa.admin_session(net_test.DEVICE_IP))
         h, i = registers()
         check("P1040 and P1120 survive the reset", s16(h[P1040]) == 2000 and h[P1120] == 250, (s16(h[P1040]), h[P1120]))
@@ -179,7 +179,7 @@ finally:
     proc.wait()
 print("--- firmware log (fu20, errors):")
 for line in log:
-    if "fu20" in line or "ERR" in line:
+    if "vfd_" in line or "ERR" in line:
         print("  " + line)
 print("RESULT:", "PASS" if failures == 0 else f"FAIL ({failures})")
 sys.exit(1 if failures else 0)

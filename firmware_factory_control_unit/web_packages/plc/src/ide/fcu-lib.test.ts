@@ -123,8 +123,8 @@ describe("FCU library: command registers", () => {
 		expect(COMMAND_VARS.map((c) => [c.name, c.register, c.type])).toEqual([
 			["__Stepper1StartHoming", 69, "UINT"], ["__Stepper2StartHoming", 70, "UINT"], ["__Ws2812Ch1Pixel", 102, "UDINT"],
 			["__Ws2812Ch2Pixel", 104, "UDINT"], ["__RoArmMissionControl", 110, "INT"], ["__MalibottiMissionControl", 111, "INT"],
-			["__Fu20KompBopCmd", 203, "INT"], ["__Fu20KompConnMacro", 260, "INT"], ["__Fu20KompAppMacro", 261, "INT"],
-			["__Fu20BopCmd", 303, "INT"], ["__Fu20ConnMacro", 360, "INT"], ["__Fu20AppMacro", 361, "INT"], ["__WtCommand", 405, "UINT"],
+			["__VfdCompressorBopCmd", 203, "INT"], ["__VfdCompressorConnMacro", 260, "INT"], ["__VfdCompressorAppMacro", 261, "INT"],
+			["__VfdConveyorBopCmd", 303, "INT"], ["__VfdConveyorConnMacro", 360, "INT"], ["__VfdConveyorAppMacro", 361, "INT"], ["__WtCommand", 405, "UINT"],
 			["__IolSystemCommand", 522, "UINT"], ["__IolIsduControl", 526, "UINT"], ["__IolPortAction", 547, "UINT"], ["__IolSceneAction", 570, "UINT"]]);
 		const commands = ioBindings().filter((b) => b.kind === "command");
 		expect(commands.map((b) => b.register)).toEqual([69, 70, 102, 104, 110, 111, 203, 260, 261, 303, 360, 361, 405, 522, 526, 547, 570]);

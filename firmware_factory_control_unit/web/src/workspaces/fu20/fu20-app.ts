@@ -3,7 +3,7 @@
 // Darstellung sind die der Offline-Demo (sim/*.js); statt des Browser-Modells steht dahinter RegisterDrive:
 // es liest den Registerblock 300..399 (10 Hz) und schreibt jede Bedienhandlung als Register. Mehrere Browser
 // sehen so dasselbe Gerät, und eine SPS kann es parallel über dieselben Register führen. Die Firmware hat
-// zwei FU-20: fu20-app zeigt den für das Förderband, fu20-kompressor-app den für den Kompressor.
+// zwei FU-20: vfd-conveyor-app zeigt den für das Förderband, vfd-compressor-app den für den Kompressor.
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "../devsim.css";
@@ -19,7 +19,7 @@ import { Device3D } from "./sim/device3d.ts";
 import { Software } from "./sim/software.js";
 import { Trend } from "./sim/trend.js";
 
-/** Registername ohne Unterstriche, groß (z. B. "FU20P1120" für FU20_P1120): so spricht sim/register-drive.js
+/** Registername ohne Unterstriche, groß (z. B. "VFDCONVEYORP1120" für VFD_CONVEYOR_P1120): so spricht sim/register-drive.js
  *  die Register an, unabhängig davon, wie der Generator Ziffern trennt. */
 const BY_KEY = new Map<string, RegisterDef>(REGIONS.flatMap((r) => r.registers.map((d) => [d.name.replace(/_/g, "").toUpperCase(), d] as const)));
 
@@ -28,8 +28,8 @@ const KEYMAP: Record<string, string> = { ArrowUp: "up", ArrowDown: "down", Enter
 
 type View = "geraet" | "beide" | "software";
 
-@customElement("fu20-app")
-export class Fu20App extends LitElement implements WorkspaceApp {
+@customElement("vfd-conveyor-app")
+export class VfdConveyorApp extends LitElement implements WorkspaceApp {
 	/** Welcher FU-20 der Firmware: Registerpräfix, Blöcke, PWM-Ausgang. */
 	protected readonly target: DriveTarget = TARGETS.conveyor;
 	@state() private view: View = "beide";
@@ -194,7 +194,7 @@ export class Fu20App extends LitElement implements WorkspaceApp {
 }
 
 /** Der zweite FU-20 der Firmware: er stellt den Kompressor (CompressorPwm, Register ab 200 / 270). */
-@customElement("fu20-kompressor-app")
-export class Fu20KompressorApp extends Fu20App {
+@customElement("vfd-compressor-app")
+export class VfdCompressorApp extends VfdConveyorApp {
 	protected override readonly target: DriveTarget = TARGETS.compressor;
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { RegisterDrive, BOP, TARGETS } from "./sim/register-drive.js";
 
 function rig(initial: Record<string, number> = {}) {
-	const regs = new Map<string, number>(Object.entries({ FU20ZSW1: 0x0233, FU20P1120: 1000, FU20P1082: 5000, FU20P1040: -1250, FU20P0700: 1, FU20R0021: 2500, FU20R0022: 712, FU20R0027: 41, FU20STATE: 0x101, ...initial }));
+	const regs = new Map<string, number>(Object.entries({ VFDCONVEYORZSW1: 0x0233, VFDCONVEYORP1120: 1000, VFDCONVEYORP1082: 5000, VFDCONVEYORP1040: -1250, VFDCONVEYORP0700: 1, VFDCONVEYORR0021: 2500, VFDCONVEYORR0022: 712, VFDCONVEYORR0027: 41, VFDCONVEYORSTATE: 0x101, ...initial }));
 	const writes: [string, number][] = [];
 	const drive = new RegisterDrive({
 		get: (name) => regs.get(name),
@@ -38,32 +38,32 @@ describe("RegisterDrive", () => {
 		const { drive, writes } = rig();
 		const d = drive as unknown as { set(id: string, v: number): string | null };
 		expect(d.set("P1120", 2.5)).toBeNull();
-		expect(writes).toContainEqual(["FU20P1120", 250]);
+		expect(writes).toContainEqual(["VFDCONVEYORP1120", 250]);
 		expect(d.set("P1120", 700)).toMatch(/Wertebereich/);
-		expect(writes.filter(([n]) => n === "FU20P1120")).toHaveLength(1);
+		expect(writes.filter(([n]) => n === "VFDCONVEYORP1120")).toHaveLength(1);
 		expect(d.set("P1040", -20)).toBeNull();
-		expect(writes).toContainEqual(["FU20P1040", (-2000) & 0xffff]);
+		expect(writes).toContainEqual(["VFDCONVEYORP1040", (-2000) & 0xffff]);
 	});
 
-	it("schickt Bedienfeld-Tasten als Fu20BopCmd", () => {
-		const { drive, writes } = rig({ FU20STATE: 0 });
+	it("schickt Bedienfeld-Tasten als BopCmd-Register", () => {
+		const { drive, writes } = rig({ VFDCONVEYORSTATE: 0 });
 		const d = drive as unknown as { bopStart(): void; mopStep(dir: number, fast: boolean): void; cycleMode(): void };
 		d.bopStart();
 		d.mopStep(1, true);
 		d.cycleMode();
 		drive.bopStop(true);
-		expect(writes).toEqual([["FU20BOPCMD", BOP.on], ["FU20BOPCMD", BOP.mopUpFast], ["FU20BOPCMD", BOP.mode], ["FU20BOPCMD", BOP.off2]]);
+		expect(writes).toEqual([["VFDCONVEYORBOPCMD", BOP.on], ["VFDCONVEYORBOPCMD", BOP.mopUpFast], ["VFDCONVEYORBOPCMD", BOP.mode], ["VFDCONVEYORBOPCMD", BOP.off2]]);
 	});
 
 	it("startet am Bedienfeld nicht, wenn eine andere Befehlsquelle gilt", () => {
-		const { drive, writes } = rig({ FU20STATE: 0, FU20P0700: 5 });
+		const { drive, writes } = rig({ VFDCONVEYORSTATE: 0, VFDCONVEYORP0700: 5 });
 		(drive as unknown as { bopStart(): void }).bopStart();
 		expect(writes).toEqual([]);
 	});
 
 	it("protokolliert eine neue Störung einmal", () => {
 		const { drive, regs } = rig();
-		regs.set("FU20FAULT", 2);
+		regs.set("VFDCONVEYORFAULT", 2);
 		drive.apply();
 		drive.apply();
 		const s = drive.s as unknown as { faultHist: unknown[] };
@@ -75,18 +75,18 @@ describe("RegisterDrive", () => {
 		const { drive, writes } = rig();
 		const d = drive as unknown as { patch(k: string, v: object): void };
 		d.patch("pc", { active: true });
-		expect(writes).toContainEqual(["FU20P0700", 5]);
+		expect(writes).toContainEqual(["VFDCONVEYORP0700", 5]);
 		d.patch("pc", { setpoint: 25 });
 		d.patch("pc", { on: true });
-		expect(writes.at(-1)).toEqual(["FU20STW1", 0x047f]);
-		expect(writes).toContainEqual(["FU20HSW", Math.round(0.5 * 0x3fff)]);
+		expect(writes.at(-1)).toEqual(["VFDCONVEYORSTW1", 0x047f]);
+		expect(writes).toContainEqual(["VFDCONVEYORHSW", Math.round(0.5 * 0x3fff)]);
 		d.patch("pc", { active: false });
-		expect(writes).toContainEqual(["FU20P0700", 1]);
-		expect(writes).toContainEqual(["FU20STW1", 0x047e]);
+		expect(writes).toContainEqual(["VFDCONVEYORP0700", 1]);
+		expect(writes).toContainEqual(["VFDCONVEYORSTW1", 0x047e]);
 	});
 
-	it("der Kompressor-FU-20 liest und schreibt nur seine Register (FU20KOMP..., CompressorPwm)", () => {
-		const regs = new Map<string, number>(Object.entries({ FU20ZSW1: 0x0233, FU20P1120: 1000, CONVEYORPWM: 111, FU20KOMPZSW1: 0x0233, FU20KOMPP1120: 2000, FU20KOMPENABLE: 1, COMPRESSORPWM: 420 }));
+	it("der Kompressor-FU-20 liest und schreibt nur seine Register (VFDCONVEYORKOMP..., CompressorPwm)", () => {
+		const regs = new Map<string, number>(Object.entries({ VFDCONVEYORZSW1: 0x0233, VFDCONVEYORP1120: 1000, CONVEYORPWM: 111, VFDCOMPRESSORZSW1: 0x0233, VFDCOMPRESSORP1120: 2000, VFDCOMPRESSORENABLE: 1, COMPRESSORPWM: 420 }));
 		const writes: [string, number][] = [];
 		const drive = new RegisterDrive({ get: (name) => regs.get(name), write: async (name, value) => void writes.push([name, value]) }, TARGETS.compressor);
 		drive.apply();
@@ -96,6 +96,6 @@ describe("RegisterDrive", () => {
 		const d = drive as unknown as { set(id: string, v: number): string | null; setConveyor(enable?: boolean, pwm?: number): void };
 		expect(d.set("P1120", 2.5)).toBeNull();
 		d.setConveyor(false, undefined);
-		expect(writes).toEqual([["FU20KOMPP1120", 250], ["FU20KOMPENABLE", 0]]);
+		expect(writes).toEqual([["VFDCOMPRESSORP1120", 250], ["VFDCOMPRESSORENABLE", 0]]);
 	});
 });

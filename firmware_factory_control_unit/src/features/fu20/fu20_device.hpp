@@ -1,4 +1,4 @@
-// FU-20 Lehrumrichter: das Registerabbild des Geräts (Block 300..399, schema/register_map/Fu20*.cs)
+// FU-20 Lehrumrichter: das Registerabbild des Geräts (Block 300..399, schema/register_map/VfdConveyor*.cs, VfdCompressor*.cs)
 // über dem Umrichtermodell (drive_model.hpp). Header only und ohne Hardware, damit die Host-Tests
 // (tests/host/fu20_device_test.cpp) es direkt prüfen; fu20.cpp verbindet es mit der Registerbank und
 // stellt daraus ConveyorPwm.
@@ -9,8 +9,8 @@
 // - Parameter: jeder P-Parameter ist ein Holding-Register mit fester Skalierung (z. B. P1120 in 0,01 s),
 //   die Istwerte (r-Parameter) sind Input-Register. Ein unzulässiger Wert (Bereich, Auswahlliste,
 //   "nur bei P0010 = 1", "nur im Stillstand") wird nicht übernommen: die Firmware schreibt den gültigen
-//   Wert zurück und meldet den Grund in Fu20ParamError.
-// - Bedienfeld: die Tasten kommen als Befehle in Fu20BopCmd (die Menüführung der Anzeige läuft im
+//   Wert zurück und meldet den Grund in VfdConveyorParamError.
+// - Bedienfeld: die Tasten kommen als Befehle in VfdConveyorBopCmd (die Menüführung der Anzeige läuft im
 //   Web-Workspace, jede Wirkung hier).
 #pragma once
 
@@ -67,7 +67,7 @@ inline constexpr std::size_t param_error_par = 18;  ///< ... und welcher Paramet
 inline constexpr std::size_t count = 19;
 }  // namespace input
 
-/// Tasten des Bedienfelds (Fu20BopCmd). Die Firmware antwortet mit 0 (ausgeführt) oder -1 (abgelehnt).
+/// Tasten des Bedienfelds (VfdConveyorBopCmd). Die Firmware antwortet mit 0 (ausgeführt) oder -1 (abgelehnt).
 enum class BopCommand : std::int16_t {
     None = 0,
     On = 1,          ///< I: EIN (nur Befehlsquelle Bedienfeld)
@@ -85,7 +85,7 @@ enum class BopCommand : std::int16_t {
     LeaveSetup = 13, ///< Setup-Menü ohne Abschluss verlassen (P0010 = 1 -> 0)
 };
 
-/// Warum ein Parameter nicht übernommen wurde (Fu20ParamError).
+/// Warum ein Parameter nicht übernommen wurde (VfdConveyorParamError).
 enum class ParamError : std::uint16_t {
     None = 0,
     Range = 1,          ///< außerhalb min..max
@@ -127,7 +127,7 @@ constexpr ParamDef pdi(std::uint16_t n, int k) {
 }
 }  // namespace detail
 
-/// Die Parameter in Registerreihenfolge: hold::params + Index (schema/register_map/Fu20Param.cs).
+/// Die Parameter in Registerreihenfolge: hold::params + Index (schema/register_map/VfdConveyorParam.cs).
 /// Signierte Frequenzen (P1040, P1001..P1003) als int16 in 0,01 Hz, deshalb ±320 Hz statt ±550 Hz.
 inline constexpr std::array<ParamDef, 40> param_table{{
     detail::pu(3, 1, 3, detail::one_of({1, 2, 3}), &Params::P0003),

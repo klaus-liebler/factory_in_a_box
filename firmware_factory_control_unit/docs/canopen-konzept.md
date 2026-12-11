@@ -14,8 +14,8 @@ Stand 11.12.2026, Konzept, noch kein Code. Ziel: (1) die FCU von außen über CA
 - **Stack: eigener CANopen-Slave in rto5s**, der das vorhandene `rtos::ethercat`-Objektverzeichnis und
   die generierten Tabellen wiederverwendet. CANopenNode (Apache 2.0) bleibt Referenz und Plan B.
 - **Reihenfolge:** Slave (NMT, SDO, Heartbeat, EMCY, PDO) → EDS aus dem Generator → Test mit
-  USB-CAN-Adapter und python-canopen → schlanker Master (NMT, SDO-Client, PDO, SYNC, Heartbeat-Überwachung)
-  mit Treibern für CiA 402 und CiA 401 → zwei FCUs gegeneinander.
+  MatPerfekt (CANopen-App mit EDS, SDO, PDO, virtueller FCU) und CANable-Adapter → schlanker Master (NMT, SDO-Client, PDO, SYNC, Heartbeat-Überwachung)
+  mit Treibern für CiA 402 und CiA 401, getestet gegen die virtuellen Knoten in MatPerfekt.
 
 ## 1 Hardware (Schaltplan v3, Netzliste geprüft)
 
@@ -201,14 +201,21 @@ nächste Revision.
 - **USB-CAN-Adapter am PC (protzklotz):** PEAK PCAN-USB (unter Windows mit python-can am problemlosesten)
   oder ein günstiger CANable 2.0 (candleLight-Firmware, `gs_usb`; oder slcan). Kabel: JST-XH-3 auf
   D-Sub 9, Abschluss: SW3 an der FCU auf ON, am Adapter ebenfalls 120 Ω.
-- **Werkzeuge:** python-can (`candump`-artig), **python-canopen** als Master/Gegenstelle für
+- **Weitere Werkzeuge:** python-can (`candump`-artig), python-canopen für automatisierte Tests von
   NMT, SDO (inkl. segmented), PDO und EDS-Import; Wireshark mit SocketCAN geht unter Windows nicht,
   stattdessen PCAN-View bzw. `python -m can.viewer`.
 - **Automatisierte Tests:** wie bei EtherCAT ein simulierter Bus in den rto5s-Host-Tests
   (SDO-Sequenzen, Toggle-Fehler, Timeouts, Abort-Codes, NMT-Übergänge, PDO-Längen), dazu ein
   pytest-Skript in `tools/`, das mit python-canopen gegen die echte Platine läuft (Boot-up, 1018h lesen,
   1008h segmented lesen, Parameter schreiben/zurücklesen, PDO-Zyklus messen, Heartbeat-Ausfall → Ausgänge 0).
-- **Master-Test:** zwei FCUs gegeneinander (eine Master, eine Slave), dann ein echter CiA-402-Treiber.
+- **Gegenstelle: MatPerfekt** (`C:epos\matperfekt`, App CANopen, `docs/canopen.md`). Es kann NMT,
+  SDO (beschleunigt, segmentiert, Block), PDO-Dekodierung aus der EDS, EMCY im Klartext, Heartbeat-Überwachung
+  und hat eine **virtuelle FCU** nach diesem Konzept (Node 20h, 500 kbit/s, gleiche Indizes). Mit einem
+  CANable (candleLight/slcan) am Bus wird aus dem Tester ein Master für die echte FCU; die virtuelle FCU ist
+  die Referenz, gegen die die echte sich gleich verhalten soll. Die EDS in MatPerfekt
+  (`examples/canopen/FactoryControlUnit.eds`, aus `tools/fcu-eds.mjs`) ist nur eine Vorschau: Sobald der
+  `CanOpenGenerator` der FCU läuft, gilt dessen EDS, und MatPerfekt übernimmt sie.
+- **Master-Test:** die FCU als Master gegen die virtuellen Knoten in MatPerfekt, dann FCU gegen FCU.
 - Fehlerfälle für die Lehre: Abschluss weg (SW3 OFF), falsche Bitrate, Kurzschluss CANH/CANL → Bus-Off,
   Error-Passive; alles sichtbar in Register 54–57.
 
@@ -217,8 +224,8 @@ nächste Revision.
 1. Hardware-Check: Loopback und Frames mit PC-Adapter bei 500 kbit/s.
 2. rto5s: CANopen-Slave-Kern (NMT, Heartbeat, SDO expedited/segmented auf dem vorhandenen OD), Host-Tests.
 3. Generator: `CanOpenGenerator` (Kommunikationsbereich, PDO-Voreinstellung, EDS), neues Schema-Attribut.
-4. Firmware: Thread `can`, Filter, PDO, EMCY, Feldbus-Hoheit, Web-Anzeige; Test mit python-canopen.
-5. rto5s: Master-Kern (NMT-Master, SDO-Client, SYNC, Heartbeat-Consumer); FCU gegen FCU.
+4. Firmware: Thread `can`, Filter, PDO, EMCY, Feldbus-Hoheit, Web-Anzeige; Test mit MatPerfekt.
+5. rto5s: Master-Kern (NMT-Master, SDO-Client, SYNC, Heartbeat-Consumer); Test gegen MatPerfekt, dann FCU gegen FCU.
 6. Profile CiA 402 und CiA 401 als Feature-Module mit Register-Regionen.
 7. Optional: dynamisches PDO-Mapping, LSS, Block-SDO; für eine neue Platinenrevision FD-Transceiver,
    galvanische Trennung, zweiter Bus.
@@ -227,5 +234,6 @@ nächste Revision.
 
 - **Indizes:** im Anwendungsbereich dieselben wie bei EtherCAT (kein Versatz in den Herstellerbereich).
 - **Bitrate:** 500 kbit/s. R15 bleibt mit 10 kΩ bestückt, 1 Mbit/s ist vorerst kein Ziel.
-- **Fremdgeräte:** werden vorerst nicht beschafft. Die Master-Seite wird deshalb zunächst nur FCU
-  gegen FCU getestet; die Profilmodule CiA 402/401 (Schritt 6) warten, bis Geräte da sind.
+- **Fremdgeräte:** werden vorerst nicht beschafft. Die Master-Seite wird deshalb gegen die
+  virtuellen Knoten in MatPerfekt und FCU gegen FCU getestet; die Profilmodule CiA 402/401 (Schritt 6) warten, bis Geräte da sind.
+- **Testgegenstelle:** MatPerfekt (Klaus bringt ihm parallel CANopen bei), siehe Abschnitt 5.

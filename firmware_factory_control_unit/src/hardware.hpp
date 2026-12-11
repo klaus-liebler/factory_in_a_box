@@ -10,6 +10,7 @@
 //   ToF bus     ToF 1..3 TOFSense-F2 Mini (0x09, 0x0A, 0x0B: IDs 1..3)        100 kHz
 //   supply bus  INA226 (0x40)                                                100 kHz
 //   SPI2        HX711 load cell (MOSI clocks, MISO data)                       781 kHz
+//               (revision 3: the same in software on PC3/PC2, 1 Mbit/s: gpio_spi.hpp)
 //   UART5       TMC2209 x2 (single wire with echo, nodes 0b10, 0b00)           115200
 //   TIM4        conveyor (CH3) and compressor (CH4) PWM                        1 kHz
 //   TIM15       WS2812 strip (CH1, 8 LEDs) and single LED (CH2), DMA           800 kHz
@@ -22,10 +23,12 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <type_traits>
 #include <utility>
 
 #include "board/chip.hpp"
 #include "board/fcu.hpp"
+#include "gpio_spi.hpp"
 #include "hal_types.hpp"
 #include "peripherals.hpp"  // the revision's HAL: mcu.h, pins.hpp, peripherals.hpp
 #include "rtos/devices/ch224q.hpp"
@@ -33,6 +36,7 @@
 #include "rtos/devices/ina226.hpp"
 #include "rtos/devices/tofsense_f.hpp"
 #include "rtos/devices/ws2812.hpp"
+#include "rtos/port/cortex_m/registers.hpp"
 #include "rtos/distinct.hpp"
 #include "rtos/motion/timer_stepper.hpp"
 #include "system.hpp"
@@ -48,8 +52,26 @@ void enable_i2c_irqs() noexcept {
     enable_irq(Bus::irq_event, irq_priority_net);
     enable_irq(Bus::irq_error, irq_priority_net);
 }
-using Spi2 = chip::SpiMaster<chip::SpiId::Spi2, {.kernel_hz = board::pll1_q_hz, .max_bus_hz = 1'000'000,
-                                                 .cpu_hz = board::sysclk_hz}>;
+using Spi2Block = chip::SpiMaster<chip::SpiId::Spi2, {.kernel_hz = board::pll1_q_hz, .max_bus_hz = 1'000'000,
+                                                      .cpu_hz = board::sysclk_hz}>;
+/// The HX711's pins for the SPI in software (gpio_spi.hpp): PD_SCK, DOUT, and SPI2's interrupt as
+/// the end of a transfer.
+struct GpioSpiPins {
+    static constexpr unsigned irq = Spi2Block::irq;
+    static void mosi(bool high) noexcept { chip::gpio::write(pins::hx711_clock, high); }
+    static bool miso() noexcept { return chip::gpio::read(pins::hx711_dout); }
+    static std::uint32_t now() noexcept { return board::CycleCounter::now(); }
+    static std::uint32_t mask() noexcept {
+        std::uint32_t primask;
+        __asm volatile("mrs %0, primask\n cpsid i" : "=r"(primask)::"memory");
+        return primask;
+    }
+    static void restore(std::uint32_t primask) noexcept { __asm volatile("msr primask, %0" ::"r"(primask) : "memory"); }
+    static void pend() noexcept { rtos::port::cortex_m::nvic::pend(irq); }
+};
+/// The HX711's SPI: the SPI2 block, or on revision 3 the same in software at 1 us per bit
+/// (gpio_spi.hpp; its end of transfer still raises SPI2's interrupt, so io.cpp is the same for both).
+using Spi2 = std::conditional_t<hx711_on_spi_block, Spi2Block, GpioSpi<GpioSpiPins, board::sysclk_hz / 2'000'000>>;
 /// SD card slot (J3): SDMMC1, 1-bit bus (board::init_sdcard()); the RoArm missions live there.
 using SdHost = chip::Sdmmc<chip::SdmmcId::Sdmmc1, {.kernel_hz = board::pll1_q_hz, .cpu_hz = board::sysclk_hz}>;
 using StepperUart = chip::BufferedUart<chip::UsartId::Uart5, {.kernel_hz = clocks.pclk1_hz(), .baud = 115'200}, 64, 64>;

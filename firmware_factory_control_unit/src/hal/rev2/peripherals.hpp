@@ -76,6 +76,8 @@ inline constexpr bool test_rig = false;
 inline constexpr bool has_tof_bus = true;
 /// No display on this revision (revision 3: the ST7789 on J15, src/features/display).
 inline constexpr bool has_display = false;
+/// HX711 on the SPI2 block (false: clocked in software, gpio_spi.hpp).
+inline constexpr bool hx711_on_spi_block = true;
 
 // ---- USB Power Delivery -------------------------------------------------------------------------
 /// The CH224K negotiates alone; the firmware sees the result on the INA226 only.

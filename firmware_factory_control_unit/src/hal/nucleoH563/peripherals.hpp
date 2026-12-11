@@ -78,6 +78,8 @@ inline constexpr bool test_rig = true;
 /// The ToF bus's types exist (I2cTof), the test rig addresses no sensor.
 inline constexpr bool has_tof_bus = true;
 inline constexpr bool has_display = false;
+/// HX711 on the SPI2 block (false: clocked in software, gpio_spi.hpp).
+inline constexpr bool hx711_on_spi_block = true;
 
 // ---- USB Power Delivery -------------------------------------------------------------------------
 inline constexpr bool mcu_power_delivery = false;

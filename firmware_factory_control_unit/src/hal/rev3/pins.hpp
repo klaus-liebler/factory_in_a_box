@@ -141,8 +141,9 @@ inline constexpr auto io_pins = hal::join(
         gpio::alternate(i2c1_scl, S::I2C1_SCL, gpio::Speed::Low, gpio::Pull::None, true),
         gpio::alternate(i2c1_sda, S::I2C1_SDA, gpio::Speed::Low, gpio::Pull::None, true),
         // DOUT high = no reading ready: an absent HX711 stays quiet instead of floating (EXTI)
-        gpio::alternate(hx711_dout, S::SPI2_MISO, gpio::Speed::Low, gpio::Pull::Up),
-        gpio::alternate(hx711_clock, S::SPI2_MOSI, gpio::Speed::Low),
+        // plain GPIOs: the HX711 is clocked in software (gpio_spi.hpp, peripherals.hpp hx711_on_spi_block)
+        gpio::input(hx711_dout, gpio::Pull::Up),
+        gpio::output(hx711_clock, /*high*/ false),
         gpio::input(tof1_irq, gpio::Pull::Up), gpio::input(tof2_irq, gpio::Pull::Up), gpio::input(tof3_irq, gpio::Pull::Up),
         gpio::input(color_irq, gpio::Pull::Up),
         gpio::alternate(ws2812_1, S::TIM15_CH1, gpio::Speed::Medium), gpio::alternate(ws2812_2, S::TIM15_CH2, gpio::Speed::Medium),

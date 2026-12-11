@@ -109,6 +109,17 @@ void write_holding(Responder& reply, const ws::modbus::WriteHoldingRequest::Payl
 
 // ---- system ---------------------------------------------------------------------------------
 
+/// pneumatics: the Druckregelstrecke page asks every 500 ms while it is shown; only the asker is answered.
+void pressure_feedback(Responder& reply, const ws::pneumatics::PressureControlFeedbackRequest::Payload&) {
+    namespace rm = register_map;
+    reply.Send(ws::pneumatics::PressureControlFeedback::Encode,
+               ws::pneumatics::PressureControlFeedback::Payload{.pressureRaw = rm::pressure_raw(registers),
+                                                                .compressorPwmPermille = rm::compressor_pwm(registers),
+                                                                .valve1Open = rm::valve1(registers) != 0,
+                                                                .valve2Open = rm::valve2(registers) != 0,
+                                                                .valve3Open = rm::valve3(registers) != 0});
+}
+
 void system_info(Responder& reply, const ws::system::SystemInfoRequest::Payload&) {
     ws::system::SystemInfoMessage::Payload resp{};
     resp.uptimeSeconds = kernel.now() / 1000;
@@ -336,6 +347,11 @@ void on_message(void*, SessionId id, std::span<const std::byte> message, bool bi
         case ws::roarm::NAMESPACE_ID: return roarm::post(id, reply, frame);        // the I/O thread answers
         case ws::stepper::NAMESPACE_ID: return steppers::post(id, reply, frame);  // the I/O thread owns the TMC2209 UART
         case ws::tasks::NAMESPACE_ID: return task_monitor::handle_message(reply, frame);
+        case ws::pneumatics::NAMESPACE_ID:
+            if (type == ws::pneumatics::PressureControlFeedbackRequest::TYPE_ID) {
+                return dispatch(ws::pneumatics::PressureControlFeedbackRequest::Decode, pressure_feedback);
+            }
+            return unknown(reply);
         default: return unknown(reply);
     }
 }

@@ -33,6 +33,7 @@ const Row rows[] = {
     {w::mqtt::NAMESPACE_ID, w::mqtt::SetSettingsRequest::TYPE_ID, perm::program, "change the MQTT settings"},
     {w::tasks::NAMESPACE_ID, w::tasks::TaskManagerRequest::TYPE_ID, perm::read, "task list"},
     {w::tasks::NAMESPACE_ID, w::tasks::PoolListRequest::TYPE_ID, perm::read, "pool list"},
+    {w::pneumatics::NAMESPACE_ID, w::pneumatics::PressureControlFeedbackRequest::TYPE_ID, perm::read, "pressure feedback"},
     {w::terminal::NAMESPACE_ID, w::terminal::LookupRequest::TYPE_ID, perm::read, "terminal completion"},
     {w::terminal::NAMESPACE_ID, w::terminal::CommandRequest::TYPE_ID, perm::admin, "terminal command"},
     {w::plc::NAMESPACE_ID, w::plc::StatusRequest::TYPE_ID, perm::read, "PLC status"},

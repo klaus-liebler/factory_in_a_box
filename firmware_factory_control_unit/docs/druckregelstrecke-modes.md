@@ -11,8 +11,9 @@ der passenden Stelle vermerkt):
 - Ein **Sollwert** (Ziel-Druck, Rohwert) im Reglerbetrieb-Modus -- ohne ihn haette der Regler
   keine Regelabweichung berechnen koennen; in der urspruenglichen Modus-Liste schlicht vergessen.
 - Eine neue, kompakte WebSocket-Nachricht `pneumatics.PressureControlFeedback`
-  (Druck-Rohwert + Kompressor-Promille + 3 Ventilzustaende, alle 500ms unbedingt von der Firmware
-  gesendet, s. `schema/best_binary_buffers/pneumatics.cs`) speist Trend-Ringpuffer,
+  (Druck-Rohwert + Kompressor-Promille + 3 Ventilzustaende; seit 11.12.2026 die Antwort auf
+  `PressureControlFeedbackRequest`, den die Seite alle 500ms schickt, solange sie sichtbar ist -- nur an
+  den Fragenden, kein Broadcast mehr; s. `schema/best_binary_buffers/pneumatics.cs`) speist Trend-Ringpuffer,
   Kennlinien-Laufzeit-Maximum, Sprungantwort-Aufzeichnung UND den Reglerkreis -- unabhaengig vom
   bestehenden 1Hz-`/api/registers`-Polling, das weiterhin nur die Anlagengrafik treibt.
 

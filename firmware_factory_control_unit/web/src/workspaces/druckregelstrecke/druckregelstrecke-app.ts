@@ -9,8 +9,9 @@
 // A direct-operation page (core/direct-operation.ts): it writes the compressor and valve registers itself, which
 // only works while the fieldbus is the control source.
 //
-// Two data sources: the register poll (1 Hz) drives the schematic; the pushed
-// pneumatics.PressureControlFeedback (500 ms, schema/best_binary_buffers/pneumatics.cs) feeds the trend buffer,
+// Two data sources: the register poll (1 Hz) drives the schematic; pneumatics.PressureControlFeedback, the answer
+// to the PressureControlFeedbackRequest this page sends every 500 ms while it is shown (the device sends it to
+// nobody else; schema/best_binary_buffers/pneumatics.cs), feeds the trend buffer,
 // the characteristic's running maximum, the step recording and the client-side controller - 1 Hz would be too
 // coarse for those.
 import { LitElement, html } from "lit";
@@ -20,7 +21,7 @@ import { pneumatics } from "../../../generated/ws-protocol.ts";
 import { fetchRegisters, register, regValue, type RegisterValues } from "../../core/registers.ts";
 import { Poller } from "../../core/poller.ts";
 import { DirectOperation } from "../../core/direct-operation.ts";
-import { registerWsProtocolListener, type WsProtocolListener } from "../../core/ws-client.ts";
+import { registerWsProtocolListener, sendBinary, type WsProtocolListener } from "../../core/ws-client.ts";
 import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
 import { createDruckregelstreckeView, type DruckregelstreckeViewHandles, type ValveIndex } from "./druckregelstrecke-view.ts";
 import { drawTrendChart, drawCharacteristicChart, type TrendSample, type CharacteristicCurve } from "./druckregelstrecke-charts.ts";
@@ -115,6 +116,7 @@ export class DruckregelstreckeApp extends LitElement implements WorkspaceApp, Ws
 
 	// --- Gemeinsame Messwert-Quelle (pneumatics.PressureControlFeedback, s. Dateikommentar) ---
 	private unregisterWsListener: (() => void) | null = null;
+	private feedbackRequestHandle?: ReturnType<typeof setInterval>;
 	private latestFeedback: pneumatics.PressureControlFeedback.Payload | null = null;
 	private trendSamples: TrendSample[] = [];
 
@@ -154,10 +156,15 @@ export class DruckregelstreckeApp extends LitElement implements WorkspaceApp, Ws
 		this.ensureView();
 		this.poller.start();
 		this.unregisterWsListener = registerWsProtocolListener(pneumatics.NAMESPACE_ID, this);
+		const request = () => sendBinary(pneumatics.PressureControlFeedbackRequest.encode({}, 0));
+		request();
+		this.feedbackRequestHandle = setInterval(request, CONTROLLER_CYCLE_MS);
 	}
 
 	onHide(): void {
 		this.poller.stop();
+		clearInterval(this.feedbackRequestHandle);
+		this.feedbackRequestHandle = undefined;
 		this.unregisterWsListener?.();
 		this.unregisterWsListener = null;
 		// Safety shutdown: a running client-side control loop must not keep running invisibly just because the page

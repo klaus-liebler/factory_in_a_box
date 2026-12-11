@@ -105,3 +105,4 @@ message mqtt.SettingsResponse 4
 message mqtt.SetSettingsRequest 5
 message mqtt.SetSettingsResponse 6
 namespace mqtt 11
+message pneumatics.PressureControlFeedbackRequest 2

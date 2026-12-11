@@ -43,6 +43,9 @@ namespace perm = rtos::auth::permission;
         case w::tasks::NAMESPACE_ID:
             if (type == w::tasks::TaskManagerRequest::TYPE_ID || type == w::tasks::PoolListRequest::TYPE_ID) return perm::read;
             break;
+        case w::pneumatics::NAMESPACE_ID:
+            if (type == w::pneumatics::PressureControlFeedbackRequest::TYPE_ID) return perm::read;
+            break;
         case w::terminal::NAMESPACE_ID:
             if (type == w::terminal::LookupRequest::TYPE_ID) return perm::read;
             if (type == w::terminal::CommandRequest::TYPE_ID) return perm::admin;

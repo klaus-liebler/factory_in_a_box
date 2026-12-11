@@ -56,11 +56,11 @@ void busy(std::uint32_t since) noexcept {
 /// names the most expensive ones.
 enum Section : std::uint8_t {
     SInputs, SPower, STof1, STof2, STof3, SBlocks, SScale, SWeighing, SCpuTemp, SCan, SPd, SSteppers, SRoarm,
-    SMalibotti, SFu20, SIolink, SPlc, STerminal, SLeds, SOutputs, SHealth, SPneumatics, SCount
+    SMalibotti, SFu20, SIolink, SPlc, STerminal, SLeds, SOutputs, SHealth, SCount
 };
 inline constexpr std::array<const char*, SCount> section_names{
     "inputs", "power", "tof1", "tof2", "tof3", "blocks", "scale", "weighing", "cputemp", "can", "pd",
-    "steppers", "roarm", "malibotti", "fu20", "iolink", "plc", "terminal", "leds", "outputs", "health", "pneumatics"};
+    "steppers", "roarm", "malibotti", "fu20", "iolink", "plc", "terminal", "leds", "outputs", "health"};
 std::array<std::uint64_t, SCount> section_cycles{};
 template <class F>
 void timed(Section s, F&& f) noexcept {
@@ -304,7 +304,7 @@ void health(std::uint32_t now) noexcept {
     rm::set_timer_tick(registers, static_cast<std::uint16_t>(now));
 }
 
-std::uint32_t next_heartbeat = 0, next_pneumatics = 0, next_led = 0, last_heartbeat = 0;
+std::uint32_t next_heartbeat = 0, next_led = 0, last_heartbeat = 0;
 
 /// The info LED blinks slowly (1 Hz) while the I/O cycle runs: it stops when the cycle hangs.
 void info_led(std::uint32_t now) noexcept {
@@ -379,23 +379,6 @@ void heartbeat(std::uint32_t now) noexcept {
         RTOS_LOG_INFO("heartbeat: CPU %d C, supply monitor missing", rm::cpu_temperature_c(registers));
     }
     diagnostics(now);
-}
-
-void pneumatics_broadcast(std::uint32_t now) noexcept {
-    if (!rtos::reached(now, next_pneumatics)) {
-        return;
-    }
-    next_pneumatics = now + 500;
-    const WsProtocol::pneumatics::PressureControlFeedback::Payload p{
-        .pressureRaw = rm::pressure_raw(registers),
-        .compressorPwmPermille = rm::compressor_pwm(registers),
-        .valve1Open = rm::valve1(registers) != 0,
-        .valve2Open = rm::valve2(registers) != 0,
-        .valve3Open = rm::valve3(registers) != 0};
-    std::array<std::uint8_t, 16> buf{};
-    if (const std::size_t n = WsProtocol::pneumatics::PressureControlFeedback::Encode(p, buf.data(), buf.size()); n > 0) {
-        web::broadcast_from_io(std::span(buf).first(n));
-    }
 }
 
 }  // namespace
@@ -567,7 +550,6 @@ void cycle_work(std::uint32_t now) noexcept {
         outputs_test_rig();
         health(now);
         heartbeat(now);
-        pneumatics_broadcast(now);
         return;
     }
     timed(SInputs, [] { inputs(); });
@@ -599,7 +581,6 @@ void cycle_work(std::uint32_t now) noexcept {
     timed(SHealth, [&] { health(now); });
     info_led(now);
     heartbeat(now);
-    timed(SPneumatics, [&] { pneumatics_broadcast(now); });
 }
 }  // namespace
 

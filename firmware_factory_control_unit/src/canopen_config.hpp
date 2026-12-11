@@ -16,8 +16,9 @@ namespace fcu::canopen {
 
 namespace rmc = register_map::canopen;
 
-/// The slave: 16 frames transmit queue, 256 bytes SDO buffer, the generated PDOs.
-using Slave = rtos::canopen::Slave<16, 256, rmc::rpdos.size(), rmc::tpdos.size()>;
+/// The slave: 16 frames transmit queue, 256 bytes SDO buffer, the generated PDOs, 8 of them remappable
+/// at a time (the defaults stay in flash).
+using Slave = rtos::canopen::Slave<16, 256, rmc::rpdos.size(), rmc::tpdos.size(), 8>;
 static_assert(Slave::error_history == rmc::error_history && Slave::heartbeat_consumers == rmc::heartbeat_consumers,
               "the EDS describes what the slave serves");
 

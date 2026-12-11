@@ -24,7 +24,7 @@ namespace chip = board::chip;
 constexpr std::uint32_t serial = DEVICE_CHIP_UID_W0 ^ DEVICE_CHIP_UID_W1 ^ DEVICE_CHIP_UID_W2;
 constexpr std::string_view software_version = git::VERSION;
 using Od = Dictionary<board::revision, serial, &software_version>;
-Slave slave{Od::objects, ::registers, slave_config, rmc::rpdos, rmc::tpdos};
+Slave slave{Od::objects, ::registers, slave_config, rmc::pdos};
 
 // ---- frames ----------------------------------------------------------------------------------------------
 std::uint32_t rx_count = 0, tx_count = 0, rx_overflows = 0;

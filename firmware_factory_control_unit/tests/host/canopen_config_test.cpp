@@ -30,10 +30,11 @@ TEST(CanopenConfig, EveryDefaultMappingIsMappable) {
     const auto check = [](const auto& pdos, std::uint16_t access) {
         for (const auto& p : pdos) {
             for (std::size_t i = 0; i < p.count; ++i) {
-                const ec::OdEntry* e = entry_of(p.map[i]);
-                ASSERT_NE(e, nullptr) << std::hex << p.map[i];
-                EXPECT_NE(e->access & access, 0) << std::hex << p.map[i];
-                EXPECT_EQ(8 * ec::entry_bytes(*e), p.map[i] & 0xFF) << std::hex << p.map[i];
+                const std::uint32_t m = rmc::pdos.entry(p, i);
+                const ec::OdEntry* e = entry_of(m);
+                ASSERT_NE(e, nullptr) << std::hex << m;
+                EXPECT_NE(e->access & access, 0) << std::hex << m;
+                EXPECT_EQ(8 * ec::entry_bytes(*e), m & 0xFF) << std::hex << m;
             }
         }
     };
@@ -47,20 +48,20 @@ TEST(CanopenConfig, MatPerfektsNode) {
     EXPECT_EQ(rmc::heartbeat_ms, 1000);
     const auto valid = [](const auto& pdos) {
         std::size_t n = 0;
-        for (const auto& p : pdos) n += p.valid ? 1 : 0;
+        for (const auto& p : pdos) n += p.valid() ? 1 : 0;
         return n;
     };
     EXPECT_EQ(valid(rmc::rpdos), 4u);  // the pre-defined connection set
     EXPECT_EQ(valid(rmc::tpdos), 4u);
     for (const auto& p : rmc::tpdos) {
         EXPECT_EQ(p.transmission, 254);
-        if (p.valid) EXPECT_EQ(p.event_ms, 100);
+        if (p.valid()) EXPECT_EQ(p.event_ms, 100);
     }
 }
 
 struct CanopenFcu : ::testing::Test {
     rtos::modbus::RegisterBank<rm::holding_count, rm::input_count> bank;
-    fcu::canopen::Slave slave{Od::objects, bank, fcu::canopen::slave_config, rmc::rpdos, rmc::tpdos};
+    fcu::canopen::Slave slave{Od::objects, bank, fcu::canopen::slave_config, rmc::pdos};
 
     std::vector<co::Frame> sent() {
         std::vector<co::Frame> v;
@@ -90,7 +91,7 @@ TEST_F(CanopenFcu, BootsServesTheIdentityAndSendsTheFourTpdosInOperational) {
     EXPECT_EQ(v[0].id, 0x720);
     for (std::size_t i = 0; i < 4; ++i) {
         EXPECT_EQ(v[1 + i].id, 0x180 + 0x100 * i + node);
-        EXPECT_EQ(v[1 + i].length, rmc::tpdos[i].bits() / 8);
+        EXPECT_EQ(v[1 + i].length, rmc::pdos.bits(rmc::tpdos[i]) / 8);
     }
 }
 
@@ -99,13 +100,13 @@ TEST_F(CanopenFcu, RpdoOneSetsTheValvesOnlyInOperational) {
     slave.receive({.id = 0, .length = 2, .data = {co::nmt::start, node}}, 0);
     (void)sent();
     const auto& p = rmc::rpdos[0];
-    co::Frame f{.id = 0x200 + node, .length = static_cast<std::uint8_t>(p.bits() / 8), .data = {1, 0, 1, 0, 0, 0, 1, 0}};
+    co::Frame f{.id = 0x200 + node, .length = static_cast<std::uint8_t>(rmc::pdos.bits(p) / 8), .data = {1, 0, 1, 0, 0, 0, 1, 0}};
     slave.receive(f, 0);
-    EXPECT_EQ(upload(static_cast<std::uint16_t>(p.map[0] >> 16), static_cast<std::uint8_t>(p.map[0] >> 8)), 1u);
-    EXPECT_EQ(upload(static_cast<std::uint16_t>(p.map[2] >> 16), static_cast<std::uint8_t>(p.map[2] >> 8)), 0u);
+    EXPECT_EQ(upload(static_cast<std::uint16_t>(rmc::pdos.entry(p, 0) >> 16), static_cast<std::uint8_t>(rmc::pdos.entry(p, 0) >> 8)), 1u);
+    EXPECT_EQ(upload(static_cast<std::uint16_t>(rmc::pdos.entry(p, 2) >> 16), static_cast<std::uint8_t>(rmc::pdos.entry(p, 2) >> 8)), 0u);
     slave.receive({.id = 0, .length = 2, .data = {co::nmt::enter_pre_operational, node}}, 0);
     (void)sent();
-    EXPECT_EQ(upload(static_cast<std::uint16_t>(p.map[0] >> 16), static_cast<std::uint8_t>(p.map[0] >> 8)), 0u);  // left OPERATIONAL
+    EXPECT_EQ(upload(static_cast<std::uint16_t>(rmc::pdos.entry(p, 0) >> 16), static_cast<std::uint8_t>(rmc::pdos.entry(p, 0) >> 8)), 0u);  // left OPERATIONAL
 }
 
 }  // namespace

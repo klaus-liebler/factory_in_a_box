@@ -1,4 +1,5 @@
 // Trendaufzeichnung (20 Werte/s, Ringpuffer 2 min) und Darstellung auf Canvas.
+import { canvas2d, polyline } from '../../devsim.ts';
 export class Trend {
   constructor(drive, fcu) {
     this.d = drive; this.fcu = fcu;
@@ -27,13 +28,9 @@ export class Trend {
     return [head, ...this.t.map((t, i) => [t.toFixed(2), ...this.data[i].map((v) => v.toFixed(3))].join(';').replace(/\./g, ','))].join('\n');
   }
   draw(cv) {
-    const r = cv.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
-    const g = cv.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const W = r.width, H = r.height;
-    g.clearRect(0, 0, W, H);
+    const c2 = canvas2d(cv);
+    if (!c2) return;
+    const { g, W, H } = c2;
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     const on = this.channels.map((c, i) => [c, i]).filter(([c]) => c.on);
     const L = 20 + 52 * Math.ceil(on.length / 2), R = 20 + 52 * Math.floor(on.length / 2);
@@ -57,13 +54,7 @@ export class Trend {
       g.fillStyle = c.color; g.textAlign = left ? 'right' : 'left';
       for (let q = 0; q <= 4; q++) { const v = span[0] + (q / 4) * (span[1] - span[0]); g.fillText(fmtAxis(v), ax, bot - (q / 4) * (bot - top) + 4); }
       g.textAlign = 'left';
-      g.strokeStyle = c.color; g.lineWidth = 2; g.beginPath();
-      for (let j = first; j < this.t.length; j++) {
-        const x = L + ((this.t[j] - t0) / this.window) * (W - L - R);
-        const y = bot - ((this.data[j][i] - span[0]) / (span[1] - span[0])) * (bot - top);
-        j === first ? g.moveTo(x, y) : g.lineTo(x, y);
-      }
-      g.stroke();
+      polyline(g, this.t.length - first, (j) => L + ((this.t[first + j] - t0) / this.window) * (W - L - R), (j) => bot - ((this.data[first + j][i] - span[0]) / (span[1] - span[0])) * (bot - top), c.color, 2);
     });
   }
 }

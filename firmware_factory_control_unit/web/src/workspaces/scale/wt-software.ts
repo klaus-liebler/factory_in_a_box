@@ -6,9 +6,7 @@ import { CMD, COUNTS_PER_MV_V, DIVISIONS, Ext, FILTER_S, St, decimals, type Conf
 import { RESULT_TEXT, type WtDevice, type WtView } from "./wt-device.ts";
 import { CELL_DATASHEET, WEIGHTS, type Plant } from "./wt-plant.ts";
 
-const h = (html: string): HTMLElement => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
-const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const de = (v: number, d = 1) => v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+import { canvas2d, de, download, esc, h, hGrid, polyline, toast } from "../devsim.ts";
 
 const PAGES = [
 	["home", "Übersicht"], ["cal", "Kalibrierung"], ["params", "Parameter"], ["io", "Grenzwerte & E/A"],
@@ -45,18 +43,17 @@ export class WtSoftware {
 	private main: HTMLElement;
 	private nav: HTMLElement;
 	private live: HTMLElement;
-	private toastEl: HTMLElement;
 	private trendCanvas: HTMLCanvasElement | null = null;
 	private lastRender = 0;
 	/** editing an input: no re-render until it loses focus */
 	private editing = false;
 
-	constructor(root: HTMLElement, private readonly dev: WtDevice, private readonly plant: () => Plant | null) {
-		root.classList.add("wt-sw");
+	constructor(private readonly root: HTMLElement, private readonly dev: WtDevice, private readonly plant: () => Plant | null) {
+		root.classList.add("ds-sw");
 		root.innerHTML = "";
-		const top = h(`<div class="wt-top"><div class="wt-brand"><b>WT-Konfigurator</b><span>${dev.backend.kind === "fcu" ? "verbunden mit der FCU (Register 400–499)" : "Offline-Simulation"}</span></div><div class="wt-live"></div></div>`);
-		this.live = top.querySelector(".wt-live")!;
-		const body = h(`<div class="wt-body"><nav class="wt-nav"></nav><main class="wt-main"></main></div>`);
+		const top = h(`<div class="sw-top"><div class="sw-brand"><b>WT-Konfigurator</b><span>${dev.backend.kind === "fcu" ? "verbunden mit der FCU (Register 400–499)" : "Offline-Simulation"}</span></div><div class="sw-live"></div></div>`);
+		this.live = top.querySelector(".sw-live")!;
+		const body = h(`<div class="sw-body"><nav class="sw-nav"></nav><main class="sw-main"></main></div>`);
 		this.nav = body.querySelector("nav")!;
 		this.main = body.querySelector("main")!;
 		for (const [id, name] of PAGES) {
@@ -64,8 +61,7 @@ export class WtSoftware {
 			b.onclick = () => this.show(id);
 			this.nav.append(b);
 		}
-		this.toastEl = h(`<div class="wt-toast"></div>`);
-		root.append(top, body, this.toastEl);
+		root.append(top, body);
 		root.addEventListener("focusin", (e) => { if ((e.target as HTMLElement).matches("input:not([type=checkbox]):not([type=radio]):not([type=button]),select")) this.editing = true; });
 		root.addEventListener("focusout", () => { this.editing = false; });
 		this.show("home");
@@ -78,11 +74,7 @@ export class WtSoftware {
 	private w(x: number): string { return `${de(x / 10 ** this.dec(), this.dec())} ${this.unit()}`; }
 	private toReg(text: string): number { return Math.round(Number(text.replace(",", ".")) * 10 ** this.dec()); }
 
-	toast(text: string, kind: "ok" | "err" = "ok"): void {
-		this.toastEl.textContent = text;
-		this.toastEl.className = `wt-toast show ${kind}`;
-		setTimeout(() => this.toastEl.classList.remove("show"), 3500);
-	}
+	toast(text: string, kind: "ok" | "err" = "ok"): void { toast(this.root, text, kind); }
 
 	show(p: Page): void {
 		this.page = p;
@@ -109,9 +101,9 @@ export class WtSoftware {
 		const v = this.v;
 		const st = (b: number) => (v.status & b) !== 0;
 		const alarm = st(St.CellError) ? "ErCEL" : st(St.AdError) ? "ErAd" : st(St.MaxExceeded) ? "Überlast" : v.ext & Ext.Underload ? "Unterlast" : "";
-		this.live.innerHTML = `<span class="pill ${alarm ? "bad" : st(St.Stable) ? "ok" : "mid"}">${alarm || (st(St.Stable) ? "Stillstand" : "in Bewegung")}</span>
+		this.live.innerHTML = `<span class="pill ${alarm ? "err" : st(St.Stable) ? "run" : "warn"}">${alarm || (st(St.Stable) ? "Stillstand" : "in Bewegung")}</span>
 			<span><small>Brutto</small> <b>${this.w(v.gross)}</b></span><span><small>Netto</small> <b>${this.w(v.net)}</b></span>
-			<span><small>Signal</small> <b>${de(v.signal / 1e5, 4)}</b> mV/V</span>${v.ext & Ext.NotStored ? `<span class="pill mid" title="Befehl 99 speichert">nicht gespeichert</span>` : ""}`;
+			<span><small>Signal</small> <b>${de(v.signal / 1e5, 4)}</b> mV/V</span>${v.ext & Ext.NotStored ? `<span class="pill warn" title="Befehl 99 speichert">nicht gespeichert</span>` : ""}`;
 		const now = performance.now();
 		if (this.page === "trend") this.drawTrend();
 		if (!this.editing && now - this.lastRender > 400) this.render(false);
@@ -154,7 +146,7 @@ export class WtSoftware {
 				<tr><td>Letzter Befehl</td><td>${RESULT_TEXT[v.result] ?? v.result}</td></tr>
 				<tr><td>Kalibrierung</td><td>${v.ext & Ext.RealCal ? "mit Referenzgewicht" : "theoretisch (Kennwert)"} · ${v.ext & Ext.NotStored ? "<b>Einstellungen nicht gespeichert</b>" : "gespeichert"}</td></tr>
 			</table>
-			<p class="hint">Am Gerät: →0← Nullstellen, T Tarieren (lang: Tara löschen), B/N Brutto/Netto (lang: mV/V-Test), ↵ Grenzwerte, →0← und ↵ zusammen: Setup.</p>`;
+			<p class="muted">Am Gerät: →0← Nullstellen, T Tarieren (lang: Tara löschen), B/N Brutto/Netto (lang: mV/V-Test), ↵ Grenzwerte, →0← und ↵ zusammen: Setup.</p>`;
 		this.main.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => (b.onclick = () => {
 			const c = Number(b.dataset.c);
 			void this.cmd(c, c === CMD.PRESET_TARE ? { presetTare: this.toReg((this.main.querySelector("#pt") as HTMLInputElement).value) } : undefined);
@@ -171,27 +163,27 @@ export class WtSoftware {
 		const divs = Math.round(c.fullScale / DIVISIONS[c.division]);
 		this.main.innerHTML = `
 			<h2>Kalibrierung</h2>
-			<div class="cols">
-			<section class="card"><h3>1 · Theoretisch (ohne Gewichte)</h3>
+			<div class="grid2">
+			<section class="box"><h3>1 · Theoretisch (ohne Gewichte)</h3>
 				<p>Daten der Wägezelle vom Prüfprotokoll eintragen. Das Gerät rechnet die Spanne: <i>Kennwert × 2 147 484 Digits je mV/V</i>.</p>
 				${p ? `<p class="sheet">Typenschild der Zelle: Nennlast <b>${CELL_DATASHEET.capacity} g</b>, Kennwert <b>${de(CELL_DATASHEET.sensitivity, 1)} ± ${de(CELL_DATASHEET.tolerance, 1)} mV/V</b>, Nullsignal ≤ ±${de(CELL_DATASHEET.zeroBalance, 1)} mV/V, Grenzlast ${CELL_DATASHEET.safeOverload} %</p>` : ""}
 				<label>Nennlast <input id="fs" value="${c.fullScale}" size="7"> ${this.unit()}</label>
 				<label>Kennwert <input id="sens" value="${de(c.sensitivity / 1e5, 5)}" size="8"> mV/V</label>
 				<label>Ziffernschritt <select id="div">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => `<option value="${i}" ${i === c.division ? "selected" : ""}>${String(DIVISIONS[i]).replace(".", ",")}</option>`)}</select></label>
-				<p class="hint">${divs.toLocaleString("de-DE")} Teilungen${divs > 10000 ? " – mehr als 10 000: die Anzeige wird unruhig" : ""}.</p>
+				<p class="muted">${divs.toLocaleString("de-DE")} Teilungen${divs > 10000 ? " – mehr als 10 000: die Anzeige wird unruhig" : ""}.</p>
 				<button id="theo" class="primary">Übernehmen</button>
-				<p class="hint">Nennlast oder Kennwert ändern verwirft eine Kalibrierung mit Gewicht.</p></section>
-			<section class="card"><h3>2 · Nullpunkt</h3>
+				<p class="muted">Nennlast oder Kennwert ändern verwirft eine Kalibrierung mit Gewicht.</p></section>
+			<section class="box"><h3>2 · Nullpunkt</h3>
 				<p>Waage leeren (Plattform bleibt drauf), warten bis <b>Stillstand</b>, dann:</p>
 				<button id="zero" class="primary">Nullpunkt kalibrieren (100)</button>
-				<p class="hint">Aktuell: ${this.w(v.gross)} · ${v.status & St.Stable ? "Stillstand" : "in Bewegung"} · Nullpunkt ${v.calZero.toLocaleString("de-DE")} Digits</p></section>
-			<section class="card"><h3>3 · Mit Referenzgewicht</h3>
+				<p class="muted">Aktuell: ${this.w(v.gross)} · ${v.status & St.Stable ? "Stillstand" : "in Bewegung"} · Nullpunkt ${v.calZero.toLocaleString("de-DE")} Digits</p></section>
+			<section class="box"><h3>3 · Mit Referenzgewicht</h3>
 				<p>Gewicht bekannter Masse auflegen (möglichst ≥ 50 % der Nennlast), Stillstand abwarten, Masse eintragen:</p>
 				<label>Referenzgewicht <input id="cw" size="8" value="${de(500, this.dec())}"> ${this.unit()}</label>
 				<button id="real" class="primary">Kalibrieren (101)</button> <button id="cancel">Verwerfen (104)</button>
-				<p class="hint">Angezeigt: ${this.w(v.gross)}</p></section>
+				<p class="muted">Angezeigt: ${this.w(v.gross)}</p></section>
 			</div>
-			<section class="card"><h3>Kennlinie</h3><div class="chart" id="kl"></div>
+			<section class="box"><h3>Kennlinie</h3><div class="chart" id="kl"></div>
 				<table class="kv"><tr><td>Spanne (Digits für Nennlast)</td><td>${v.calSpan.toLocaleString("de-DE")} · theoretisch ${theo.toLocaleString("de-DE")} (${dev >= 0 ? "+" : ""}${de(dev, 2)} %)</td></tr>
 				<tr><td>Wirksamer Kennwert</td><td>${de(measured, 5)} mV/V</td></tr>
 				<tr><td>Art</td><td>${v.ext & Ext.RealCal ? "mit Referenzgewicht" : "theoretisch"}</td></tr></table></section>`;
@@ -243,14 +235,14 @@ export class WtSoftware {
 	private pageParams(): void {
 		const c = this.v.cfg;
 		this.main.innerHTML = `<h2>Parameter</h2>
-			<p class="hint">Jede Einstellung ist ein Holding-Register der FCU. Am Vorbild sind sie über das Austauschregister 450 und Befehlscodes 65xx erreichbar (ungerade = schreiben, gerade = lesen) – das geht hier auch (Seite „Register“).</p>
-			<table class="grid"><thead><tr><th>Parameter</th><th>Wert</th><th>Register</th><th>Befehl</th><th>Hinweis</th></tr></thead><tbody>
+			<p class="muted">Jede Einstellung ist ein Holding-Register der FCU. Am Vorbild sind sie über das Austauschregister 450 und Befehlscodes 65xx erreichbar (ungerade = schreiben, gerade = lesen) – das geht hier auch (Seite „Register“).</p>
+			<table class="tbl"><thead><tr><th>Parameter</th><th>Wert</th><th>Register</th><th>Befehl</th><th>Hinweis</th></tr></thead><tbody>
 			${PARAMS.map((p) => `<tr><td>${p.label}</td><td>${p.kind === "div" ? `<select data-k="${p.key}">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => `<option value="${i}" ${i === c.division ? "selected" : ""}>${String(DIVISIONS[i]).replace(".", ",")}</option>`)}</select>`
 				: p.kind === "unit" ? `<select data-k="unit"><option value="1" ${c.unit === 1 ? "selected" : ""}>g</option><option value="0" ${c.unit === 0 ? "selected" : ""}>kg</option></select>`
 				: `<input data-k="${p.key}" value="${this.paramValue(p, c)}" size="9">`}</td>
-				<td>H ${p.addr}</td><td>${p.code ? `${p.code}/${p.code + 1}` : "–"}</td><td class="hint">${p.help}${p.key === "filter" ? ` (Stufe ${c.filter}: ${de(FILTER_S[c.filter], 2)} s)` : ""}</td></tr>`).join("")}
+				<td>H ${p.addr}</td><td>${p.code ? `${p.code}/${p.code + 1}` : "–"}</td><td class="muted">${p.help}${p.key === "filter" ? ` (Stufe ${c.filter}: ${de(FILTER_S[c.filter], 2)} s)` : ""}</td></tr>`).join("")}
 			</tbody></table>
-			<div class="row btns"><button id="save" class="primary">Speichern (Befehl 99)</button><span id="ns" class="hint"></span></div>`;
+			<div class="row btns"><button id="save" class="primary">Speichern (Befehl 99)</button><span id="ns" class="muted"></span></div>`;
 		this.main.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-k]").forEach((el) => (el.onchange = () => {
 			const p = PARAMS.find((x) => x.key === el.dataset.k)!;
 			const raw = Number(el.value.replace(",", "."));
@@ -272,7 +264,7 @@ export class WtSoftware {
 		const inF = ["keine", "Nullstellen", "Tarieren", "Tara löschen", "Anzeige halten"];
 		this.main.innerHTML = `<h2>Grenzwerte & Ein-/Ausgänge</h2>
 			<div class="bar" id="bar"></div>
-			<table class="grid"><thead><tr><th></th><th>Funktion</th><th>Bezug</th><th>Kontakt</th><th>Verzögerung</th><th>Grenzwert</th><th>Hysterese</th><th>Zustand</th></tr></thead><tbody>
+			<table class="tbl"><thead><tr><th></th><th>Funktion</th><th>Bezug</th><th>Kontakt</th><th>Verzögerung</th><th>Grenzwert</th><th>Hysterese</th><th>Zustand</th></tr></thead><tbody>
 			${[0, 1, 2].map((k) => { const o = c.outCfg[k]; return `<tr><td><b>OUT${k + 1}</b></td>
 				<td><select data-o="${k}" data-f="type">${types.map((t, i) => `<option value="${i}" ${(o & 7) === i ? "selected" : ""}>${t}</option>`)}</select></td>
 				<td><select data-o="${k}" data-f="src"><option value="0">Brutto</option><option value="1" ${o & 0x10 ? "selected" : ""}>Netto</option></select></td>
@@ -283,7 +275,7 @@ export class WtSoftware {
 				<td><span class="wt-led g" data-st="${k}"></span>${(o & 7) === 4 ? ` <label><input type="checkbox" data-rem="${k}"> ein</label>` : ""}</td></tr>`; }).join("")}
 			</tbody></table>
 			<h3>Eingänge (virtuelle 24-V-Klemmen)</h3>
-			<table class="grid"><tbody>${[0, 1].map((n) => `<tr><td><b>IN${n + 1}</b></td>
+			<table class="tbl"><tbody>${[0, 1].map((n) => `<tr><td><b>IN${n + 1}</b></td>
 				<td><select data-in="${n}">${inF.map((t, i) => `<option value="${i}" ${((c.inCfg >> (4 * n)) & 15) === i ? "selected" : ""}>${t}</option>`)}</select></td>
 				<td><button data-term="${n}">Taster drücken</button> <label><input type="checkbox" data-sw="${n}"> Dauer-Ein</label></td></tr>`).join("")}</tbody></table>
 			<h3>Analogausgang</h3>
@@ -291,7 +283,7 @@ export class WtSoftware {
 				<select id="aos"><option value="0">Brutto</option><option value="1" ${c.analogCfg & 0x10 ? "selected" : ""}>Netto</option></select>
 				Anfang <input id="aol" size="7" value="${de(c.analogZero / 10 ** this.dec(), this.dec())}"> Ende <input id="aoh" size="7" value="${de(c.analogFull / 10 ** this.dec(), this.dec())}"> ${this.unit()}
 				<b id="aov"></b></div>
-			<p class="hint">Gewichts-Ausgänge öffnen bei jeder Störung (Überlast, Unterlast, Wägezellen-/A/D-Fehler); der Sammelalarm ist im Normalbetrieb geschlossen (drahtbruchsicher). Analogausgang bei Störung: 3,5 mA bzw. 0.</p>`;
+			<p class="muted">Gewichts-Ausgänge öffnen bei jeder Störung (Überlast, Unterlast, Wägezellen-/A/D-Fehler); der Sammelalarm ist im Normalbetrieb geschlossen (drahtbruchsicher). Analogausgang bei Störung: 3,5 mA bzw. 0.</p>`;
 		const q = <T extends HTMLElement>(s: string) => this.main.querySelector<T>(s)!;
 		this.main.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-o]").forEach((el) => (el.onchange = () => {
 			const k = Number(el.dataset.o), f = el.dataset.f!;
@@ -350,23 +342,19 @@ export class WtSoftware {
 
 	// ------------------------------------------------------------ Trend
 	private pageTrend(): void {
-		this.main.innerHTML = `<h2>Trend</h2><p class="hint">Grau: ungefiltertes Gewicht aus dem A/D-Wert · Blau: Anzeige (gefiltert, gerundet) · grüner Grund: Stillstand · gestrichelt: Grenzwerte. Filter und Stillstand im Vergleich beobachten.</p>
-			<canvas id="tr" width="900" height="340"></canvas><div class="row btns"><button id="csv">CSV exportieren</button></div>`;
+		this.main.innerHTML = `<h2>Trend</h2><p class="muted">Grau: ungefiltertes Gewicht aus dem A/D-Wert · Blau: Anzeige (gefiltert, gerundet) · grüner Grund: Stillstand · gestrichelt: Grenzwerte. Filter und Stillstand im Vergleich beobachten.</p>
+			<canvas id="tr"></canvas><div class="row btns"><button id="csv">CSV exportieren</button></div>`;
 		this.trendCanvas = this.main.querySelector("#tr");
 		(this.main.querySelector("#csv") as HTMLButtonElement).onclick = () => {
 			const rows = ["t_s;brutto;netto;rohwert;stillstand;ausgaenge", ...this.dev.history.map((s) => `${s.t.toFixed(2)};${s.gross};${s.net};${s.raw};${s.stable ? 1 : 0};${s.outputs}`)];
-			const a = document.createElement("a");
-			a.href = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" }));
-			a.download = "wt40-trend.csv"; a.click();
+			download("wt40-trend.csv", rows.join("\n"), "text/csv");
 		};
 		this.drawTrend();
 	}
 	private drawTrend(): void {
-		const cv = this.trendCanvas;
-		if (!cv) return;
-		const g = cv.getContext("2d")!;
-		const W = cv.width, H = cv.height, L = 60;
-		g.clearRect(0, 0, W, H);
+		const c2 = canvas2d(this.trendCanvas);
+		if (!c2) return;
+		const { g, W, H } = c2, L = 60;
 		const v = this.v, c = v.cfg, sc = 10 ** this.dec();
 		const hist = this.dev.history;
 		if (hist.length < 2) return;
@@ -381,14 +369,14 @@ export class WtSoftware {
 		const Y = (x: number) => H - 20 - ((x - lo) / (hi - lo)) * (H - 30);
 		g.fillStyle = "rgba(47,158,85,0.10)";
 		for (let i = 1; i < pts.length; i++) if (pts[i].stable) g.fillRect(X(pts[i - 1].t), 0, X(pts[i].t) - X(pts[i - 1].t) + 0.5, H - 20);
-		g.strokeStyle = "#cfd6dd"; g.fillStyle = "#56626d"; g.font = "12px Arial"; g.lineWidth = 1;
-		for (let k = 0; k <= 4; k++) { const y = lo + ((hi - lo) * k) / 4; g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(W, Y(y)); g.stroke(); g.fillText(de(y / sc, this.dec()), 4, Y(y) + 4); }
+		g.font = "12px Arial";
+		hGrid(g, [0, 1, 2, 3, 4].map((k) => lo + ((hi - lo) * k) / 4), Y, L, W, (y) => de(y / sc, this.dec()));
 		g.setLineDash([5, 4]); g.strokeStyle = "#d8343b";
 		c.setpoint.forEach((sp, k) => { if ((c.outCfg[k] & 7) === 1 || (c.outCfg[k] & 7) === 2) if (sp > lo && sp < hi) { g.beginPath(); g.moveTo(L, Y(sp)); g.lineTo(W, Y(sp)); g.stroke(); g.fillText(`SP${k + 1}`, W - 34, Y(sp) - 3); } });
 		g.setLineDash([]);
-		const plot = (f: (s: (typeof pts)[0]) => number, color: string, w: number) => { g.strokeStyle = color; g.lineWidth = w; g.beginPath(); pts.forEach((s, i) => (i ? g.lineTo(X(s.t), Y(f(s))) : g.moveTo(X(s.t), Y(f(s))))); g.stroke(); };
-		plot(unf, "#9aa5b0", 1);
-		plot((s) => s.gross, "#1f6feb", 2);
+		const x = (i: number) => X(pts[i].t);
+		polyline(g, pts.length, x, (i) => Y(unf(pts[i])), "#9aa5b0");
+		polyline(g, pts.length, x, (i) => Y(pts[i].gross), "#1f6feb", 2);
 		g.fillStyle = "#56626d"; g.fillText(`${this.unit()} · letzte 30 s`, L + 4, 14);
 	}
 
@@ -404,16 +392,16 @@ export class WtSoftware {
 		const adUse = Math.min(100, (Math.abs(v.raw) / 8388607) * 100);
 		this.main.innerHTML = `<h2>Diagnose</h2>
 			${alarms.length ? alarms.map(([t, c, f]) => `<div class="alarm"><b>${t}</b><div><i>Ursache:</i> ${c}</div><div><i>Abhilfe:</i> ${f}</div></div>`).join("") : `<div class="okbox">Keine Störung.</div>`}
-			<div class="cols">
-			<section class="card"><h3>Statusregister 406 (SR1)</h3><table class="bits">${STATUS_BITS.map(([b, t, n]) => `<tr><td>${b}</td><td class="wt-led ${bit(v.status, b) ? "on" : ""}"></td><td>${t}</td><td class="hint">${n}</td></tr>`).join("")}</table></section>
-			<section class="card"><h3>Erweiterter Status 421</h3><table class="bits">${EXT_BITS.map(([b, t]) => `<tr><td>${b}</td><td class="wt-led ${bit(v.ext, b) ? "on" : ""}"></td><td>${t}</td></tr>`).join("")}</table>
+			<div class="grid2">
+			<section class="box"><h3>Statusregister 406 (SR1)</h3><table class="bits">${STATUS_BITS.map(([b, t, n]) => `<tr><td>${b}</td><td class="wt-led ${bit(v.status, b) ? "on" : ""}"></td><td>${t}</td><td class="muted">${n}</td></tr>`).join("")}</table></section>
+			<section class="box"><h3>Erweiterter Status 421</h3><table class="bits">${EXT_BITS.map(([b, t]) => `<tr><td>${b}</td><td class="wt-led ${bit(v.ext, b) ? "on" : ""}"></td><td>${t}</td></tr>`).join("")}</table>
 				<h3>mV/V-Test</h3><table class="kv"><tr><td>Signal</td><td><b>${de(v.signal / 1e5, 5)} mV/V</b></td></tr><tr><td>A/D-Wert</td><td>${v.raw.toLocaleString("de-DE")} Digits</td></tr>
 				<tr><td>A/D-Aussteuerung</td><td><div class="meter"><div style="width:${adUse}%"></div></div> ${de(adUse, 1)} %</td></tr>
-				<tr><td>Erwartung</td><td class="hint">leer ≈ Nullsignal + Totlast (wenige 0,01 mV/V), bei Nennlast ≈ Kennwert</td></tr></table></section>
+				<tr><td>Erwartung</td><td class="muted">leer ≈ Nullsignal + Totlast (wenige 0,01 mV/V), bei Nennlast ≈ Kennwert</td></tr></table></section>
 			</div>
-			<section class="card"><h3>Fehler-Simulation (Register 499)</h3><div class="row">
+			<section class="box"><h3>Fehler-Simulation (Register 499)</h3><div class="row">
 				${[["Speisung/Fühler unterbrochen", 1], ["Signalleitung unterbrochen", 2], ["Signalleitungen kurzgeschlossen", 4], ["Signal verpolt", 8]].map(([t, b]) => `<label><input type="checkbox" data-fault="${b}" ${v.faults & (b as number) ? "checked" : ""}> ${t}</label>`).join("")}</div></section>
-			<section class="card"><h3>Ereignisse</h3><div class="log">${this.dev.events.slice(0, 30).map((e) => `<div><span>${e.t.toLocaleTimeString("de-DE")}</span> ${esc(e.text)}</div>`).join("") || "<i>keine</i>"}</div></section>`;
+			<section class="box"><h3>Ereignisse</h3><div class="log">${this.dev.events.slice(0, 30).map((e) => `<div><span>${e.t.toLocaleTimeString("de-DE")}</span> ${esc(e.text)}</div>`).join("") || "<i>keine</i>"}</div></section>`;
 		this.main.querySelectorAll<HTMLInputElement>("[data-fault]").forEach((el) => (el.onchange = () => {
 			let b = 0;
 			this.main.querySelectorAll<HTMLInputElement>("[data-fault]").forEach((e) => { if (e.checked) b |= Number(e.dataset.fault); });
@@ -428,21 +416,21 @@ export class WtSoftware {
 		const fcu = this.dev.backend.kind === "fcu";
 		const v = this.v;
 		this.main.innerHTML = `<h2>Waage & Simulation</h2>
-			${fcu ? `<section class="card"><h3>Signalquelle (Register 498)</h3><div class="row">
+			${fcu ? `<section class="box"><h3>Signalquelle (Register 498)</h3><div class="row">
 				<label><input type="radio" name="src" value="0" ${v.signalSource === 0 ? "checked" : ""}> Wägezelle A der FCU (HX711)</label>
 				<label><input type="radio" name="src" value="1" ${v.signalSource === 1 ? "checked" : ""}> Simulation (virtuelle Gewichte unten, über Register 452)</label></div>
-				<p class="hint">Mit der echten Wägezelle Gewichte real auflegen. In der Simulation rechnet diese Seite die Waage und schreibt den A/D-Wert 10× je Sekunde in die FCU.</p></section>` : ""}
-			${p ? `<section class="card"><h3>Auflegen</h3><div class="row wts">${WEIGHTS.map((w) => `<button data-w="${w.id}">${w.label}</button>`).join("")}
+				<p class="muted">Mit der echten Wägezelle Gewichte real auflegen. In der Simulation rechnet diese Seite die Waage und schreibt den A/D-Wert 10× je Sekunde in die FCU.</p></section>` : ""}
+			${p ? `<section class="box"><h3>Auflegen</h3><div class="row wts">${WEIGHTS.map((w) => `<button data-w="${w.id}">${w.label}</button>`).join("")}
 				<button data-w="platform">Plattform</button></div>
 				<label>Hand drückt zusätzlich <input type="range" id="extra" min="0" max="1500" step="1" value="${p.s.extraLoad}"> <b id="extrav"></b></label>
-				<p class="hint">Aufgelegt: <b id="placed"></b>. Tipp: Gewichte auch im 3D-Bild anklicken.</p></section>
-			<section class="card"><h3>Umgebung</h3>
+				<p class="muted">Aufgelegt: <b id="placed"></b>. Tipp: Gewichte auch im 3D-Bild anklicken.</p></section>
+			<section class="box"><h3>Umgebung</h3>
 				<label>Elektronisches Rauschen <input type="range" id="noise" min="0" max="2000" value="${p.s.noise}"> <b id="noisev"></b></label>
 				<label>Bodenschwingung <input type="range" id="vib" min="0" max="20" step="0.1" value="${p.s.vibration}"> <b id="vibv"></b></label>
 				<label>Nullpunktdrift <input type="range" id="drift" min="-2" max="2" step="0.05" value="${p.s.drift}"> <b id="driftv"></b></label>
 				<label><input type="checkbox" id="bypass" ${p.s.bypass ? "checked" : ""}> Kraftnebenschluss (Plattform streift ab 350 g am Rahmen)</label></section>
-			<section class="card"><h3>Wägezelle</h3><p>Typenschild: ${CELL_DATASHEET.capacity} g · ${de(CELL_DATASHEET.sensitivity, 1)} ± ${de(CELL_DATASHEET.tolerance, 1)} mV/V · Grenzlast ${CELL_DATASHEET.safeOverload} % · Bruchlast ${CELL_DATASHEET.ultimate} %</p>
-				<p class="hint" id="cellstate"></p>
+			<section class="box"><h3>Wägezelle</h3><p>Typenschild: ${CELL_DATASHEET.capacity} g · ${de(CELL_DATASHEET.sensitivity, 1)} ± ${de(CELL_DATASHEET.tolerance, 1)} mV/V · Grenzlast ${CELL_DATASHEET.safeOverload} % · Bruchlast ${CELL_DATASHEET.ultimate} %</p>
+				<p class="muted" id="cellstate"></p>
 				<div class="row btns"><button id="reveal">Wahre Werte zeigen (Lehrkraft)</button><button id="swap">Wägezelle tauschen</button>
 				${this.dev.backend.powerCycle ? `<button id="power">Aus- und einschalten</button><button id="factory">Werkseinstellung</button>` : ""}</div></section>` : `<p>Keine Simulation aktiv.</p>`}`;
 		this.main.querySelectorAll<HTMLInputElement>("[name=src]").forEach((el) => (el.onchange = () => void this.dev.backend.setSignalSource(Number(el.value)).then(() => this.render(true))));
@@ -488,13 +476,13 @@ export class WtSoftware {
 		const r = (fc: string, addr: string, tlb: string, name: string, val: string) => `<tr><td>${fc}</td><td>${addr}</td><td>${tlb}</td><td>${name}</td><td>${val}</td></tr>`;
 		const hex = (x: number) => "0x" + (x & 0xffff).toString(16).toUpperCase().padStart(4, "0");
 		this.main.innerHTML = `<h2>Register (Block 400–499)</h2>
-			<p class="hint">FCU-Adresse = 400 + (Registernummer des Vorbilds − 40001). Lesbare Werte sind Input-Register (FC04), schreibbare Holding-Register (FC03/06/16). Brutto/Netto sind Beträge, das Vorzeichen steht im Status (Bit 7/8). 32-Bit-Werte: High-Word zuerst.</p>
-			<div class="cols"><section class="card"><h3>Befehl senden</h3>
+			<p class="muted">FCU-Adresse = 400 + (Registernummer des Vorbilds − 40001). Lesbare Werte sind Input-Register (FC04), schreibbare Holding-Register (FC03/06/16). Brutto/Netto sind Beträge, das Vorzeichen steht im Status (Bit 7/8). 32-Bit-Werte: High-Word zuerst.</p>
+			<div class="grid2"><section class="box"><h3>Befehl senden</h3>
 				<label>Befehl (405) <input id="code" size="6" value="8"></label> <label>Austausch (450) <input id="ex" size="9" value="${v.exchange}"></label>
 				<button id="send" class="primary">Schreiben</button>
-				<p class="hint">7 Tarieren · 8 Nullstellen · 9 Tara löschen · 99 Speichern · 100 Nullpunkt kalibrieren · 101 Kalibrieren (Gewicht in 464) · 104 Kalibrierung verwerfen · 130 Tara-Vorgabe (472) · 6504 Kennwert lesen → 450 · 6503 Kennwert aus 450 schreiben</p>
+				<p class="muted">7 Tarieren · 8 Nullstellen · 9 Tara löschen · 99 Speichern · 100 Nullpunkt kalibrieren · 101 Kalibrieren (Gewicht in 464) · 104 Kalibrierung verwerfen · 130 Tara-Vorgabe (472) · 6504 Kennwert lesen → 450 · 6503 Kennwert aus 450 schreiben</p>
 				<p>Ergebnis (420): <b>${RESULT_TEXT[v.result] ?? v.result}</b> · Austausch (450): <b>${v.exchange}</b></p></section></div>
-			<table class="grid"><thead><tr><th>FC</th><th>Adresse</th><th>Vorbild</th><th>Bedeutung</th><th>Wert</th></tr></thead><tbody>
+			<table class="tbl"><thead><tr><th>FC</th><th>Adresse</th><th>Vorbild</th><th>Bedeutung</th><th>Wert</th></tr></thead><tbody>
 			${r("04", "400", "40001", "Firmware-Version", "100")}${r("04", "401", "40002", "Gerätetyp", "40")}
 			${r("03/06", "405", "40006", "Befehlsregister", "0")}
 			${r("04", "406", "40007", "Status SR1", `${hex(v.status)} (${v.status.toString(2).padStart(16, "0")})`)}

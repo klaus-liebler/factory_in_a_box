@@ -5,7 +5,7 @@
 // sehen so dasselbe Gerät, und eine SPS kann es parallel über dieselben Register führen.
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import "./fu20.css";
+import "../devsim.css";
 import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
 import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
@@ -166,21 +166,19 @@ export class Fu20App extends LitElement implements WorkspaceApp {
 	}
 
 	render() {
-		return html`<div class="fu20-app" data-view=${this.view}>
-			<header class="top">
-				<div class="title"><b>FU-20 Lehrumrichter</b> <span>Frequenzumrichter in der FCU: Gerät und Inbetriebnahme-Software</span></div>
-			</header>
-			<div class="panes">
-				<section id="device">
-					<div id="scene" class="fu20-scene"></div>
-					<div class="devbar">
-						<div id="hint">${this.hint}</div>
+		return html`<div class="devsim" data-view=${this.view}>
+			<header class="ds-head"><b>FU-20 Lehrumrichter</b> <span>Frequenzumrichter in der FCU: Gerät und Inbetriebnahme-Software</span></header>
+			<div class="ds-panes">
+				<section class="ds-device">
+					<div class="ds-scene fu20-scene"></div>
+					<div class="ds-devbar">
+						<div class="ds-hint">${this.hint}</div>
 					</div>
-					<div class="keys">Tastatur: ▲▼ Pfeile · OK = Enter · M = M/Esc · EIN = I · AUS = O/Leertaste · M+OK = HAND/JOG/AUTO · ▲+▼ = Drehrichtung</div>
+					<div class="ds-keys">Tastatur: ▲▼ Pfeile · OK = Enter · M = M/Esc · EIN = I · AUS = O/Leertaste · M+OK = HAND/JOG/AUTO · ▲+▼ = Drehrichtung</div>
 				</section>
-				<section id="software" class="fu20-software"></section>
+				<section class="ds-sw fu20-software"></section>
 			</div>
-			<footer class="foot">Didaktisches Modell, gerechnet in der FCU-Firmware. Bedienkonzept, Menülogik und Parameternummern angelehnt an einen Kompaktumrichter der Reihe SINAMICS V20 (Bedienfeld, Inbetriebnahme-Software). Kein Originalprodukt, keine Herstellergrafiken; Werte und Verhalten vereinfacht.</footer>
+			<footer class="ds-foot">Didaktisches Modell, gerechnet in der FCU-Firmware. Bedienkonzept, Menülogik und Parameternummern angelehnt an einen Kompaktumrichter der Reihe SINAMICS V20 (Bedienfeld, Inbetriebnahme-Software). Kein Originalprodukt, keine Herstellergrafiken; Werte und Verhalten vereinfacht.</footer>
 		</div>`;
 	}
 

@@ -1,0 +1,149 @@
+/* Shared frame and "engineering software" look of the device simulators (FU-20, IO-Link sensor):
+   device pane (3D scene, hint bar, key help) beside the configuration software (top bar, navigation, pages).
+   Markup: .devsim[data-view=beide|geraet|software] > .ds-head? .ds-panes(.ds-device, .ds-sw) .ds-foot */
+fu20-app,iolink-sensor-app{display:block;height:100%}
+fu20-app[hidden],iolink-sensor-app[hidden]{display:none}
+.devsim{display:flex;flex-direction:column;height:100%;position:relative;font:14px/1.4 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:#1d2329;background:#eef1f4}
+.devsim *{box-sizing:border-box}
+.devsim .ds-head{display:flex;align-items:center;gap:16px;padding:8px 14px;background:#1d2329;color:#e9edf1}
+.devsim .ds-head b{font-size:16px}
+.devsim .ds-head span{opacity:.7;margin-left:8px}
+.devsim .ds-panes{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:minmax(0,1fr)}
+.devsim[data-view=geraet] .ds-panes,.devsim[data-view=software] .ds-panes{grid-template-columns:minmax(0,1fr)}
+.devsim[data-view=geraet] .ds-sw,.devsim[data-view=software] .ds-device{display:none}
+.devsim .ds-device{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid #cfd6dd;position:relative}
+.devsim .ds-scene{flex:1;min-height:0;position:relative;outline:none}
+.devsim .ds-scene canvas{display:block;touch-action:none}
+.devsim .ds-devbar{display:flex;gap:10px;align-items:center;padding:6px 10px;background:#fff;border-top:1px solid #dde3e8}
+.devsim .ds-hint{flex:1;font-size:13px;color:#33404c;min-height:2.6em}
+.devsim .ds-keys{font-size:11.5px;color:#66717c;padding:3px 10px 6px;background:#fff}
+.devsim .ds-sw{display:flex;flex-direction:column;min-width:0;min-height:0;background:#f7f9fb}
+.devsim .ds-foot{font-size:11.5px;color:#5d6873;padding:5px 14px;background:#e3e8ed;border-top:1px solid #d2d9df}
+@media (max-width:1100px){.devsim .ds-panes{grid-template-columns:minmax(0,1fr);grid-template-rows:none;overflow:auto}.devsim .ds-device{min-height:55vh;border-right:none}.devsim .cols2{grid-template-columns:1fr}}
+.devsim .toast{position:absolute;right:18px;bottom:44px;background:#1d2329;color:#fff;padding:10px 14px;border-radius:8px;max-width:420px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:9}
+.devsim button{font:inherit;cursor:pointer;border:1px solid #c3cad2;background:#fff;border-radius:6px;padding:5px 11px;color:#1d2329}
+.devsim button:hover{background:#f3f6f9}
+.devsim button.active{background:#1d2329;color:#fff;border-color:#1d2329}
+.devsim button.primary{background:#1f6feb;color:#fff;border-color:#1f6feb}
+.devsim button.stop{background:#d8343b;color:#fff;border-color:#d8343b}
+.devsim button:disabled{opacity:.45;cursor:default}
+.devsim input,.devsim select{font:inherit;padding:4px 6px;border:1px solid #c3cad2;border-radius:5px;background:#fff}
+.devsim code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace}
+.devsim .sw{background:#f7f9fb}
+.devsim .sw-top{display:flex;align-items:center;gap:16px;padding:8px 14px;background:#fff;border-bottom:1px solid #dde3e8;flex-wrap:wrap}
+.devsim .sw-brand b{font-size:15px;color:#0b5394}
+.devsim .sw-brand span{display:block;font-size:11px;color:#66717c}
+.devsim .sw-conn{font-size:12px;color:#33404c}
+.devsim .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#aaa}
+.devsim .dot.on{background:#2f9e55}
+.devsim .sw-live{display:flex;gap:16px;align-items:center;margin-left:auto}
+.devsim .sw-live small{color:#66717c}
+.devsim .sw-quick{display:flex;gap:4px}
+.devsim .pill{display:inline-block;padding:2px 10px;border-radius:20px;background:#e3e8ed;font-weight:600;font-size:12.5px}
+.devsim .pill.run{background:#d5f0de;color:#1c6b38}
+.devsim .pill.warn{background:#fff0c8;color:#8a5a00}
+.devsim .pill.err{background:#fbd7d9;color:#9b1c22}
+.devsim .sw-body{flex:1;display:flex;min-height:0}
+.devsim .sw-nav{width:176px;padding:10px 8px;background:#fff;border-right:1px solid #dde3e8;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.devsim .sw-nav button{border:none;text-align:left;padding:8px 10px;border-radius:6px;background:transparent}
+.devsim .sw-nav button .ic{display:inline-block;width:22px;color:#0b5394}
+.devsim .sw-nav button.active{background:#e6eefb;color:#0b5394;font-weight:600}
+.devsim .sw-main{flex:1;overflow:auto;padding:14px 18px 30px}
+.devsim .sw-main h2{margin:0 0 10px;font-size:19px}
+.devsim .sw-main h3{margin:0 0 8px;font-size:14.5px;color:#0b5394}
+.devsim .muted{color:#66717c;font-size:12.5px}
+.devsim .box{background:#fff;border:1px solid #dde3e8;border-radius:8px;padding:12px 14px}
+.devsim .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.devsim .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.devsim .card{background:#fff;border:1px solid #dde3e8;border-radius:8px;padding:9px 12px}
+.devsim .card .lbl{font-size:11.5px;color:#66717c}
+.devsim .card .val b{font-size:22px;font-variant-numeric:tabular-nums}
+.devsim .card .bar{height:4px;background:#eef1f4;border-radius:2px;margin-top:4px;overflow:hidden}
+.devsim .card .bar i{display:block;height:100%;background:#1f6feb;width:0;transition:width .1s}
+.devsim table.kv{width:100%;border-collapse:collapse}
+.devsim table.kv td{padding:4px 2px;border-bottom:1px solid #eef1f4}
+.devsim table.kv td:first-child{color:#66717c;width:52%}
+.devsim .tbl{width:100%;border-collapse:collapse;font-size:13px}
+.devsim .tbl th{text-align:left;font-weight:600;color:#4a5560;border-bottom:2px solid #dde3e8;padding:5px 6px;position:sticky;top:0;background:#fff}
+.devsim .tbl td{border-bottom:1px solid #eef1f4;padding:5px 6px;vertical-align:top}
+.devsim .tbl.params .desc{font-size:11.5px;color:#7a858f}
+.devsim .tbl.params input{width:110px;text-align:right}
+.devsim .tbl.params select{max-width:220px}
+.devsim .tbl.params .range{font-size:11px;color:#8a949e;margin-top:2px}
+.devsim .tbl.params i.u{font-style:normal;color:#66717c}
+.devsim .tbl.params td:nth-child(3){white-space:nowrap}
+.devsim .tbl.params tr.ro td{background:#fafbfc}
+.devsim .tbl.params .chg{color:#1f6feb}
+.devsim .tbl.bits td.on{color:#1c6b38;font-weight:700}
+.devsim .tag{display:inline-block;font-size:10px;background:#fff0c8;color:#8a5a00;border-radius:3px;padding:0 4px}
+.devsim .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px}
+.devsim .toolbar input[type=search]{width:260px}
+.devsim .ptree{display:flex;gap:12px;align-items:flex-start}
+.devsim .tree{width:220px;display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid #dde3e8;border-radius:8px;padding:6px}
+.devsim .tree button{border:none;text-align:left;background:transparent;display:flex;justify-content:space-between}
+.devsim .tree button.active{background:#e6eefb;color:#0b5394;font-weight:600}
+.devsim .tree small{color:#8a949e}
+.devsim .ptable{flex:1;background:#fff;border:1px solid #dde3e8;border-radius:8px;padding:4px 8px;overflow:auto}
+.devsim input.bad,.devsim select.bad{border-color:#d8343b;background:#fde8e9}
+.devsim input.okflash,.devsim select.okflash{border-color:#2f9e55;background:#e3f6e9}
+.devsim .msgs .msg{border-left:4px solid #e5a50a;background:#fffaf0;padding:6px 10px;margin-bottom:6px;border-radius:4px}
+.devsim .msgs .msg.err{border-color:#d8343b;background:#fff3f3}
+.devsim .msgs .msg p{margin:3px 0;font-size:12.5px}
+.devsim .events{font-size:12.5px;max-height:180px;overflow:auto}
+.devsim .events.long{max-height:420px}
+.devsim .events div{padding:2px 0;border-bottom:1px dotted #e3e8ed}
+.devsim .events time{color:#8a949e;margin-right:6px;font-variant-numeric:tabular-nums}
+.devsim .events .warn{color:#8a5a00}
+.devsim .events .err{color:#9b1c22;font-weight:600}
+.devsim .steps{display:flex;list-style:none;padding:0;margin:0 0 12px;gap:4px;flex-wrap:wrap}
+.devsim .steps li{padding:6px 12px;background:#fff;border:1px solid #dde3e8;border-radius:20px;cursor:pointer;font-size:12.5px}
+.devsim .steps li.cur{background:#1f6feb;color:#fff;border-color:#1f6feb}
+.devsim .steps li.done{background:#e3f6e9;border-color:#b9e2c6}
+.devsim .wiz .fld{display:block;margin-bottom:10px}
+.devsim .fld>span{display:block;font-weight:600;font-size:12.5px;margin-bottom:3px}
+.devsim .fld em{display:block;font-style:normal;font-size:11.5px;color:#7a858f;margin-top:2px}
+.devsim .fld input,.devsim .fld select{width:100%}
+.devsim .inp{display:flex;align-items:center;gap:6px}
+.devsim .inp i{font-style:normal;color:#66717c;min-width:36px}
+.devsim .calc{background:#f3f7fd;border-radius:6px;padding:8px 12px;margin-top:8px}
+.devsim .calc h4{margin:0 0 4px}
+.devsim .warn{color:#8a5a00}
+.devsim .hint{background:#f3f7fd;padding:8px 10px;border-radius:6px}
+.devsim .macros{display:grid;gap:6px}
+.devsim .macro{display:grid;grid-template-columns:24px 70px 1fr;gap:2px 8px;align-items:center;border:1px solid #dde3e8;border-radius:6px;padding:8px}
+.devsim .macro.sel{border-color:#1f6feb;background:#f3f7fd}
+.devsim .macro small{grid-column:3;color:#7a858f;font-family:Consolas,monospace;font-size:11.5px}
+.devsim .wiznav{display:flex;justify-content:space-between;margin-top:12px}
+.devsim .rampPrev,.devsim canvas.map{width:100%;max-width:640px;background:#fff;border:1px solid #e3e8ed;border-radius:6px;margin-top:6px}
+.devsim canvas.trend{width:100%;height:calc(100vh - 290px);min-height:260px;border:1px solid #dde3e8;border-radius:8px;background:#fff}
+.devsim .switch{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
+.devsim .switch input{display:none}
+.devsim .switch span{width:38px;height:21px;background:#c3cad2;border-radius:12px;position:relative;transition:.15s;flex:none}
+.devsim .switch span::after{content:"";position:absolute;left:2px;top:2px;width:17px;height:17px;background:#fff;border-radius:50%;transition:.15s}
+.devsim .switch input:checked+span{background:#2f9e55}
+.devsim .switch input:checked+span::after{left:19px}
+.devsim .switch.big{font-weight:600}
+.devsim .switch small{color:#66717c}
+.devsim .ctl.disabled{opacity:.45;pointer-events:none}
+.devsim .sp{margin:8px 0}
+.devsim .sp label{display:block;font-size:12.5px}
+.devsim .sp input[type=range]{width:100%}
+.devsim .btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.devsim .dis{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.devsim .outs{display:flex;gap:16px;font-size:12.5px;margin-top:6px;flex-wrap:wrap}
+.devsim .stw{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:12.5px;margin-bottom:6px}
+.devsim .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.devsim .filebtn{border:1px solid #c3cad2;border-radius:6px;padding:5px 11px;cursor:pointer;background:#fff}
+.devsim details{margin-top:8px}
+.devsim details li{margin-bottom:4px}
+.devsim .toast.err{background:#9b1c22}
+.devsim .toast.warn{background:#8a5a00}
+.devsim .toast.ok{background:#1c6b38}
+.devsim button.go{background:#2f9e55;color:#fff;border-color:#2f9e55}
+.devsim .sw-nav button{position:relative}
+.devsim .badge{font-style:normal;position:absolute;right:8px;top:8px;font-size:11px;background:#e5a50a;color:#fff;border-radius:9px;padding:0 6px;display:none}
+.devsim .badge.on{display:inline-block}
+.devsim .dot.err{background:#d8343b}
+.devsim .okc{color:#1c6b38}
+.devsim tr.err td{color:#9b1c22}
+.devsim tr.warnrow td{color:#8a5a00}

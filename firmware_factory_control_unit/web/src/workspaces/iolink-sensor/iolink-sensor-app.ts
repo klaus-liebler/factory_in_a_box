@@ -7,6 +7,8 @@
 // mailbox in the registers), as through a real master. docs/iolink-sensor.md
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
+import "../devsim.css";
+import { de, download, toast } from "../devsim.ts";
 import "./iolink-sensor.css";
 import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
 import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
@@ -45,7 +47,7 @@ const PAGES: [Page, string, string][] = [
 	["backup", "Sichern", "⤓"],
 ];
 const DEVSTATUS_CLASS: Record<number, string> = { 0: "run", 1: "warn", 2: "warn", 3: "warn", 4: "err" };
-const nf = (v: number, d = 2) => v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (v: number, d = 2) => de(v, d);
 const tm = (d: Date) => d.toLocaleTimeString("de-DE");
 const IDENT_KEYS = ["vendorName", "vendorText", "productName", "productId", "productText", "serial", "hwVersion", "fwVersion"];
 const TAG_KEYS = ["appTag", "funcTag", "locTag"];
@@ -54,7 +56,7 @@ interface RowState {
 	ok: boolean;
 	text: string;
 }
-type Toast = { text: string; kind: "info" | "ok" | "warn" | "err" } | null;
+type ToastKind = "info" | "ok" | "warn" | "err";
 
 @customElement("iolink-sensor-app")
 export class IolinkSensorApp extends LitElement implements WorkspaceApp {
@@ -65,7 +67,6 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 	@state() private offline: Record<string, Value> = {};
 	@state() private dirty = new Set<string>();
 	@state() private rowState: Record<string, RowState> = {};
-	@state() private toast: Toast = null;
 	@state() private ident: Record<string, string> = {};
 	@state() private isduResult: TemplateResult | null = null;
 	@state() private layout: "beide" | "geraet" | "software" = "beide";
@@ -74,9 +75,8 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 	private readonly trend = new Trend(150);
 	private readonly poller = new Poller(this, () => this.poll(), POLL_MS);
 	private view: Iol3DHandles | null = null;
-	private toastTimer: ReturnType<typeof setTimeout> | null = null;
 	private loadedOnce = false;
-	@query(".iol-scene") private sceneEl?: HTMLElement;
+	@query(".ds-scene") private sceneEl?: HTMLElement;
 	@query("canvas.trend") private trendCv?: HTMLCanvasElement;
 	@query("[data-ref=isdu-idx]") private isduIdx?: HTMLInputElement;
 	@query("[data-ref=isdu-sub]") private isduSub?: HTMLInputElement;
@@ -162,10 +162,9 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 		}
 	}
 
-	private say(text: string, kind: NonNullable<Toast>["kind"] = "info"): void {
-		this.toast = { text, kind };
-		if (this.toastTimer) clearTimeout(this.toastTimer);
-		this.toastTimer = setTimeout(() => (this.toast = null), 4000);
+	private say(text: string, kind: ToastKind = "info"): void {
+		const root = this.querySelector<HTMLElement>(".devsim");
+		if (root) toast(root, text, kind);
 	}
 
 	private async cmd(code: number): Promise<IsduResult> {
@@ -254,7 +253,7 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 		await this.poll().catch(() => undefined);
 		this.say(text);
 	}
-	private async portAction(a: 1 | 2 | 3 | 4, text: string, kind: NonNullable<Toast>["kind"] = "info"): Promise<void> {
+	private async portAction(a: 1 | 2 | 3 | 4, text: string, kind: ToastKind = "info"): Promise<void> {
 		await this.device.portAction(a);
 		await this.poll().catch(() => undefined);
 		this.say(text, kind);
@@ -263,14 +262,15 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 	// ================================================================ render
 	render() {
 		const s = this.s;
-		return html`<div class="iol" data-view=${this.layout}>
-			<section class="iol-device">
-				<div class="iol-scene" tabindex="0"></div>
+		return html`<div class="devsim iol" data-view=${this.layout}>
+			<div class="ds-panes">
+			<section class="ds-device">
+				<div class="ds-scene" tabindex="0"></div>
 				${this.renderScenePanel()}
-				<div class="iol-devbar"><div class="iol-hint">${this.hint()}</div></div>
-				<div class="iol-keys">Maus: ziehen = drehen, rechts/Umschalt = verschieben, Rad = Zoom · Teach-Taste und Drehschalter anklicken · Tastatur: T halten = Teach-Taste, K = Drehschalter</div>
+				<div class="ds-devbar"><div class="ds-hint">${this.hint()}</div></div>
+				<div class="ds-keys">Maus: ziehen = drehen, rechts/Umschalt = verschieben, Rad = Zoom · Teach-Taste und Drehschalter anklicken · Tastatur: T halten = Teach-Taste, K = Drehschalter</div>
 			</section>
-			<section class="iol-sw">
+			<section class="ds-sw">
 				<div class="sw-top">
 					<div class="sw-brand"><b>IOL-Konfigurator</b><span>IO-Link-Parametriersoftware (Lehrversion)</span></div>
 					<div class="sw-conn"><span class="dot ${s?.pdValid ? "on" : s && (s.port.state === "error" || s.port.state === "nodevice") ? "err" : ""}"></span>
@@ -287,8 +287,8 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 					<main class="sw-main">${this.renderPage()}</main>
 				</div>
 			</section>
-			${this.toast ? html`<div class="toast ${this.toast.kind}">${this.toast.text}</div>` : nothing}
-			<footer class="iol-foot">Didaktisches Modell, simuliert in der FCU-Firmware. Bauform und Bedienkonzept (Teach-Taste, LED-Leiste zur Ausrichtung, Drehschalter L/D/M) angelehnt an Reflexions-Lichtschranken der Reihe SICK W16; Parameterstruktur nach dem IO-Link Smart Sensor Profile. Kein Originalprodukt, keine Herstellergrafiken; Werte und Verhalten vereinfacht.</footer>
+			</div>
+			<footer class="ds-foot">Didaktisches Modell, simuliert in der FCU-Firmware. Bauform und Bedienkonzept (Teach-Taste, LED-Leiste zur Ausrichtung, Drehschalter L/D/M) angelehnt an Reflexions-Lichtschranken der Reihe SICK W16; Parameterstruktur nach dem IO-Link Smart Sensor Profile. Kein Originalprodukt, keine Herstellergrafiken; Werte und Verhalten vereinfacht.</footer>
 		</div>`;
 	}
 
@@ -624,16 +624,8 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 		const xml = ioddXml(did);
 		return html`<div><h2>IODD – Gerätebeschreibung</h2>
 			<p class="muted">Die IODD (IO Device Description) ist eine XML-Datei des Herstellers. Aus ihr baut jede IO-Link-Software Menüs, Wertebereiche und Prozessdaten-Aufbau – ohne gerätespezifische Programmierung. Hier eine vereinfachte, didaktische IODD des Lehrmodells.</p>
-			<div class="row"><button @click=${() => this.download("RL16-IOL-IODD-Lehrmodell.xml", xml, "application/xml")}>IODD herunterladen (.xml)</button><span class="muted">Vendor-ID ${hex(VENDOR_ID)} · Device-ID ${hex(did, 6)} · ${Object.keys(EVENTS).length} Ereignisse</span></div>
+			<div class="row"><button @click=${() => download("RL16-IOL-IODD-Lehrmodell.xml", xml, "application/xml")}>IODD herunterladen (.xml)</button><span class="muted">Vendor-ID ${hex(VENDOR_ID)} · Device-ID ${hex(did, 6)} · ${Object.keys(EVENTS).length} Ereignisse</span></div>
 			<pre class="xml">${xml}</pre></div>`;
-	}
-
-	private download(name: string, text: string, type: string): void {
-		const a = document.createElement("a");
-		a.href = URL.createObjectURL(new Blob([text], { type }));
-		a.download = name;
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 	}
 
 	// ---- backup
@@ -641,7 +633,7 @@ export class IolinkSensorApp extends LitElement implements WorkspaceApp {
 		const { values, errors } = await this.device.readParams();
 		if (errors.length) this.say(`Nicht alle gelesen: ${errors.join("; ")}`, "warn");
 		const json = JSON.stringify({ geraet: "RL-16 IOL", seriennummer: this.ident.serial ?? "", datum: new Date().toISOString(), parameter: values }, null, 2);
-		this.download(`RL16-IOL-${this.ident.serial || "parameter"}.json`, json, "application/json");
+		download(`RL16-IOL-${this.ident.serial || "parameter"}.json`, json, "application/json");
 	}
 	private async importParams(file: File): Promise<void> {
 		try {

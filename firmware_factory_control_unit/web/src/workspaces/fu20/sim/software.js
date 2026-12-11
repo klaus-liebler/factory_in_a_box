@@ -5,10 +5,9 @@
 
 import { PARAMS, PARAM_BY_ID, GROUPS, CONN_MACROS, APP_MACROS, FAULTS, WARNINGS, SETUP_MOTOR } from './params.js';
 import { fmt } from './drive-base.js';
+import { h, esc, de, toast, download } from '../../devsim.ts';
 
-const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const nf = (v, d = 2) => Number(v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (v, d = 2) => de(Number(v), d);
 
 const PAGES = [
   ['home', 'Übersicht', '◉'],
@@ -72,11 +71,7 @@ export class Software {
     else this.d.bopStop(false);
   }
 
-  toast(text, kind = 'info') {
-    const t = h(`<div class="toast ${kind}">${esc(text)}</div>`);
-    this.root.append(t);
-    setTimeout(() => t.remove(), 3500);
-  }
+  toast(text, kind = 'info') { toast(this.root, text, kind); }
 
   show(page) {
     this.page = page;
@@ -517,12 +512,4 @@ export class Software {
     if (s.switchOnInhibit && !s.fault) out.push(`<div class="msg warn"><b>Einschaltsperre</b>${long ? '<p>EIN-Befehl (Klemme/Feldbus) erst wegnehmen und neu geben.</p>' : ''}</div>`);
     return out.join('') || '<p class="muted">Keine Störungen oder Warnungen.</p>';
   }
-}
-
-export function download(name, text, type) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

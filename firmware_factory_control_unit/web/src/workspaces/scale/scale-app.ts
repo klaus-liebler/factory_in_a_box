@@ -5,6 +5,7 @@
 // the device refuses the writes (core/direct-operation.ts) and the bar says so.
 import { LitElement, html } from "lit";
 import { customElement, query } from "lit/decorators.js";
+import "../devsim.css";
 import "./wt.css";
 import { Poller } from "../../core/poller.ts";
 import { DirectOperation } from "../../core/direct-operation.ts";

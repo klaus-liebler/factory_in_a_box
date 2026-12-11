@@ -144,12 +144,18 @@ const Server::WebSocketHandler ws_handler{nullptr, &web::on_opened, &web::on_mes
 // ---- Modbus TCP, OPC UA ------------------------------------------------------------------------
 rn::ModbusTcpServer<Stack, 2> modbus_tcp{stack, registers};
 
-OPCUA_RODATA constexpr auto ua_nodes = ua::JoinNodes(ua::kBaseNodes, register_map::opcua::nodes);
+// The generated nodes and references are checked as full entries at compile time; flash holds
+// them compact (address_space.hpp): the namespace-0 skeleton as Node entries, the generated nodes
+// as CompactAppNode (40 instead of 184 bytes), the references by node index (8 instead of 100).
+constexpr auto ua_all_nodes = ua::JoinNodes(ua::kBaseNodes, register_map::opcua::nodes);
 constexpr auto ua_references = ua::JoinReferences(ua::kBaseReferences, register_map::opcua::references);
-static_assert(ua::AllTypedNodesHaveDataType(ua_nodes));
-static_assert(ua::AllDataTypesResolve(ua_nodes));
-static_assert(ua::AllReferencesResolve(ua_nodes, ua_references));
-constexpr ua::AddressSpace ua_space(ua_nodes, ua_references);
+static_assert(ua::AllTypedNodesHaveDataType(ua_all_nodes));
+static_assert(ua::AllDataTypesResolve(ua_all_nodes));
+static_assert(ua::AllReferencesResolve(ua_all_nodes, ua_references));
+OPCUA_RODATA constexpr auto ua_base_nodes = ua::kBaseNodes;
+OPCUA_RODATA constexpr auto ua_app_nodes = ua::CompactNodes(register_map::opcua::nodes);
+constexpr auto ua_indexed_references = ua::IndexReferences(ua_base_nodes, ua_references, nullptr, ua_app_nodes);
+constexpr ua::AddressSpace ua_space(ua_base_nodes, ua_indexed_references, nullptr, ua_app_nodes);
 
 constexpr auto opcua_endpoint = [] {
     std::array<char, 64> url{};

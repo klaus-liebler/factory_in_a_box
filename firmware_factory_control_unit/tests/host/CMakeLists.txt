@@ -46,6 +46,7 @@ add_executable(fcu_host_tests
     iolink_sensor_test.cpp  # src/features/iolink_sensor/model.cpp: the device model without registers
     block_detection_test.cpp  # src/features/block_detection/model.hpp, header only
     device_presence_test.cpp  # src/device_presence.hpp, header only
+    phy_tdr_test.cpp  # src/phy_tdr.hpp, header only
     sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp
     ${FCU_DIR}/src/features/iolink_sensor/model.cpp

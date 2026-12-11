@@ -14,6 +14,7 @@
 #include "device_ids.hh"
 #include "firmware_constants.hh"
 #include "mqtt.hpp"
+#include "phy_tdr.hpp"
 #include "pins.hpp"
 #include "register_map_bacnet.hpp"
 #include "register_map_opcua.hpp"
@@ -490,12 +491,15 @@ PhyDiagnostics phy_diagnostics() noexcept {
     if (!d.read_ok) {
         return d;
     }
+    d.clr = ethernet.phy_read(clr);  // the cable length class: valid with a link only
+    if (!tdr_allowed(ethernet.phy_read(bsr))) {  // the second read: the link now (BSR latches low)
+        return d;                                // the test would drop the running link (phy_tdr.hpp)
+    }
     ethernet.phy_write(tcsr, tcsr_tdr_enable);
     const std::uint32_t start = board::CycleCounter::now();
     while (board::CycleCounter::now() - start < board::sysclk_hz / 500) {  // 2 ms for the reflection measurement
     }
     d.tcsr = ethernet.phy_read(tcsr);
-    d.clr = ethernet.phy_read(clr);
     d.tdr_available = true;
     return d;
 }

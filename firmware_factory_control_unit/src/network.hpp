@@ -67,7 +67,8 @@ struct Status {
 /// Snapshot for the I/O thread (registers, health bits).
 [[nodiscard]] Status status() noexcept;
 
-/// LAN8742 registers for the system page; the TDR cable test runs on every call (about 2 ms).
+/// LAN8742 registers for the system page; the TDR cable test (about 2 ms) only without a link, it would
+/// drop a running one (phy_tdr.hpp).
 /// Network thread only (WebSocket handlers).
 struct PhyDiagnostics {
     bool read_ok = false, tdr_available = false;

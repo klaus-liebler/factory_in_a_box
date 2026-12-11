@@ -66,17 +66,31 @@ export function makeBox(sx: number, sy: number, sz: number): Mesh {
   return { positions: new Float32Array(positions), indices: new Uint16Array(indices) }
 }
 
+/** A box given by center and size, turned by `yaw` (rad, about Z; default 0: axis-aligned). */
+export interface BoxSpec {
+  center: readonly number[]
+  size: readonly number[]
+  yaw?: number
+}
+
 /**
- * Several axis-aligned boxes (given by center and size) merged into ONE mesh - one draw call for a whole
- * frame of Item profiles (see FACTORY_BOX_PARTS in factory-data.ts) instead of one part per profile.
+ * Several boxes merged into ONE mesh - one draw call for a whole frame of Item profiles or a factory part built
+ * from boxes (see FACTORY_BOX_PARTS in factory-data.ts) instead of one part per box.
  */
-export function makeBoxes(boxes: readonly { center: readonly number[]; size: readonly number[] }[]): Mesh {
+export function makeBoxes(boxes: readonly BoxSpec[]): Mesh {
   const positions = new Float32Array(boxes.length * 24 * 3)
   const indices = new Uint16Array(boxes.length * 36)
   boxes.forEach((b, i) => {
     const box = makeBox(b.size[0], b.size[1], b.size[2])
-    for (let v = 0; v < 24; v++)
-      for (let j = 0; j < 3; j++) positions[(i * 24 + v) * 3 + j] = box.positions[v * 3 + j] + b.center[j]
+    const c = Math.cos(b.yaw ?? 0)
+    const s = Math.sin(b.yaw ?? 0)
+    for (let v = 0; v < 24; v++) {
+      const [x, y, z] = [box.positions[v * 3], box.positions[v * 3 + 1], box.positions[v * 3 + 2]]
+      const o = (i * 24 + v) * 3
+      positions[o] = c * x - s * y + b.center[0]
+      positions[o + 1] = s * x + c * y + b.center[1]
+      positions[o + 2] = z + b.center[2]
+    }
     for (let k = 0; k < 36; k++) indices[i * 36 + k] = box.indices[k] + i * 24
   })
   return { positions, indices }

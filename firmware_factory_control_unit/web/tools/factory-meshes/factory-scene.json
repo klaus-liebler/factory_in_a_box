@@ -6,7 +6,9 @@
     "robotBase.posMm: Auflageflaeche des untersten Servos (Fusion-Messung). yawDeg: Drehung der Roboter-Basis um",
     "Fusion-Z; 0 = Basis 0 Grad zeigt in Fusion +X (Richtung Separator, durch dessen Lage bestaetigt).",
     "Nur Vielfache von 90 Grad sind erlaubt, weil die Gestell-Quader achsparallel bleiben muessen.",
-    "Teile: mode 'mesh' = dezimiertes Mesh mit triangleBudget; mode 'profiles' = Item-Profile als Quader",
+    "Teile: mode 'mesh' = dezimiertes Mesh mit triangleBudget; mode 'profiles' = Item-Profile als Quader;",
+    "mode 'boxes' = aus Quadern zusammengesetzt (voxelMm Rastermass, hoechstens maxBoxes Quader): kostet im Firmware-Flash",
+    "nur wenige hundert Byte statt 2-15 KB fuer ein Mesh. 'mesh' nur noch fuer Teile, die sich nicht aus Quadern bauen lassen.",
     "(Kollisionsmodell-tauglich). enabled=false laesst ein Teil komplett weg.",
     "collision: Kollisionsboxen (AABB im Roboter-Frame) je Teil. maxBoxes begrenzt die Anzahl (Zellen von cellMm werden zusammengefasst, bis die Anzahl passt, mit moeglichst wenig zusaetzlichem Leerraum). softZonesMm: Bereiche (Fusion-mm), in denen der Saugnapf gewollt aufsetzt - Geometrie darin wird zu eigenen Boxen mit soft=true (nur verlangsamen, nie Stopp). itemGestell nutzt die Profil-Quader direkt."
   ],
@@ -29,8 +31,24 @@
     {
       "name": "sortierMechanismus",
       "file": "SortierMechanismus.stl",
-      "mode": "mesh",
-      "triangleBudget": 3500,
+      "mode": "boxes",
+      "voxelMm": 3,
+      "maxBoxes": 80,
+      "bars": [
+        {
+          "_comment": "schraege Fuehrungsleisten (aus dem STL gemessen: 3,4 x 11 mm)",
+          "fromMm": [201.4, 161.7, 455.5],
+          "toMm": [538.8, 104.2, 455.5],
+          "widthMm": 3.4,
+          "heightMm": 11
+        },
+        {
+          "fromMm": [202.2, 0.5, 454.5],
+          "toMm": [538.8, 63.2, 454.5],
+          "widthMm": 3.4,
+          "heightMm": 11
+        }
+      ],
       "color": [112, 128, 150],
       "material": {
         "metallic": 0.1,
@@ -45,8 +63,9 @@
     {
       "name": "universalBridge",
       "file": "UniversalBridge2.stl",
-      "mode": "mesh",
-      "triangleBudget": 2000,
+      "mode": "boxes",
+      "voxelMm": 3,
+      "maxBoxes": 80,
       "color": [150, 140, 118],
       "material": {
         "metallic": 0.05,
@@ -61,8 +80,9 @@
     {
       "name": "fahrstuhl",
       "file": "Fahrstuhl.stl",
-      "mode": "mesh",
-      "triangleBudget": 3500,
+      "mode": "boxes",
+      "voxelMm": 3,
+      "maxBoxes": 80,
       "color": [118, 140, 120],
       "material": {
         "metallic": 0.1,
@@ -77,8 +97,9 @@
     {
       "name": "conveyor",
       "file": "ChineseConveyor552mm.stl",
-      "mode": "mesh",
-      "triangleBudget": 500,
+      "mode": "boxes",
+      "voxelMm": 3,
+      "maxBoxes": 40,
       "color": [96, 102, 108],
       "material": {
         "metallic": 0.05,
@@ -100,8 +121,9 @@
     {
       "name": "doppelzylinder",
       "file": "Doppelzylinder 10x60.stl",
-      "mode": "mesh",
-      "triangleBudget": 2000,
+      "mode": "boxes",
+      "voxelMm": 3,
+      "maxBoxes": 40,
       "color": [168, 170, 176],
       "material": {
         "metallic": 0.6,
@@ -139,8 +161,9 @@
     {
       "name": "ventilhalter",
       "file": "RegelungsVentilhalter.stl",
-      "mode": "mesh",
-      "triangleBudget": 400,
+      "mode": "boxes",
+      "voxelMm": 3,
+      "maxBoxes": 40,
       "color": [150, 112, 112],
       "material": {
         "metallic": 0,
@@ -155,8 +178,9 @@
     {
       "name": "roarmPlatte",
       "file": "VerbindungsplatteROArm.stl",
-      "mode": "mesh",
-      "triangleBudget": 600,
+      "mode": "boxes",
+      "voxelMm": 3,
+      "maxBoxes": 40,
       "color": [176, 180, 186],
       "material": {
         "metallic": 0.5,

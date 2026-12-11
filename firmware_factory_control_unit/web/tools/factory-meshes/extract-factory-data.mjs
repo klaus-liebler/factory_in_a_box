@@ -363,6 +363,171 @@ function profileBoxes(tri) {
   return { boxes: kept, solidCm3: (solid * R ** 3) / 1000, uncoveredCm3: (uncovered * R ** 3) / 1000 }
 }
 
+// --- parts built from boxes (mode "boxes") ----------------------------------------------------------------------
+// Instead of a mesh, the web app gets a few axis-aligned boxes per part and builds the geometry from them at run
+// time (makeBoxes): a part costs a few hundred bytes of firmware flash instead of 2-15 KB for its mesh. The solid
+// is voxelized (voxelMm cells; a cell is solid if a ray along any axis through it runs at least 30 % of the cell
+// inside the STL - thin plates count too), then boxes are taken greedily: from evenly spread seeds among the cells
+// not yet covered, each grown in all six directions while the new slab is solid; the box covering the most
+// uncovered cells wins. Stops at maxBoxes or when 98.5 % of the solid is covered. Slanted thin parts (guide strips)
+// do not fill the cells: factory-scene.json gives them as bars (start and end point, width, height), each one box
+// turned about Z.
+const SOLID_FRACTION = 0.3
+const BOX_COVERAGE = 0.985
+const BOX_SEEDS = 80
+
+function voxelize(tri, r) {
+  const lo = [0, 1, 2].map((j) => Infinity)
+  const hi = [0, 1, 2].map((j) => -Infinity)
+  for (let o = 0; o < tri.length; o += 3)
+    for (let j = 0; j < 3; j++) {
+      lo[j] = Math.min(lo[j], tri[o + j])
+      hi[j] = Math.max(hi[j], tri[o + j])
+    }
+  // the grid starts at the part's minimum; boxes are clipped to its maximum (fittedBoxes)
+  const dim = [0, 1, 2].map((j) => Math.max(1, Math.ceil((hi[j] - lo[j]) / r)))
+  const at = (x, y, z) => (z * dim[1] + y) * dim[0] + x
+  const cover = new Float32Array(dim[0] * dim[1] * dim[2])
+  const nTri = tri.length / 9
+  for (let axis = 0; axis < 3; axis++) {
+    const [a, b] = [0, 1, 2].filter((j) => j !== axis)
+    const fill = new Float32Array(cover.length)
+    // per column: the depths (along axis) where the ray through the column center crosses the surface
+    const hits = Array.from({ length: dim[a] * dim[b] }, () => [])
+    for (let t = 0; t < nTri; t++) {
+      const o = t * 9
+      const pa = [tri[o + a], tri[o + 3 + a], tri[o + 6 + a]]
+      const pb = [tri[o + b], tri[o + 3 + b], tri[o + 6 + b]]
+      const pz = [tri[o + axis], tri[o + 3 + axis], tri[o + 6 + axis]]
+      const d = (pb[1] - pb[2]) * (pa[0] - pa[2]) + (pa[2] - pa[1]) * (pb[0] - pb[2])
+      if (Math.abs(d) < 1e-12) continue
+      const i0 = Math.max(0, Math.ceil((Math.min(...pa) - lo[a]) / r - 0.5))
+      const i1 = Math.min(dim[a] - 1, Math.floor((Math.max(...pa) - lo[a]) / r - 0.5))
+      const j0 = Math.max(0, Math.ceil((Math.min(...pb) - lo[b]) / r - 0.5))
+      const j1 = Math.min(dim[b] - 1, Math.floor((Math.max(...pb) - lo[b]) / r - 0.5))
+      for (let i = i0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          const ca = lo[a] + (i + 0.5) * r
+          const cb = lo[b] + (j + 0.5) * r
+          const l1 = ((pb[1] - pb[2]) * (ca - pa[2]) + (pa[2] - pa[1]) * (cb - pb[2])) / d
+          const l2 = ((pb[2] - pb[0]) * (ca - pa[2]) + (pa[0] - pa[2]) * (cb - pb[2])) / d
+          const l3 = 1 - l1 - l2
+          if (l1 >= 0 && l2 >= 0 && l3 >= 0) hits[i * dim[b] + j].push(l1 * pz[0] + l2 * pz[1] + l3 * pz[2])
+        }
+    }
+    for (let i = 0; i < dim[a]; i++)
+      for (let j = 0; j < dim[b]; j++) {
+        const z = hits[i * dim[b] + j].sort((x, y) => x - y).filter((v, k, s) => k === 0 || v - s[k - 1] > 1e-6)
+        for (let k = 0; k + 1 < z.length; k += 2) {
+          const z0 = (z[k] - lo[axis]) / r
+          const z1 = (z[k + 1] - lo[axis]) / r
+          for (let c = Math.max(0, Math.floor(z0)); c < Math.min(dim[axis], Math.ceil(z1)); c++) {
+            const p = [0, 0, 0]
+            p[a] = i
+            p[b] = j
+            p[axis] = c
+            fill[at(...p)] += Math.min(z1, c + 1) - Math.max(z0, c)
+          }
+        }
+      }
+    for (let k = 0; k < cover.length; k++) cover[k] = Math.max(cover[k], fill[k])
+  }
+  const solid = new Uint8Array(cover.length)
+  for (let k = 0; k < cover.length; k++) solid[k] = cover[k] >= SOLID_FRACTION ? 1 : 0
+  return { solid, dim, lo, hi, at }
+}
+
+// Cells of a bar (within one cell of it) are left out of the box fitting: the bar draws them.
+function clearBars(solid, dim, lo, at, r, bars) {
+  for (const bar of bars) {
+    const [ax, ay, az] = bar.fromMm
+    const dx = bar.toMm[0] - ax
+    const dy = bar.toMm[1] - ay
+    const len2 = dx * dx + dy * dy
+    for (let z = 0; z < dim[2]; z++)
+      for (let y = 0; y < dim[1]; y++)
+        for (let x = 0; x < dim[0]; x++) {
+          const p = [lo[0] + (x + 0.5) * r, lo[1] + (y + 0.5) * r, lo[2] + (z + 0.5) * r]
+          const t = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / len2))
+          const across = Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)
+          const zMid = az + t * (bar.toMm[2] - az)
+          if (across <= bar.widthMm / 2 + r && Math.abs(p[2] - zMid) <= bar.heightMm / 2 + r) solid[at(x, y, z)] = 0
+        }
+  }
+}
+
+function fittedBoxes(tri, voxelMm, maxBoxes, bars) {
+  const { solid, dim, lo, hi, at } = voxelize(tri, voxelMm)
+  clearBars(solid, dim, lo, at, voxelMm, bars)
+  const remaining = solid.slice()
+  let left = solid.reduce((s, v) => s + v, 0)
+  const total = left
+  const allSolid = (min, max) => {
+    for (let z = min[2]; z < max[2]; z++)
+      for (let y = min[1]; y < max[1]; y++) for (let x = min[0]; x < max[0]; x++) if (!solid[at(x, y, z)]) return false
+    return true
+  }
+  const countRemaining = (min, max) => {
+    let n = 0
+    for (let z = min[2]; z < max[2]; z++)
+      for (let y = min[1]; y < max[1]; y++) for (let x = min[0]; x < max[0]; x++) n += remaining[at(x, y, z)]
+    return n
+  }
+  const boxes = []
+  while (boxes.length < maxBoxes && left > (1 - BOX_COVERAGE) * total) {
+    const cells = []
+    for (let k = 0; k < remaining.length; k++) if (remaining[k]) cells.push(k)
+    let best = null
+    const step = Math.max(1, Math.floor(cells.length / BOX_SEEDS))
+    for (let s = 0; s < cells.length; s += step) {
+      const k = cells[s]
+      const x = k % dim[0]
+      const y = Math.floor(k / dim[0]) % dim[1]
+      const z = Math.floor(k / (dim[0] * dim[1]))
+      const min = [x, y, z]
+      const max = [x + 1, y + 1, z + 1]
+      for (let grew = true; grew; ) {
+        grew = false
+        for (let j = 0; j < 3; j++) {
+          if (min[j] > 0) {
+            const sMin = [...min]
+            const sMax = [...max]
+            sMin[j] = min[j] - 1
+            sMax[j] = min[j]
+            if (allSolid(sMin, sMax)) {
+              min[j]--
+              grew = true
+            }
+          }
+          if (max[j] < dim[j]) {
+            const sMin = [...min]
+            const sMax = [...max]
+            sMin[j] = max[j]
+            sMax[j] = max[j] + 1
+            if (allSolid(sMin, sMax)) {
+              max[j]++
+              grew = true
+            }
+          }
+        }
+      }
+      const gain = countRemaining(min, max)
+      if (!best || gain > best.gain) best = { gain, min, max }
+    }
+    for (let z = best.min[2]; z < best.max[2]; z++)
+      for (let y = best.min[1]; y < best.max[1]; y++)
+        for (let x = best.min[0]; x < best.max[0]; x++) {
+          left -= remaining[at(x, y, z)]
+          remaining[at(x, y, z)] = 0
+        }
+    boxes.push({
+      min: best.min.map((v, j) => lo[j] + v * voxelMm),
+      max: best.max.map((v, j) => Math.min(hi[j], lo[j] + v * voxelMm)),
+    })
+  }
+  return { boxes, coverage: 1 - left / total, solidCm3: (total * voxelMm ** 3) / 1000 }
+}
+
 // --- collision boxes of mesh parts ------------------------------------------------------------------------------
 // Surface sampling -> occupied cells (cellMm) -> greedy meshing into boxes of whole cells -> every box shrunk to
 // the real sample points inside it -> agglomerative merging (the pair that adds the least empty volume first)
@@ -489,6 +654,17 @@ function toViewBox(b) {
     size: p0.map((v, j) => round(Math.abs(p1[j] - v), 5)),
   }
 }
+/** A bar of factory-scene.json (fromMm/toMm: centers of its end faces, widthMm across, heightMm along Z) as a box
+ *  turned about Z. */
+function toViewBar(bar) {
+  const a = toView(...bar.fromMm)
+  const b = toView(...bar.toMm)
+  return {
+    center: a.map((v, j) => round((v + b[j]) / 2, 5)),
+    size: [round(Math.hypot(b[0] - a[0], b[1] - a[1]), 5), round(bar.widthMm / 1000, 5), round(bar.heightMm / 1000, 5)],
+    yaw: round(Math.atan2(b[1] - a[1], b[0] - a[0]), 5),
+  }
+}
 const meshes = []
 const profileParts = []
 const collision = [] // { name, part, center, size, soft }
@@ -511,6 +687,21 @@ for (const part of scene.parts) {
     )
     for (const b of boxes)
       console.log(`   axis ${'XYZ'[b.axis]}  min ${b.min.join('/')}  max ${b.max.join('/')}  mm`)
+    continue
+  }
+  if (part.mode === 'boxes') {
+    const { boxes, coverage, solidCm3 } = fittedBoxes(tri, part.voxelMm, part.maxBoxes, part.bars ?? [])
+    const viewBoxes = [...boxes.map(toViewBox), ...(part.bars ?? []).map(toViewBar)]
+    profileParts.push({ part, boxes: viewBoxes })
+    totalTris += viewBoxes.length * 12
+    console.log(
+      `${part.name}: ${tri.length / 9} tris -> ${boxes.length} boxes + ${part.bars?.length ?? 0} bars (${part.voxelMm} mm voxels, ` +
+        `${(coverage * 100).toFixed(1)} % of ${solidCm3.toFixed(0)} cm3 covered)`,
+    )
+    if (part.collision) {
+      const cb = collisionBoxes(tri, part.collision)
+      cb.forEach((b, i) => collision.push({ name: `${part.name}#${i}`, part: part.name, ...toViewBox(b), soft: b.soft }))
+    }
     continue
   }
   const { positions, indices } = weld(tri)
@@ -556,10 +747,12 @@ export interface FactoryMeshPart {
   mesh: Mesh
 }
 
-/** Axis-aligned box (Item profile); also meant as the collision model of the frame. */
+/** Box (Item profile, or a piece of a part built from boxes); the frame's boxes are also its collision model.
+ *  yaw: turned about Z (rad), only for slanted bars - otherwise axis-aligned. */
 export interface FactoryBox {
   center: Vec3
   size: Vec3
+  yaw?: number
 }
 
 export interface FactoryBoxPart {
@@ -586,7 +779,7 @@ ${meshes
 
 export const FACTORY_BOX_PARTS: FactoryBoxPart[] = [
 ${profileParts
-  .map((p) => `  { ${meta(p.part)}, boxes: [\n${p.boxes.map((b) => `    { center: ${JSON.stringify(b.center)}, size: ${JSON.stringify(b.size)} },`).join('\n')}\n  ] },`)
+  .map((p) => `  { ${meta(p.part)}, boxes: [\n${p.boxes.map((b) => `    { center: ${JSON.stringify(b.center)}, size: ${JSON.stringify(b.size)}${b.yaw !== undefined ? `, yaw: ${b.yaw}` : ''} },`).join('\n')}\n  ] },`)
   .join('\n')}
 ]
 

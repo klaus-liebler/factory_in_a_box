@@ -161,14 +161,8 @@ interface PartSet {
 function factoryBounds(): { min: Vec3; max: Vec3 } {
   const min: Vec3 = [Infinity, Infinity, Infinity]
   const max: Vec3 = [-Infinity, -Infinity, -Infinity]
-  for (const part of FACTORY_BOX_PARTS)
-    for (const b of part.boxes)
-      for (let j = 0; j < 3; j++) {
-        min[j] = Math.min(min[j], b.center[j] - b.size[j] / 2)
-        max[j] = Math.max(max[j], b.center[j] + b.size[j] / 2)
-      }
-  for (const part of FACTORY_MESH_PARTS) {
-    const p = part.mesh.positions
+  for (const part of [...FACTORY_BOX_PARTS.map((b) => makeBoxes(b.boxes)), ...FACTORY_MESH_PARTS.map((m) => m.mesh)]) {
+    const p = part.positions
     for (let i = 0; i < p.length; i += 3)
       for (let j = 0; j < 3; j++) {
         min[j] = Math.min(min[j], p[i + j])

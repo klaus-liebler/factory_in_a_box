@@ -1,4 +1,5 @@
-// 3D model of the FU-20 teaching drive with motor and conveyor, on the shared scene renderer and orbit camera
+// 3D model of the FU-20 teaching drive with its motor and the machine it drives (a conveyor, or a piston
+// compressor with an air receiver), on the shared scene renderer and orbit camera
 // (core/3d). The model is built in its own frame (1 unit = 100 mm, Y up); a root group turns it into the
 // renderer's Z-up world. Dimensions after a frame size A compact drive (about 90 x 166 x 146 mm), own design.
 import { SceneRenderer, type PartHandle } from "../../../core/3d/scene-renderer.ts";
@@ -96,12 +97,22 @@ export class Device3D {
 	private belt!: PartHandle;
 	private rollers: PartHandle[] = [];
 	private boxes: PartHandle[] = [];
+	// compressor: flywheel, crank drive and the receiver's pressure gauge
+	private flywheel: PartHandle | null = null;
+	private piston!: PartHandle;
+	private rod!: PartHandle;
+	private needle!: PartHandle;
+	private pressureLabel!: HTMLCanvasElement;
+	private pressureQuad!: PartHandle;
+	private pressureShown = "";
+	/** Pressure in the receiver in bar: a visual model only (filled by the speed, emptied by consumers). */
+	private pressure = 0;
 	private readonly beltLen = 2.2;
 	private beltOffset = 0;
 	private motorAngle = 0;
 	private last = performance.now();
 
-	constructor(private readonly container: HTMLElement, private readonly d: RegisterDrive, private readonly bop: Bop) {
+	constructor(private readonly container: HTMLElement, private readonly d: RegisterDrive, private readonly bop: Bop, private readonly machine: "conveyor" | "compressor" = "conveyor") {
 		this.canvas.style.display = "block";
 		container.appendChild(this.canvas);
 		// lights from the front (the model faces -Y in the world)
@@ -115,7 +126,9 @@ export class Device3D {
 		});
 		this.buildEnvironment();
 		this.buildDrive();
-		this.buildMotorAndConveyor();
+		this.buildMotor();
+		if (machine === "compressor") this.buildCompressor();
+		else this.buildConveyor();
 		new ResizeObserver(() => this.resize()).observe(container);
 		this.resize();
 		const loop = () => { requestAnimationFrame(loop); if (this.visible) this.frame(); };
@@ -226,8 +239,8 @@ export class Device3D {
 		tp.quat = rotY(Math.PI / 2);
 	}
 
-	// ------------------------------------------------------------------ motor and conveyor
-	private buildMotorAndConveyor() {
+	// ------------------------------------------------------------------ motor
+	private buildMotor() {
 		const grey = "#5b6e7f";
 		const m = this.group(this.root, 1.45, -0.18, 0.65);
 		const axisX = (parent: PartHandle, x = 0) => { const h = this.group(parent, x); h.quat = rotZ(Math.PI / 2); return h; };
@@ -248,8 +261,13 @@ export class Device3D {
 		this.box(this.shaft, 0.102, 0.03, 0.02, "#222222", 0.16, 0.07, 0, 0, 0.6);
 		// motor rating plate (fixed data; the parameters have to match it!)
 		this.label(m, labelCanvas(["3~ Mot  50 Hz  Y 400 V", "0,73 A  cos φ 0,75", "0,25 kW  1370 /min"], { w: 256, h: 128, bg: "#dde2e6", font: '22px "Segoe UI", Arial' }), 0.22, 0.11, 0.1, 0.05, 0.3);
+		// cable drive -> motor
+		this.add(this.root, tube([[0, 0.17, -0.1], [0, -0.2, 0], [0.6, -0.5, 0.4], [1.4, -0.45, 0.6], [1.5, 0.15, 0.65]], 0.025), "#e2762b", 0, 0, 0, 0, 0.6);
+	}
 
-		// conveyor
+	// ------------------------------------------------------------------ conveyor
+	private buildConveyor() {
+		const grey = "#5b6e7f";
 		const cv = this.group(this.root, 2.75, 0.05, 0.65);
 		const frame = "#9aa3ab";
 		const L = this.beltLen;
@@ -277,8 +295,80 @@ export class Device3D {
 		}
 		this.box(this.root, 0.3, 0.36, 0.36, grey, 2.2 - 0.62, -0.18, 0.65, 0.4, 0.5); // gearbox
 		this.boxes = ["#e5a50a", "#3a7bd5", "#d8343b"].map((col, i) => this.box(cv, 0.22, 0.18, 0.22, col, -L / 2 + 0.3 + i * 0.7, 0.18, 0, 0, 0.6));
-		// cable drive -> motor
-		this.add(this.root, tube([[0, 0.17, -0.1], [0, -0.2, 0], [0.6, -0.5, 0.4], [1.4, -0.45, 0.6], [1.5, 0.15, 0.65]], 0.025), "#e2762b", 0, 0, 0, 0, 0.6);
+	}
+
+	// ------------------------------------------------------------------ piston compressor with air receiver
+	/** Single-cylinder piston compressor on the motor shaft: crankcase, flywheel, a see-through cylinder with
+	 *  piston and connecting rod, finned head, discharge pipe into a vertical air receiver with a gauge. */
+	private buildCompressor() {
+		const red = "#b5382c", steel = "#cfd4d9", dark = "#3a3f45";
+		const axisX = (parent: PartHandle, x = 0) => { const h = this.group(parent, x); h.quat = rotZ(Math.PI / 2); return h; };
+		const cp = this.group(this.root, 2.55, -0.18, 0.65); // on the motor axis
+		// shaft from the coupling into the crankcase, crankcase on a foot
+		this.cyl(axisX(cp, -0.3), 0.035, 0.035, 0.16, steel, 0.9, 0.25, 20);
+		this.box(cp, 0.44, 0.42, 0.42, red, 0, 0, 0, 0.3, 0.5);
+		this.box(cp, 0.56, 0.06, 0.5, dark, 0, -0.27, 0, 0.3, 0.6);
+		this.label(cp, labelCanvas(["Kolbenverdichter", { text: "1 Zylinder · 10 bar", font: '30px "Segoe UI", Arial' }], { w: 512, h: 160, fg: "#f4e9e7" }), 0.4, 0.125, 0, 0.02, 0.212);
+		// flywheel on the far side, with spokes so that it is seen turning
+		this.flywheel = this.group(cp, 0.26);
+		this.cyl(axisX(this.flywheel), 0.22, 0.22, 0.05, dark, 0.5, 0.45, 40);
+		for (let i = 0; i < 3; i++) this.box(this.flywheel, 0.06, 0.4, 0.05, "#e5a50a", 0.02, 0, 0, 0, 0.5).quat = rotX((i * Math.PI) / 3);
+		// cylinder (see-through), piston and connecting rod inside, finned head on top
+		const barrel = this.gl.createPart(cylinderY(0.13, 0.13, 0.5, 40), lin("#a9c2db"), 0.3, { metallic: 0.2, roughness: 0.2 }, cp);
+		barrel.pos = [0, 0.46, 0];
+		this.box(cp, 0.3, 0.03, 0.3, red, 0, 0.225, 0, 0.3, 0.5); // cylinder flange
+		this.piston = this.group(cp);
+		this.cyl(this.piston, 0.12, 0.12, 0.12, "#8d949b", 0.85, 0.3, 32);
+		this.rod = this.box(cp, 0.035, 1, 0.035, steel, 0, 0, 0, 0.9, 0.3);
+		const head = this.group(cp, 0, 0.77, 0);
+		this.cyl(head, 0.16, 0.16, 0.12, "#6c747c", 0.6, 0.4, 32);
+		for (const y of [-0.03, 0.01, 0.05]) { const f = this.group(head, 0, y, 0); this.cyl(f, 0.2, 0.2, 0.012, "#7d868e", 0.6, 0.4, 32); }
+		// discharge pipe into the receiver
+		this.add(this.root, tube([[2.7, 0.59, 0.65], [2.95, 0.74, 0.65], [3.3, 0.9, 0.65], [3.45, 0.76, 0.65]], 0.022), "#b87333", 0, 0, 0, 0.8, 0.35);
+		// air receiver (vertical, domed ends) on three feet
+		const tank = this.group(this.root, 3.45, 0.1, 0.65);
+		const tankCol = "#3a6ea5";
+		this.cyl(tank, 0.24, 0.24, 0.8, tankCol, 0.4, 0.4, 40);
+		for (const y of [-0.4, 0.4]) this.add(tank, makeSphere(0.24, 32, 16), tankCol, 0, y, 0, 0.4, 0.4);
+		for (let i = 0; i < 3; i++) {
+			const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+			this.box(tank, 0.05, 0.3, 0.05, dark, Math.cos(a) * 0.17, -0.555, Math.sin(a) * 0.17, 0.3, 0.6);
+		}
+		const sv = this.group(tank, 0.1, 0.62, 0); // safety valve
+		this.cyl(sv, 0.03, 0.03, 0.1, "#c9a227", 0.8, 0.3, 16);
+		this.label(tank, labelCanvas(["Druckbehälter", { text: "25 l · PS 11 bar", font: '30px "Segoe UI", Arial' }], { w: 512, h: 160, bg: "#e9ecef", fg: "#222" }), 0.3, 0.094, 0, -0.22, 0.245);
+		// pressure gauge on the front: dial, needle, reading
+		const gauge = this.group(tank, 0, 0.12, 0.25);
+		const rim = this.group(gauge);
+		rim.quat = rotX(Math.PI / 2);
+		this.cyl(rim, 0.11, 0.11, 0.03, "#d9dde1", 0.9, 0.25, 40);
+		this.label(gauge, this.dialCanvas(), 0.2, 0.2, 0, 0, 0.017);
+		this.needle = this.group(gauge, 0, 0, 0.022);
+		this.box(this.needle, 0.012, 0.085, 0.004, "#d8343b", 0, 0.035, 0, 0, 0.5);
+		this.pressureLabel = labelCanvas("0,0 bar", { w: 256, h: 64, bg: "#1b1d20", fg: "#7CFC9A", font: 'bold 40px Consolas, monospace' });
+		this.pressureQuad = this.label(tank, this.pressureLabel, 0.16, 0.04, 0, -0.02, 0.247);
+	}
+
+	/** Dial of the pressure gauge: 0..10 bar over 270 degrees. */
+	private dialCanvas(): HTMLCanvasElement {
+		const c = document.createElement("canvas");
+		c.width = c.height = 256;
+		const g = c.getContext("2d")!;
+		g.fillStyle = "#fbfbf8";
+		g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
+		g.strokeStyle = "#222"; g.fillStyle = "#222"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = 'bold 24px "Segoe UI", Arial';
+		for (let b = 0; b <= 10; b++) {
+			const a = (-225 + 27 * b) * (Math.PI / 180); // 0 bar lower left, 10 bar lower right
+			const [cx, cy] = [Math.cos(a), Math.sin(a)];
+			g.lineWidth = b % 2 ? 2 : 4;
+			g.beginPath(); g.moveTo(128 + cx * 112, 128 + cy * 112); g.lineTo(128 + cx * (b % 2 ? 98 : 92), 128 + cy * (b % 2 ? 98 : 92)); g.stroke();
+			if (b % 2 === 0) g.fillText(String(b), 128 + cx * 72, 128 + cy * 72);
+		}
+		g.strokeStyle = "#d8343b"; g.lineWidth = 6; // red above the safety valve setting
+		g.beginPath(); g.arc(128, 128, 116, (-225 + 270) * (Math.PI / 180) - 0.1, (-225 + 270) * (Math.PI / 180) + 0.02); g.stroke();
+		g.font = '20px "Segoe UI", Arial';
+		g.fillText("bar", 128, 180);
+		return c;
 	}
 
 	// ------------------------------------------------------------------ camera
@@ -322,10 +412,17 @@ export class Device3D {
 		else if (s.warnings.size) led("#e5a50a", blink ? [0.5, 0.35, 0] : [0.1, 0.07, 0]);
 		else if (s.pulses) led("#2f9e55", [0.1, 0.55, 0.2]);
 		else led("#2f9e55", blink ? [0.05, 0.3, 0.1] : [0, 0.03, 0]);
-		// motor and belt: speed r0022 -> shaft; belt through the gearbox (i = 10, roller r = 6 cm)
+		// motor: speed r0022 -> shaft
 		const w = (this.d.read("r0022") / 60) * Math.PI * 2;
 		this.motorAngle += w * dt * 0.25; // slowed down for the eye
 		this.shaft.quat = rotX(this.motorAngle);
+		if (this.machine === "compressor") this.animateCompressor(dt);
+		else this.animateConveyor(w, dt);
+		this.gl.render(this.orbit.camera());
+	}
+
+	/** Belt through the gearbox (i = 10, roller r = 6 cm). */
+	private animateConveyor(w: number, dt: number) {
 		this.beltOffset += (w / 10) * 0.06 * 3 * dt;
 		this.gl.setTextureOffset(this.belt, -this.beltOffset / this.beltLen, 0);
 		for (const r of this.rollers) r.quat = rotY(-this.beltOffset / 0.06);
@@ -334,6 +431,31 @@ export class Device3D {
 			const x = ((((this.beltOffset + i * 0.7) % L) + L) % L) - L / 2 + 0.15;
 			b.pos = [Math.min(x, L / 2 - 0.15), b.pos[1], b.pos[2]];
 		});
-		this.gl.render(this.orbit.camera());
+	}
+
+	/** Crank drive on the motor angle; the receiver fills with the speed (10 bar at rated speed P0311) and
+	 *  empties through the consumers, the safety valve limits it to 11 bar. Only a picture, no plant model. */
+	private animateCompressor(dt: number) {
+		const th = this.motorAngle, rc = 0.08, rod = 0.3;
+		if (this.flywheel) this.flywheel.quat = rotX(th);
+		const pinY = rc * Math.cos(th), pinZ = rc * Math.sin(th);
+		const pistonPin = pinY + Math.sqrt(rod * rod - pinZ * pinZ); // the piston pin stays on the cylinder axis
+		this.piston.pos = [0, pistonPin + 0.04, 0];
+		this.rod.pos = [0, (pinY + pistonPin) / 2, pinZ / 2];
+		this.rod.scale = [1, rod, 1];
+		this.rod.quat = rotX(Math.atan2(-pinZ, pistonPin - pinY));
+		const rated = Math.max(1, this.d.p.P0311 || 1400);
+		const n = Math.max(0, this.d.read("r0022"));
+		this.pressure = Math.min(11, Math.max(0, this.pressure + (1.2 * (n / rated) - 0.12 * this.pressure) * dt));
+		this.needle.quat = rotZ(((135 - 27 * Math.min(10.5, this.pressure)) * Math.PI) / 180);
+		const text = `${this.pressure.toFixed(1).replace(".", ",")} bar`;
+		if (text !== this.pressureShown) {
+			this.pressureShown = text;
+			const g = this.pressureLabel.getContext("2d")!;
+			g.fillStyle = "#1b1d20"; g.fillRect(0, 0, 256, 64);
+			g.fillStyle = "#7CFC9A"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "bold 40px Consolas, monospace";
+			g.fillText(text, 128, 32);
+			this.gl.refreshTexture(this.pressureQuad);
+		}
 	}
 }

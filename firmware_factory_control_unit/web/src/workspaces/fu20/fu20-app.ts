@@ -88,7 +88,7 @@ export class VfdConveyorApp extends LitElement implements WorkspaceApp {
 				] },
 				{ label: "Kamera", commands: [
 					{ id: "camDev", label: "Bedienfeld", icon: "keyboard", title: "Auf das Bedienfeld zoomen", run: () => this.device?.focusDevice() },
-					{ id: "camAll", label: "Gesamt", icon: "home", title: `Umrichter, Motor und ${this.target.label}`, run: () => this.device?.focusOverview() },
+					{ id: "camAll", label: "Gesamt", icon: "home", title: `Umrichter, Motor und ${this.target.id === "compressor" ? "Kompressor mit Druckbehälter" : this.target.label}`, run: () => this.device?.focusOverview() },
 				] },
 				pollingGroup(this.poller, "die Umrichterwerte"),
 			] },
@@ -119,7 +119,7 @@ export class VfdConveyorApp extends LitElement implements WorkspaceApp {
 		const conveyor = { get duty() { return drive.outputPwm; } };
 		this.bop = new Bop(drive);
 		this.trend = new Trend(drive, conveyor);
-		this.device = new Device3D(scene, drive, this.bop);
+		this.device = new Device3D(scene, drive, this.bop, this.target.id);
 		this.software = new Software(sw, drive, conveyor, this.trend);
 	}
 

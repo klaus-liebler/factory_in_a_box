@@ -208,7 +208,7 @@ nächste Revision.
   (SDO-Sequenzen, Toggle-Fehler, Timeouts, Abort-Codes, NMT-Übergänge, PDO-Längen), dazu ein
   pytest-Skript in `tools/`, das mit python-canopen gegen die echte Platine läuft (Boot-up, 1018h lesen,
   1008h segmented lesen, Parameter schreiben/zurücklesen, PDO-Zyklus messen, Heartbeat-Ausfall → Ausgänge 0).
-- **Gegenstelle: MatPerfekt** (`C:epos\matperfekt`, App CANopen, `docs/canopen.md`). Es kann NMT,
+- **Gegenstelle: MatPerfekt** (`C:\repos\matperfekt`, App CANopen, `docs/canopen.md`). Es kann NMT,
   SDO (beschleunigt, segmentiert, Block), PDO-Dekodierung aus der EDS, EMCY im Klartext, Heartbeat-Überwachung
   und hat eine **virtuelle FCU** nach diesem Konzept (Node 20h, 500 kbit/s, gleiche Indizes). Mit einem
   CANable (candleLight/slcan) am Bus wird aus dem Tester ein Master für die echte FCU; die virtuelle FCU ist

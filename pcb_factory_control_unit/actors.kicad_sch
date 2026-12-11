@@ -6779,7 +6779,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_1206_3216Metric_ReverseMount_Hole1.8x2.4mm"
+		(property "Footprint" "liebler_OPTO:LED_1206_3216Metric_ReverseMount_Hole2.1x2.4mm_C2827254"
 			(at 247.65 62.23 0)
 			(hide yes)
 			(show_name no)
@@ -10645,7 +10645,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_1206_3216Metric_ReverseMount_Hole1.8x2.4mm"
+		(property "Footprint" "liebler_OPTO:LED_1206_3216Metric_ReverseMount_Hole2.1x2.4mm_C2827254"
 			(at 194.31 127 0)
 			(hide yes)
 			(show_name no)
@@ -11716,7 +11716,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_1206_3216Metric_ReverseMount_Hole1.8x2.4mm"
+		(property "Footprint" "liebler_OPTO:LED_1206_3216Metric_ReverseMount_Hole2.1x2.4mm_C2827254"
 			(at 191.77 95.25 0)
 			(hide yes)
 			(show_name no)
@@ -14960,7 +14960,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_1206_3216Metric_ReverseMount_Hole1.8x2.4mm"
+		(property "Footprint" "liebler_OPTO:LED_1206_3216Metric_ReverseMount_Hole2.1x2.4mm_C2827254"
 			(at 252.73 123.19 0)
 			(hide yes)
 			(show_name no)
@@ -21294,7 +21294,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_1206_3216Metric_ReverseMount_Hole1.8x2.4mm"
+		(property "Footprint" "liebler_OPTO:LED_1206_3216Metric_ReverseMount_Hole2.1x2.4mm_C2827254"
 			(at 247.65 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -22936,7 +22936,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_1206_3216Metric_ReverseMount_Hole1.8x2.4mm"
+		(property "Footprint" "liebler_OPTO:LED_1206_3216Metric_ReverseMount_Hole2.1x2.4mm_C2827254"
 			(at 247.65 91.44 0)
 			(hide yes)
 			(show_name no)

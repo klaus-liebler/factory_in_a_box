@@ -8,6 +8,7 @@
 
 #include "block_detection/block_detection.hpp"
 #include "boot.hpp"
+#include "build_options.hpp"
 #include "device_presence.hpp"
 #include "hardware.hpp"
 #include "network.hpp"
@@ -409,9 +410,11 @@ void setup_test_rig(bool supply_up) noexcept {
     steppers::setup(supply_up);
     roarm::setup();
     malibotti::setup();
-    weighing::setup();
-    fu20::setup();
-    iolink_sensor::setup();
+    if constexpr (build::device_simulators) {
+        weighing::setup();
+        fu20::setup();
+        iolink_sensor::setup();
+    }
     block_detection::setup();
     RTOS_LOG_INFO("NUCLEO-H563ZI test rig: valves 1-3 = LD1-LD3, light barrier 1 = button B1, every other process value at rest");
 }
@@ -495,9 +498,11 @@ void setup(bool supply_up) noexcept {
 
     roarm::setup();
     malibotti::setup();
-    weighing::setup();
-    fu20::setup();
-    iolink_sensor::setup();
+    if constexpr (build::device_simulators) {
+        weighing::setup();
+        fu20::setup();
+        iolink_sensor::setup();
+    }
     ethercat::start();  // its own thread: releases the ESC from reset (until now it was held there)
 }
 
@@ -540,9 +545,11 @@ void cycle_work(std::uint32_t now) noexcept {
         steppers::cycle(now);
         roarm::cycle(now);
         malibotti::cycle(now);
-        weighing::cycle(now);  // no load cell on the test rig: signal source simulation
-        fu20::cycle(now);  // before the outputs: it sets ConveyorPwm
-        iolink_sensor::cycle(now);  // after the inputs: it may replace light barrier 1
+        if constexpr (build::device_simulators) {
+            weighing::cycle(now);  // no load cell on the test rig: signal source simulation
+            fu20::cycle(now);  // before the outputs: it sets ConveyorPwm
+            iolink_sensor::cycle(now);  // after the inputs: it may replace light barrier 1
+        }
         plc::project::cycle();
         terminal::cycle();
         outputs_test_rig();
@@ -558,7 +565,7 @@ void cycle_work(std::uint32_t now) noexcept {
     timed(STof3, [&] { tof<hw::Tof3>(2, now, rm::input::tof3_distance_mm, rm::input::tof3_status, rm::input::tof3_signal); });
     timed(SBlocks, [&] { block_detection::cycle(now); });
     timed(SScale, [&] { scale(now); });
-    timed(SWeighing, [&] { weighing::cycle(now); });  // after scale(): the new HX711 average in ScaleAWeight
+    if constexpr (build::device_simulators) timed(SWeighing, [&] { weighing::cycle(now); });  // after scale(): the new HX711 average in ScaleAWeight
     timed(SCpuTemp, [] { cpu_temperature(); });
     timed(SCan, [] { can(); });
     // the bus voltage as measured above: the PD registers do not read the INA226 a second time
@@ -569,8 +576,10 @@ void cycle_work(std::uint32_t now) noexcept {
     timed(SSteppers, [&] { steppers::cycle(now); });
     timed(SRoarm, [&] { roarm::cycle(now); });
     timed(SMalibotti, [&] { malibotti::cycle(now); });
-    timed(SFu20, [&] { fu20::cycle(now); });  // before the outputs: it sets ConveyorPwm
-    timed(SIolink, [&] { iolink_sensor::cycle(now); });  // after the inputs: it may replace light barrier 1
+    if constexpr (build::device_simulators) {
+        timed(SFu20, [&] { fu20::cycle(now); });  // before the outputs: it sets ConveyorPwm
+        timed(SIolink, [&] { iolink_sensor::cycle(now); });
+    }  // after the inputs: it may replace light barrier 1
     timed(SPlc, [] { plc::project::cycle(); });
     timed(STerminal, [] { terminal::cycle(); });
     timed(SLeds, [] { leds(); });

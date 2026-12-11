@@ -133,6 +133,25 @@ Register-Map für ein Archiv nachziehen):
 dotnet run --project builder -- GenerateRegisterAccessFiles -- --board 363836_004500173434510434363836
 ```
 
+### Flash-Größe: LTO und das Image ohne Gerätesimulatoren
+
+Die Release-Presets (`MinSizeRel`) bauen mit Link-Time-Optimierung (CMake-Option `FCU_LTO`, Standard
+`ON`, etwa 40 KB weniger). `-DFCU_LTO=OFF` baut ohne, z. B. um die Größe je Objektdatei aus der
+`.map` abzulesen. Symbole, die nur aus Inline-Assembler benutzt werden (Reset, PendSV, `_sbrk`), sind
+in rto5s `[[gnu::used]]`, sonst entfernt LTO sie.
+
+Ohne die simulierten Geräte FU-20, WT-40 und IO-Link-Sensor (Firmware und Web-App, ihre Registerblöcke
+bleiben ungenutzt in der Registerkarte):
+
+```
+$env:FCU_DEVICE_SIMULATORS = "0"; npm run build -w web; Remove-Item Env:FCU_DEVICE_SIMULATORS
+cmake --preset rev3 -DFCU_DEVICE_SIMULATORS=OFF
+cmake --build --preset rev3
+```
+
+Danach für das normale Image beides wieder ohne den Schalter bauen (`-DFCU_DEVICE_SIMULATORS=ON`):
+Web-App und Firmware teilen sich `build/assets` und `build/rev3`.
+
 ## 3. Build-Schritte im Detail
 
 Generierte Dateien landen seit August 2026 direkt im Projekt (`generated/`, `web/generated/`),

@@ -27,6 +27,11 @@ set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# Link-time optimisation for the release builds (MinSizeRel, also rto5s and wolfSSL): about 40 KB less flash.
+# Symbols used only from inline assembly are marked [[gnu::used]] in rto5s, or LTO would drop them.
+# -DFCU_LTO=OFF: without, e.g. for a size analysis per object file from the map.
+option(FCU_LTO "link-time optimisation in the release builds" ON)
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL ${FCU_LTO})
 
 set(RTOS_SSH OFF)  # no SSH log terminal: wolfSSL without Ed25519/SHA-512
 add_subdirectory(rto5s)  # rtos_kernel, rtos_tls, rtos_opcua, rtos_bacnet, rtos_littlefs, rtos_board_fcu
@@ -50,6 +55,12 @@ endforeach()
 # that only some revisions have (src/features/malibotti) only what the revision's hal.cmake lists.
 file(GLOB_RECURSE FCU_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 list(FILTER FCU_SOURCES EXCLUDE REGEX "/src/(hal|features/malibotti)/")
+# -DFCU_DEVICE_SIMULATORS=OFF: without the simulated devices FU-20, WT-40 and IO-Link sensor (src/build_options.hpp);
+# the web app for it is built with FCU_DEVICE_SIMULATORS=0 as well (web/vite.config.ts).
+option(FCU_DEVICE_SIMULATORS "the simulated devices FU-20, WT-40 and IO-Link sensor" ON)
+if(NOT FCU_DEVICE_SIMULATORS)
+    list(FILTER FCU_SOURCES EXCLUDE REGEX "/src/features/(fu20|weighing|iolink_sensor)/")
+endif()
 list(APPEND FCU_SOURCES ${FCU_HAL_SOURCES})
 message(STATUS "FCU board revision ${FCU_HAL}: ${RTOS_CHIP}, rto5s board revision ${RTOS_FCU_REVISION}")
 
@@ -68,6 +79,7 @@ rtos_add_firmware(firmware_factory_control_unit
     FLASH_DATA_START ${FCU_FLASH_DATA_START})
 target_include_directories(firmware_factory_control_unit PRIVATE src src/features src/hal/${FCU_HAL} ${FCU_GENERATED})
 target_compile_options(firmware_factory_control_unit PRIVATE -Wall -Wextra -Werror --embed-dir=${FCU_ASSETS})
+target_compile_definitions(firmware_factory_control_unit PRIVATE FCU_DEVICE_SIMULATORS=$<BOOL:${FCU_DEVICE_SIMULATORS}>)
 # network.cpp checks the OPC UA address space at compile time (static_assert AllReferencesResolve:
 # every reference against every node, nodes x references). With the FU-20 (300..) and WT-40 (400..)
 # blocks this needs more than GCC's default 2^25 constexpr operations (fails as "non-constant

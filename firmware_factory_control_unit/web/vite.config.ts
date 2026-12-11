@@ -40,6 +40,10 @@ function createHttpsConfig() {
 	};
 }
 
+// FCU_DEVICE_SIMULATORS=0: the web app without the simulated devices (FU-20, WT-40, IO-Link sensor) for the
+// firmware built with -DFCU_DEVICE_SIMULATORS=OFF: src/workspaces/simulators.ts becomes simulators-none.ts.
+const DEVICE_SIMULATORS = process.env.FCU_DEVICE_SIMULATORS !== "0";
+
 export default defineConfig(({ mode }) => {
 	const isAnalyze = mode === "analyze";
 	const httpsConfig = createHttpsConfig();
@@ -57,7 +61,10 @@ export default defineConfig(({ mode }) => {
 		].filter(Boolean),
 		// @klaus-liebler/ui-shell kommt per file:-Link aus npm-packages: lit nur einmal buendeln und
 		// dem Dev-Server die Dateien ausserhalb des Workspaces erlauben
-		resolve: { dedupe: ["lit", "lit-html", "@lit/reactive-element"] },
+		resolve: {
+			dedupe: ["lit", "lit-html", "@lit/reactive-element"],
+			alias: DEVICE_SIMULATORS ? [] : [{ find: /^\.\/workspaces\/simulators\.ts$/, replacement: path.join(import.meta.dirname, "src", "workspaces", "simulators-none.ts") }],
+		},
 		build: {
 			target: "esnext"
 		},

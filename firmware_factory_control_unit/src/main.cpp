@@ -14,6 +14,7 @@
 #include "network.hpp"
 #include "plc.hpp"
 #include "settings_store.hpp"
+#include "build_options.hpp"
 #include "fu20/fu20.hpp"
 #include "iolink_sensor/iolink_sensor.hpp"
 #include "steppers/steppers.hpp"
@@ -52,8 +53,10 @@ void log_main(void*) {
         }
         fcu::auth::store_pending_changes();  // between two log passes: may block for a flash erase
         fcu::mqtt::store_pending_changes();
-        fcu::fu20::store_pending_changes();
-        fcu::iolink_sensor::store_pending_changes();
+        if constexpr (fcu::build::device_simulators) {
+            fcu::fu20::store_pending_changes();
+            fcu::iolink_sensor::store_pending_changes();
+        }
         kernel.sleep(20);
     }
 }

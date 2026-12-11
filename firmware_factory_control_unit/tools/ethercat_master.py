@@ -21,16 +21,20 @@ step - so a problem shows where it is:
      back over SDO; then no more cycles: the SyncManager watchdog must put the outputs to 0 (SAFE-OP,
      error 0x001B)
 
-Transport: raw Ethernet frames (EtherType 0x88A4) through Npcap and scapy. Connect a PC network
-port directly to the FCU's EtherCAT port A (port 0, "IN"); a straight cable is fine (the firmware sets
-both PHYs to autonegotiation with Auto-MDIX, also port B, which revision 1 straps to fixed 100FD).
+Transport: raw Ethernet frames (EtherType 0x88A4) through Npcap and scapy. Without scapy, on Windows,
+the frames go straight through Npcap's wpcap.dll (ctypes) - then Npcap alone is enough. Connect a PC
+network port directly to the FCU's EtherCAT port A (port 0, "IN"); a straight cable is fine (the
+firmware sets both PHYs to autonegotiation with Auto-MDIX, also port B, which revision 1 straps to
+fixed 100FD).
 
-  pip install scapy           (Npcap must be installed - Windows)
+  pip install scapy           (optional on Windows; Npcap must be installed)
   python tools/ethercat_master.py --list
-  python tools/ethercat_master.py --iface "Realtek USB GbE" test
+  python tools/ethercat_master.py --iface "Realtek USB GbE" test     (or the adapter's name: "Ethernet 5")
   python tools/ethercat_master.py --iface ... scan | sii | state op | watch | od
   python tools/ethercat_master.py --iface ... sdo read 0x1018 2 | sdo write 0x7064 1 3
   python tools/ethercat_master.py --iface ... blink      (WS2812 patterns over SDO, 7064h:01/02)
+  python tools/ethercat_master.py --iface ... ramp       (an output through the RxPDO in OP: compressor
+                                                           PWM 0 -> 50 % -> 0 in 20 s; --peak, --seconds, --object)
   python tools/ethercat_master.py --simulate scan|sii|state   (no hardware: a simulated ESC, no CoE)
 
 The firmware's EtherCAT thread polls the ESC every 2 ms (revision 1) or wakes on its IRQ (revision 3).
@@ -76,6 +80,8 @@ AL_CODES = {0x0011: "invalid state change", 0x0012: "unknown state", 0x0013: "bo
             0x001D: "invalid output configuration", 0x001E: "invalid input configuration"}
 # the register map's objects (index = range base + the region's first Modbus address)
 WS2812_OUTPUTS = 0x7000 + 100  # subindex 1: strip pattern (0 off, 1 red, ...), 2: single LED palette
+MOTOR_PWM_OUTPUTS = 0x7000 + 40  # subindex 1: ConveyorPwm, 2: CompressorPwm (duty in 1/1000)
+VFD_COMPRESSOR_PARAMETERS = 0x8000 + 200  # subindex 1: VfdCompressorEnable (1: the FU-20 sets CompressorPwm)
 
 
 class MasterError(Exception):
@@ -160,11 +166,111 @@ def resolve_iface(name: str):
     raise MasterError(f"no interface matches {name!r} (--list shows them)")
 
 
-def list_ifaces() -> None:
+def have_scapy() -> bool:
     try:
-        from scapy.all import conf  # noqa: PLC0415
+        import scapy.all  # noqa: F401, PLC0415
     except ImportError:
-        sys.exit("scapy missing: pip install scapy (and install Npcap)")
+        return False
+    return True
+
+
+def open_link(name: str):
+    """scapy if installed, else (Windows) Npcap's wpcap.dll directly."""
+    if have_scapy() or sys.platform != "win32":
+        return PcapLink(name)
+    return WpcapLink(name)
+
+
+def windows_adapters() -> list[dict]:
+    """Name ("Ethernet 5"), description, GUID and MAC of the network adapters (Get-NetAdapter)."""
+    import json  # noqa: PLC0415
+    import subprocess  # noqa: PLC0415
+    cmd = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+           "@(Get-NetAdapter | Select-Object Name, InterfaceDescription, InterfaceGuid, MacAddress, Status) | ConvertTo-Json")
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, check=True).stdout
+    data = json.loads(out.decode("utf-8") or "[]")
+    return data if isinstance(data, list) else [data]
+
+
+class WpcapLink:
+    """Raw Ethernet through Npcap's wpcap.dll (ctypes) - for Windows without scapy. Immediate mode, so
+    a received frame is not held back for the read timeout."""
+
+    NPCAP = r"C:\Windows\System32\Npcap"
+
+    def __init__(self, name: str):
+        import ctypes as C  # noqa: PLC0415
+        import os  # noqa: PLC0415
+        adapter = next((a for a in windows_adapters() if name.lower() in (a["Name"].lower(), a["InterfaceGuid"].lower())
+                        or name.lower() in a["InterfaceDescription"].lower()), None)
+        if adapter is None:
+            raise MasterError(f"no interface matches {name!r} (--list shows them)")
+        self.mac = bytes.fromhex(adapter["MacAddress"].replace("-", ""))
+        device = f"\\Device\\NPF_{adapter['InterfaceGuid']}"
+        try:
+            os.add_dll_directory(self.NPCAP)
+            pcap = C.CDLL(os.path.join(self.NPCAP, "wpcap.dll"))
+        except OSError as e:
+            raise MasterError("Npcap missing (wpcap.dll): install Npcap") from e
+
+        class Header(C.Structure):
+            _fields_ = [("sec", C.c_long), ("usec", C.c_long), ("caplen", C.c_uint32), ("len", C.c_uint32)]
+
+        class Bpf(C.Structure):
+            _fields_ = [("bf_len", C.c_uint), ("bf_insns", C.c_void_p)]
+
+        pcap.pcap_create.restype = C.c_void_p
+        pcap.pcap_create.argtypes = [C.c_char_p, C.c_char_p]
+        for f in ("pcap_set_immediate_mode", "pcap_set_promisc", "pcap_set_timeout", "pcap_set_snaplen"):
+            getattr(pcap, f).argtypes = [C.c_void_p, C.c_int]
+        pcap.pcap_activate.argtypes = [C.c_void_p]
+        pcap.pcap_compile.argtypes = [C.c_void_p, C.POINTER(Bpf), C.c_char_p, C.c_int, C.c_uint32]
+        pcap.pcap_setfilter.argtypes = [C.c_void_p, C.POINTER(Bpf)]
+        pcap.pcap_sendpacket.argtypes = [C.c_void_p, C.c_char_p, C.c_int]
+        pcap.pcap_next_ex.argtypes = [C.c_void_p, C.POINTER(C.POINTER(Header)), C.POINTER(C.POINTER(C.c_ubyte))]
+        pcap.pcap_geterr.restype = C.c_char_p
+        pcap.pcap_geterr.argtypes = [C.c_void_p]
+        err = C.create_string_buffer(512)
+        self.p = pcap.pcap_create(device.encode(), err)
+        if not self.p:
+            raise MasterError(f"Npcap: {err.value.decode(errors='replace')}")
+        pcap.pcap_set_snaplen(self.p, 2048)
+        pcap.pcap_set_promisc(self.p, 1)
+        pcap.pcap_set_immediate_mode(self.p, 1)
+        pcap.pcap_set_timeout(self.p, 1)
+        prog = Bpf()
+        if (pcap.pcap_activate(self.p) < 0
+                or pcap.pcap_compile(self.p, C.byref(prog), f"ether proto {ETHERTYPE:#x}".encode(), 1, 0xFFFFFFFF) < 0
+                or pcap.pcap_setfilter(self.p, C.byref(prog)) < 0):
+            raise MasterError(f"Npcap on {adapter['Name']}: {pcap.pcap_geterr(self.p).decode(errors='replace')}")
+        self.C, self.pcap, self.Header = C, pcap, Header
+        print(f"interface {adapter['Name']} ({adapter['InterfaceDescription']}), Npcap without scapy")
+
+    def transact(self, frame: bytes, timeout: float) -> bytes | None:
+        C, pcap = self.C, self.pcap
+        if pcap.pcap_sendpacket(self.p, frame, len(frame)) != 0:
+            raise MasterError(f"send: {pcap.pcap_geterr(self.p).decode(errors='replace')}")
+        hdr, data = C.POINTER(self.Header)(), C.POINTER(C.c_ubyte)()
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if pcap.pcap_next_ex(self.p, C.byref(hdr), C.byref(data)) != 1:
+                continue
+            raw = bytes(data[:hdr.contents.caplen])
+            if raw[:len(frame)] == frame or raw[6:12] == self.mac:
+                continue  # our own frame, seen on the way out
+            return raw
+        return None
+
+
+def list_ifaces() -> None:
+    if not have_scapy():
+        if sys.platform != "win32":
+            sys.exit("scapy missing: pip install scapy")
+        print("scapy missing - Npcap directly (--iface: the name, part of the description or the GUID):")
+        for a in windows_adapters():
+            print(f"  {a['Name']:30s}  {a['InterfaceDescription']:45s}  {a['MacAddress']:17s}  {a['Status']}")
+        return
+    from scapy.all import conf  # noqa: PLC0415
     for iface in conf.ifaces.values():
         print(f"  {iface.description:45s}  {iface.mac or '':17s}  {iface.network_name}")
 
@@ -588,13 +694,8 @@ class Master:
 
 
 # ---- commands ---------------------------------------------------------------------------------------
-def process_data_test(m: Master, out_bytes: int, in_bytes: int) -> bool:
-    """SAFE-OP -> OP with cyclic process data; an output through the RxPDO; the watchdog."""
-    ok = True
-    rx = m.mapping(0x1C12)
-    pattern = next((e for e in rx if e[0] == WS2812_OUTPUTS and e[1] == 1), None)
-    m.configure_fmmus(out_bytes, in_bytes)
-    outputs = bytearray(out_bytes)
+def enter_op(m: Master, outputs: bytearray, in_bytes: int) -> bool:
+    """PRE-OP -> SAFE-OP -> OP (SyncManagers and FMMUs already set), cycling the process data meanwhile."""
     if not m.request_state("safeop"):
         return False
     m.exchange(bytes(outputs), in_bytes)  # valid outputs before OP
@@ -605,7 +706,68 @@ def process_data_test(m: Master, out_bytes: int, in_bytes: int) -> bool:
         state = m.r16(REG["al_status"])
         time.sleep(0.01)
     print(f"  -> OP: {'ok' if state & 0x1F == 8 else 'FAILED, AL status %#06x' % state}")
-    if state & 0x1F != 8:
+    return state & 0x1F == 8
+
+
+def ramp(m: Master, index: int, sub: int, peak: int, seconds: float, cycle: float = 0.01) -> bool:
+    """A 16-bit output of the RxPDO image in OP: 0 -> peak -> 0 (triangle) in `seconds`, then 0 again,
+    back over SDO in PRE-OP. The output must be in the PRE-OP assignment (1C12h)."""
+    if (index, sub) == (MOTOR_PWM_OUTPUTS, 2):
+        enable = struct.unpack("<H", m.sdo_read(VFD_COMPRESSOR_PARAMETERS, 1))[0]
+        if enable:
+            print(f"  note: VfdCompressorEnable = {enable} - the FU-20 sets CompressorPwm, not this ramp")
+    entry = next((e for e in m.mapping(0x1C12) if (e[0], e[1]) == (index, sub)), None)
+    if entry is None or entry[2] != 16:
+        print(f"  {index:#06x}:{sub} is not a 16-bit entry of the assigned RxPDOs (1C12h)")
+        return False
+    out_bytes, in_bytes = m.assigned_bytes()
+    m.configure_sm(2, out_bytes)
+    m.configure_sm(3, in_bytes)
+    m.configure_fmmus(out_bytes, in_bytes)
+    outputs = bytearray(out_bytes)
+    if not enter_op(m, outputs, in_bytes):
+        return False
+    print(f"  ramp {index:#06x}:{sub} (RxPDO byte {entry[3]}): 0 -> {peak} -> 0 in {seconds:g} s")
+    t0 = last = time.monotonic()
+    shown, worst, ok = -1, 0.0, True
+    try:
+        while (t := time.monotonic() - t0) <= seconds:
+            value = round(peak * (1 - abs(2 * t / seconds - 1)))
+            struct.pack_into("<H", outputs, entry[3], value)
+            m.exchange(bytes(outputs), in_bytes)
+            now = time.monotonic()
+            worst, last = max(worst, now - last), now
+            if int(t) != shown:
+                shown = int(t)
+                print(f"  t = {t:4.1f} s  {value}", flush=True)
+            time.sleep(cycle)
+    except KeyboardInterrupt:
+        print("  stopped")
+    finally:
+        struct.pack_into("<H", outputs, entry[3], 0)
+        for _ in range(10):
+            m.exchange(bytes(outputs), in_bytes)
+            time.sleep(cycle)
+        al = m.r16(REG["al_status"])
+        if al & 0x1F != 8:
+            print(f"  FAIL: left OP during the ramp, AL status {al:#06x}, code {m.r16(REG['al_status_code']):#06x}")
+            ok = False
+        print(f"  longest gap between cycles {worst * 1000:.0f} ms (SyncManager watchdog: 100 ms)")
+        ok = m.request_state("preop") and ok
+        after = struct.unpack("<H", m.sdo_read(index, sub))[0]
+        print(f"  {index:#06x}:{sub} after the ramp: {after}{'' if after == 0 else ' - FAIL, expected 0'}")
+        ok = m.request_state("init") and ok and after == 0
+    return ok
+
+
+def process_data_test(m: Master, out_bytes: int, in_bytes: int) -> bool:
+    """SAFE-OP -> OP with cyclic process data; an output through the RxPDO; the watchdog."""
+    ok = True
+    rx = m.mapping(0x1C12)
+    pattern = next((e for e in rx if e[0] == WS2812_OUTPUTS and e[1] == 1), None)
+    m.configure_fmmus(out_bytes, in_bytes)
+    outputs = bytearray(out_bytes)
+    if not enter_op(m, outputs, in_bytes):
         return False
     inputs = b""
     if pattern is not None:
@@ -653,7 +815,7 @@ def expect_refused(m: Master, state: str, code: int) -> bool:
 
 
 def run(args) -> int:
-    link = SimEsc() if args.simulate else PcapLink(args.iface)
+    link = SimEsc() if args.simulate else open_link(args.iface)
     m = Master(link, args.verbose)
     try:
         m.init_bus()
@@ -664,7 +826,7 @@ def run(args) -> int:
             return 0 if m.print_sii(m.read_sii()) else 1
         if args.command == "state":
             return 0 if m.request_state(args.state) else 1
-        if args.command in ("sdo", "od", "blink"):
+        if args.command in ("sdo", "od", "blink", "ramp"):
             m.read_sii()
             m.configure_mailbox()
             if not m.request_state("preop"):
@@ -702,6 +864,11 @@ def run(args) -> int:
             m.sdo_write(WS2812_OUTPUTS, 2, b"\x00\x00")
             print("LEDs off")
             return 0
+        if args.command == "ramp":
+            index, _, sub = args.object.partition(":")
+            ok = ramp(m, int(index, 16), int(sub or "1", 0), round(args.peak * 10), args.seconds)
+            print("RESULT:", "PASS" if ok else "FAIL")
+            return 0 if ok else 1
         if args.command == "watch":
             last = None
             while True:
@@ -796,6 +963,10 @@ def main() -> int:
     bl.add_argument("--cycles", type=int, default=0, help="on/off cycles, 0 = until Ctrl+C")
     bl.add_argument("--pattern", type=int, default=1, help="strip pattern when on (1 red, 2 yellow, 3 green, 4 blue/white)")
     bl.add_argument("--colour", type=int, default=1, help="single LED palette index when on (1 red, 2 green, 3 blue, ...)")
+    rp = sub.add_parser("ramp", help="an output through the RxPDO in OP: 0 -> peak -> 0 (default: CompressorPwm, 50 %% in 20 s)")
+    rp.add_argument("--object", default=f"{MOTOR_PWM_OUTPUTS:04X}:2", help="index:subindex in hex (default 7028:2, CompressorPwm; 7028:1 ConveyorPwm)")
+    rp.add_argument("--peak", type=float, default=50.0, help="peak in %% for a duty in 1/1000 (default 50; the value written is peak * 10)")
+    rp.add_argument("--seconds", type=float, default=20.0, help="whole ramp, up and down (default 20)")
     sub.add_parser("test", help="end to end: scan, SII, AL states with the slave's checks, CoE identity/info/PDO assignment, process data in OP, watchdog, BOOT refused")
     args = ap.parse_args()
     if args.list:

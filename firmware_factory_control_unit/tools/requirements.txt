@@ -5,5 +5,5 @@ cryptography
 # http.client).
 websockets
 # tools/ethercat_master.py -- raw EtherCAT frames (EtherType 0x88A4) through Npcap (Windows: install
-# Npcap first).
+# Npcap first; without scapy it uses Npcap's wpcap.dll directly).
 scapy

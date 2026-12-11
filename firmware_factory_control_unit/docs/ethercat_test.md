@@ -17,7 +17,9 @@ ethercat: DL status 0x.... - PDI ok, port 0 link up ...
 Die Systemseite der Web-UI zeigt unter "EtherCAT - Slave/Ports/SyncManager und FMMUs" alles, was der ESC
 weiß (AL-Zustand, Statuscode, Fehlerzähler je Port, PHYs, Mailbox- und SDO-Zähler, PDO-Größen).
 
-Vom PC aus, Kabel an Port A (IN), Npcap installiert (`pip install scapy`):
+Vom PC aus, Kabel an Port A (IN), Npcap installiert. Mit scapy (`pip install scapy`) oder unter Windows ohne:
+dann spricht das Skript `wpcap.dll` von Npcap direkt an, `--iface` ist dann der Adaptername (z. B. "Ethernet 5"),
+ein Teil der Beschreibung oder die GUID.
 
 ```
 python tools/ethercat_master.py --list
@@ -26,6 +28,8 @@ python tools/ethercat_master.py --iface "<Netzwerkkarte>" od          # Objektve
 python tools/ethercat_master.py --iface "<Netzwerkkarte>" sdo read 0x1018 2
 python tools/ethercat_master.py --iface "<Netzwerkkarte>" sdo write 0x7064 1 3   # Streifen grün
 python tools/ethercat_master.py --iface "<Netzwerkkarte>" blink
+python tools/ethercat_master.py --iface "<Netzwerkkarte>" ramp       # Kompressor-PWM 0 -> 50 % -> 0 in 20 s über das RxPDO (OP)
+python tools/ethercat_master.py --iface "<Netzwerkkarte>" ramp --object 7028:1 --peak 30 --seconds 10   # Förderband
 ```
 
 Objektindizes: Eingänge 6000h + Modbus-Adresse des ersten Registers der Region, Ausgänge 7000h + ...,
@@ -35,6 +39,10 @@ dieselbe Adresse.
 `test` fährt in OP zyklische Prozessdaten (LWR/LRD), setzt das Streifenmuster über das RxPDO (grün,
 per SDO zurückgelesen) und hört dann auf: der SyncManager-Watchdog muss die Ausgänge auf 0 setzen
 (SAFE-OP mit Fehler 0x001B).
+
+`ramp` fährt einen 16-Bit-Ausgang der zugeordneten RxPDOs in OP als Dreieck (Zyklus 10 ms), setzt ihn danach auf 0
+und liest ihn in PRE-OP per SDO zurück. `CompressorPwm` (7028h:02) wirkt nur bei `VfdCompressorEnable = 0`, sonst
+stellt der FU-20 den Ausgang (`docs/fu20.md`); das Skript weist darauf hin.
 
 Mit TwinCAT: die ESI `generated/FactoryControlUnit.xml` (vom Builder erzeugt, Schritt
 `GenerateRegisterAccessFiles`) nach `C:\TwinCAT\3.1\Config\Io\EtherCAT` kopieren, TwinCAT neu laden, "Scan".

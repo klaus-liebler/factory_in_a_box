@@ -66,6 +66,7 @@ const WORKSPACES: [string, boolean][] = [
 	["terminal-app", false],
 	["roarm-teach-app", false],
 	["fu20-app", true],
+	["fu20-kompressor-app", true],
 	["iolink-sensor-app", true],
 	["plc-ide-app", false],
 	["hmi-runtime-app", false],

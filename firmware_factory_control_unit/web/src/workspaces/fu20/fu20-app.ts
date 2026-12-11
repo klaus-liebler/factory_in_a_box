@@ -2,7 +2,8 @@
 // für den Frequenzumrichter, der in der Firmware rechnet (src/features/fu20, docs/fu20.md). Bedienlogik und
 // Darstellung sind die der Offline-Demo (sim/*.js); statt des Browser-Modells steht dahinter RegisterDrive:
 // es liest den Registerblock 300..399 (10 Hz) und schreibt jede Bedienhandlung als Register. Mehrere Browser
-// sehen so dasselbe Gerät, und eine SPS kann es parallel über dieselben Register führen.
+// sehen so dasselbe Gerät, und eine SPS kann es parallel über dieselben Register führen. Die Firmware hat
+// zwei FU-20: fu20-app zeigt den für das Förderband, fu20-kompressor-app den für den Kompressor.
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "../devsim.css";
@@ -12,7 +13,7 @@ import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import { Poller, pollingGroup } from "../../core/poller.ts";
 import { fetchRegisters, regValue, writeRegister, type RegisterValues } from "../../core/registers.ts";
 import { REGIONS, type RegisterDef } from "../../../generated/register-map.ts";
-import { RegisterDrive } from "./sim/register-drive.js";
+import { RegisterDrive, TARGETS, type DriveTarget } from "./sim/register-drive.js";
 import { Bop } from "./sim/bop.js";
 import { Device3D } from "./sim/device3d.ts";
 import { Software } from "./sim/software.js";
@@ -29,6 +30,8 @@ type View = "geraet" | "beide" | "software";
 
 @customElement("fu20-app")
 export class Fu20App extends LitElement implements WorkspaceApp {
+	/** Welcher FU-20 der Firmware: Registerpräfix, Blöcke, PWM-Ausgang. */
+	protected readonly target: DriveTarget = TARGETS.conveyor;
 	@state() private view: View = "beide";
 	@state() private hint = "";
 	private values: RegisterValues | null = null;
@@ -77,7 +80,7 @@ export class Fu20App extends LitElement implements WorkspaceApp {
 		const view = (v: View, label: string, icon: "actuator" | "dashboard" | "registers", title: string) =>
 			({ id: v, label, icon, active: this.view === v, title, run: () => this.setView(v) });
 		setAppRibbon(this, [
-			{ id: "fu20", label: "FU-20", groups: [
+			{ id: this.target.prefix.toLowerCase(), label: `FU-20 ${this.target.label}`, groups: [
 				{ label: "Ansicht", commands: [
 					view("geraet", "Gerät", "actuator", "Nur das 3D-Gerät (z. B. für den Beamer)"),
 					view("beide", "Beide", "dashboard", "Gerät und FU-Assistent nebeneinander"),
@@ -85,7 +88,7 @@ export class Fu20App extends LitElement implements WorkspaceApp {
 				] },
 				{ label: "Kamera", commands: [
 					{ id: "camDev", label: "Bedienfeld", icon: "keyboard", title: "Auf das Bedienfeld zoomen", run: () => this.device?.focusDevice() },
-					{ id: "camAll", label: "Gesamt", icon: "home", title: "Umrichter, Motor und Förderband", run: () => this.device?.focusOverview() },
+					{ id: "camAll", label: "Gesamt", icon: "home", title: `Umrichter, Motor und ${this.target.label}`, run: () => this.device?.focusOverview() },
 				] },
 				pollingGroup(this.poller, "die Umrichterwerte"),
 			] },
@@ -97,7 +100,8 @@ export class Fu20App extends LitElement implements WorkspaceApp {
 		const scene = this.querySelector<HTMLElement>(".fu20-scene");
 		const sw = this.querySelector<HTMLElement>(".fu20-software");
 		if (!scene || !sw) return;
-		this.drive = new RegisterDrive({
+		this.drive = new RegisterDrive(
+			{
 			get: (name) => {
 				const d = BY_KEY.get(name);
 				return d ? regValue(this.values, d) : undefined;
@@ -108,9 +112,11 @@ export class Fu20App extends LitElement implements WorkspaceApp {
 				await writeRegister(d, value);
 				this.poller.refresh();
 			},
-		});
+			},
+			this.target,
+		);
 		const drive = this.drive;
-		const conveyor = { get duty() { return drive.conveyorPwm; } };
+		const conveyor = { get duty() { return drive.outputPwm; } };
 		this.bop = new Bop(drive);
 		this.trend = new Trend(drive, conveyor);
 		this.device = new Device3D(scene, drive, this.bop);
@@ -167,7 +173,7 @@ export class Fu20App extends LitElement implements WorkspaceApp {
 
 	render() {
 		return html`<div class="devsim" data-view=${this.view}>
-			<header class="ds-head"><b>FU-20 Lehrumrichter</b> <span>Frequenzumrichter in der FCU: Gerät und Inbetriebnahme-Software</span></header>
+			<header class="ds-head"><b>FU-20 Lehrumrichter ${this.target.label}</b> <span>Frequenzumrichter in der FCU (${this.target.pwmName}): Gerät und Inbetriebnahme-Software</span></header>
 			<div class="ds-panes">
 				<section class="ds-device">
 					<div class="ds-scene fu20-scene"></div>
@@ -185,4 +191,10 @@ export class Fu20App extends LitElement implements WorkspaceApp {
 	protected firstUpdated(): void {
 		if (this.shown) this.build();
 	}
+}
+
+/** Der zweite FU-20 der Firmware: er stellt den Kompressor (CompressorPwm, Register ab 200 / 270). */
+@customElement("fu20-kompressor-app")
+export class Fu20KompressorApp extends Fu20App {
+	protected override readonly target: DriveTarget = TARGETS.compressor;
 }

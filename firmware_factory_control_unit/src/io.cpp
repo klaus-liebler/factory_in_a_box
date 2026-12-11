@@ -542,7 +542,7 @@ void cycle_work(std::uint32_t now) noexcept {
         malibotti::cycle(now);
         if constexpr (build::device_simulators) {
             weighing::cycle(now);  // no load cell on the test rig: signal source simulation
-            fu20::cycle(now);  // before the outputs: it sets ConveyorPwm
+            fu20::cycle(now);  // before the outputs: it sets ConveyorPwm and CompressorPwm
             iolink_sensor::cycle(now);  // after the inputs: it may replace light barrier 1
         }
         plc::project::cycle();
@@ -571,7 +571,7 @@ void cycle_work(std::uint32_t now) noexcept {
     timed(SRoarm, [&] { roarm::cycle(now); });
     timed(SMalibotti, [&] { malibotti::cycle(now); });
     if constexpr (build::device_simulators) {
-        timed(SFu20, [&] { fu20::cycle(now); });  // before the outputs: it sets ConveyorPwm
+        timed(SFu20, [&] { fu20::cycle(now); });  // before the outputs: it sets ConveyorPwm and CompressorPwm
         timed(SIolink, [&] { iolink_sensor::cycle(now); });
     }  // after the inputs: it may replace light barrier 1
     timed(SPlc, [] { plc::project::cycle(); });

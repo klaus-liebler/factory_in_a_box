@@ -5,6 +5,7 @@
 
 import { PARAMS, PARAM_BY_ID, GROUPS, CONN_MACROS, APP_MACROS, FAULTS, WARNINGS, SETUP_MOTOR } from './params.js';
 import { fmt } from './drive-base.js';
+import { TARGETS } from './register-drive.js';
 import { h, esc, de, toast, download } from '../../devsim.ts';
 
 const nf = (v, d = 2) => de(Number(v), d);
@@ -23,6 +24,7 @@ const PAGES = [
 export class Software {
   constructor(root, drive, fcu, trend) {
     this.d = drive; this.fcu = fcu; this.trend = trend;
+    this.t = drive.target ?? TARGETS.conveyor;  // was dieser FU-20 stellt: Förderband oder Kompressor
     this.root = root;
     this.page = 'home';
     this.paramGroup = 'ALL';
@@ -49,7 +51,7 @@ export class Software {
     const body = h('<div class="sw-body"></div>');
     this.nav = h('<nav class="sw-nav"></nav>');
     for (const [id, name, ic] of PAGES) {
-      const b = h(`<button data-page="${id}"><span class="ic">${ic}</span>${name}</button>`);
+      const b = h(`<button data-page="${id}"><span class="ic">${ic}</span>${id === 'fcu' ? this.t.label : name}</button>`);
       b.onclick = () => this.show(id);
       this.nav.append(b);
     }
@@ -99,7 +101,7 @@ export class Software {
           <tr><td>Sollwert nach Begrenzung r0020</td><td><b data-live="fset"></b> Hz</td></tr>
           <tr><td>Grenzen P1080 … P1082</td><td data-live="limits"></td></tr>
           <tr><td>Rampen P1120 / P1121</td><td data-live="ramps"></td></tr>
-          <tr><td>Förderband-PWM (FCU, Register 40)</td><td><b data-live="pwm"></b> ‰</td></tr>
+          <tr><td>${this.t.label}-PWM (FCU, Register ${this.t.pwmReg})</td><td><b data-live="pwm"></b> ‰</td></tr>
         </table>
       </section>
       <section class="box"><h3>Meldungen</h3><div data-live="msgs" class="msgs"></div>
@@ -311,7 +313,7 @@ export class Software {
         <div class="sp"><label>HSW <code data-live="hsw"></code> = <b data-live="hswHz"></b> Hz</label><input type="range" min="-16384" max="16384" step="64" value="${d.s.fb.hsw << 16 >> 16}" data-hsw></div>
         <div class="row"><label>Zustandswort ZSW1 (r0052) <code data-live="zsw"></code></label></div>
       </section>
-      <section class="box"><h3>Last am Förderband & Netz</h3>
+      <section class="box"><h3>Last am ${this.t.label} & Netz</h3>
         <div class="sp"><label>Lastmoment <b data-live="ld"></b> % vom Nennmoment</label><input type="range" min="0" max="160" step="1" value="${d.s.load.torquePct}" data-load="torquePct"></div>
         <div class="sp"><label>Losbrechmoment zusätzlich <b data-live="lb"></b> %</label><input type="range" min="0" max="150" step="1" value="${d.s.load.breakawayPct}" data-load="breakawayPct"></div>
         <div class="sp"><label>Schwungmasse Last <b data-live="lj"></b> × Motorträgheit</label><input type="range" min="0" max="60" step="1" value="${d.s.load.inertia}" data-load="inertia"></div>
@@ -368,35 +370,40 @@ export class Software {
     </div>`));
   }
 
-  // ------------------------------------------------------------------ Förderband (FCU)
+  // ------------------------------------------------------------------ Förderband / Kompressor (FCU)
   page_fcu() {
-    const m = this.main, d = this.d;
-    m.append(h(`<h2>Förderband: der FU-20 stellt den Bandmotor</h2>`));
+    const m = this.main, d = this.d, t = this.t;
+    const hr = (a, b) => (b === undefined ? `${t.hold + a}` : `${t.hold + a} / ${t.hold + b}`);
+    const hs = (a, b) => `${t.hold + a}…${t.hold + b}`;
+    const ir = (a, b) => (b === undefined ? `${t.input + a}` : `${t.input + a} / ${t.input + b}`);
+    const is = (a, b) => `${t.input + a}…${t.input + b}`;
+    const block = t.hold === t.input ? `Block ${t.hold}…${t.hold + 99}` : `Holding ab ${t.hold}, Input ab ${t.input}`;
+    m.append(h(`<h2>${t.label}: der FU-20 stellt den ${t.motor}</h2>`));
     m.append(h(`<div class="grid2">
-      <section class="box"><h3>Abbildung Umrichter → Förderband</h3>
-        <p class="muted">Der FU-20 rechnet in der FCU-Firmware. Der reale Förderbandmotor hängt an einem MOSFET (TIM4_CH3, 1 kHz), sein Tastgrad ist das Holding-Register <b>40 „ConveyorPwm“</b>. Ist die Kopplung ein, setzt der FU-20 es in jedem Zyklus (50 ms) aus seiner Drehzahl: Rampen, Grenzen und Störungen wirken am echten Band.</p>
-        <label class="switch big"><input type="checkbox" data-band ${d.enable ? 'checked' : ''}><span></span> FU-20 stellt das Förderband (Fu20Enable)</label>
-        <label class="fld"><span>Tastgrad bei Nenndrehzahl P0311 (Fu20PwmAtRated)</span><div class="inp"><input type="number" data-pwmrated value="${d.pwmAtRated}" min="0" max="1000"><i>‰</i></div></label>
-        <p class="muted">Rückwärts kann die MOSFET-Stufe nicht: negative Drehzahl ergibt 0 ‰ (P1110 = 1 setzen, z. B. mit Anwendungsmakro AP030).</p>
+      <section class="box"><h3>Abbildung Umrichter → ${t.label}</h3>
+        <p class="muted">Der FU-20 rechnet in der FCU-Firmware. Der reale ${t.motor} hängt an einem MOSFET (${t.channel}, 1 kHz), sein Tastgrad ist das Holding-Register <b>${t.pwmReg} „${t.pwmName}“</b>. Ist die Kopplung ein, setzt der FU-20 es in jedem Zyklus (50 ms) aus seiner Drehzahl: Rampen, Grenzen und Störungen wirken am echten Motor.</p>
+        <label class="switch big"><input type="checkbox" data-band ${d.enable ? 'checked' : ''}><span></span> FU-20 stellt den ${t.motor} (${t.field}Enable)</label>
+        <label class="fld"><span>Tastgrad bei Nenndrehzahl P0311 (${t.field}PwmAtRated)</span><div class="inp"><input type="number" data-pwmrated value="${d.pwmAtRated}" min="0" max="1000"><i>‰</i></div></label>
+        <p class="muted">Rückwärts kann die MOSFET-Stufe nicht: negative Drehzahl ergibt 0 ‰ (P1110 = 1 setzen, z. B. mit Anwendungsmakro ${t.id === 'compressor' ? 'AP010' : 'AP030'}).</p>
         <canvas class="map" width="560" height="180"></canvas>
-        <table class="kv"><tr><td>ConveyorPwm jetzt</td><td><b data-live="pwm"></b> ‰</td></tr></table>
+        <table class="kv"><tr><td>${t.pwmName} jetzt</td><td><b data-live="pwm"></b> ‰</td></tr></table>
       </section>
-      <section class="box"><h3>Registerabbild (Block 300…399)</h3>
+      <section class="box"><h3>Registerabbild (${block})</h3>
         <p class="muted">Wie ein realer Umrichter am Feldbus: Jede SPS, Modbus TCP, OPC UA oder diese Seite liest und schreibt dieselben Register. Die Firmware prüft jeden Parameter und schreibt bei einem unzulässigen Wert den gültigen zurück.</p>
         <table class="tbl"><tr><th>Holding</th><th>Inhalt</th></tr>
-          <tr><td>300</td><td>Fu20Enable (Förderband)</td></tr>
-          <tr><td>301 / 302</td><td>Steuerwort STW1 / Hauptsollwert HSW (4000 hex = P2000)</td></tr>
-          <tr><td>303</td><td>Bedienfeld-Taste (Antwort 0 / −1)</td></tr>
-          <tr><td>304 / 305</td><td>Klemmen DI1…DI4 / AI1 (0,01 V)</td></tr>
-          <tr><td>306…309</td><td>Last, Netz, Tastgrad bei Nenndrehzahl</td></tr>
-          <tr><td>310…352</td><td>Parameter P0003…P0731 (skaliert, z. B. P1120 in 0,01 s)</td></tr>
-          <tr><td>360 / 361</td><td>Makro Cn / AP anwenden</td></tr>
+          <tr><td>${hr(0)}</td><td>Kopplung an ${t.pwmName} (Enable)</td></tr>
+          <tr><td>${hr(1, 2)}</td><td>Steuerwort STW1 / Hauptsollwert HSW (4000 hex = P2000)</td></tr>
+          <tr><td>${hr(3)}</td><td>Bedienfeld-Taste (Antwort 0 / −1)</td></tr>
+          <tr><td>${hr(4, 5)}</td><td>Klemmen DI1…DI4 / AI1 (0,01 V)</td></tr>
+          <tr><td>${hs(6, 9)}</td><td>Last, Netz, Tastgrad bei Nenndrehzahl</td></tr>
+          <tr><td>${hs(10, 52)}</td><td>Parameter P0003…P0731 (skaliert, z. B. P1120 in 0,01 s)</td></tr>
+          <tr><td>${hr(60, 61)}</td><td>Makro Cn / AP anwenden</td></tr>
         </table>
         <table class="tbl"><tr><th>Input</th><th>Inhalt</th></tr>
-          <tr><td>300 / 301</td><td>Zustandswort ZSW1 / Hauptistwert HIW</td></tr>
-          <tr><td>302…306</td><td>Zustand, Störung, Warnung, Warnbits, r0947</td></tr>
-          <tr><td>307…316</td><td>r0020…r0034, Identifikation</td></tr>
-          <tr><td>317 / 318</td><td>abgelehnter Parameterzugriff: Grund / Nummer</td></tr>
+          <tr><td>${ir(0, 1)}</td><td>Zustandswort ZSW1 / Hauptistwert HIW</td></tr>
+          <tr><td>${is(2, 6)}</td><td>Zustand, Störung, Warnung, Warnbits, r0947</td></tr>
+          <tr><td>${is(7, 16)}</td><td>r0020…r0034, Identifikation</td></tr>
+          <tr><td>${ir(17, 18)}</td><td>abgelehnter Parameterzugriff: Grund / Nummer</td></tr>
         </table>
       </section>
     </div>`));
@@ -431,7 +438,7 @@ export class Software {
         <button class="stop" data-fac>Werkseinstellung laden</button>
       </section>
     </div>`));
-    m.querySelector('[data-exp]').onclick = () => download('fu20-parameter.json', this.d.exportParams(), 'application/json');
+    m.querySelector('[data-exp]').onclick = () => download(this.t.id === 'compressor' ? 'fu20-kompressor-parameter.json' : 'fu20-parameter.json', this.d.exportParams(), 'application/json');
     m.querySelector('[data-imp]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { this.d.importParams(await f.text()); this.toast('Parametersatz geladen.', 'ok'); } catch (err) { this.toast('Datei ungültig: ' + err.message, 'err'); } };
     m.querySelector('[data-fac]').onclick = () => {
       if (this.d.running) { this.toast('Antrieb läuft.', 'err'); return; }

@@ -1,5 +1,5 @@
 // Settings in the flash (rtos::storage::Nvs): one store for every module that keeps settings -
-// the MQTT connection ("mqtt.settings", mqtt.cpp), the FU-20's parameters ("fu20.params",
+// the MQTT connection ("mqtt.settings", mqtt.cpp), the FU-20s' parameters ("fu20.params" and "fu20komp.params",
 // features/fu20/fu20.cpp) and the IO-Link sensor's ("iolsens.params", features/iolink_sensor/iolink_sensor.cpp). Two sectors right below the web accounts (auth.cpp), which have two
 // below the PLC's slots; FLASH_DATA_START in CMakeLists.txt keeps the image out of all of them.
 //

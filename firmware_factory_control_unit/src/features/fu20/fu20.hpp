@@ -2,6 +2,8 @@
 // eines realen Kompaktumrichters (Block 300..399, schema/register_map/Fu20*.cs). Ist Fu20Enable = 1,
 // stellt er das Förderband (ConveyorPwm) aus seiner Drehzahl: Rampen, Grenzen, Störungen und das
 // Bedienfeld wirken so am echten Band, obwohl es nur über einen MOSFET läuft.
+// Ein zweites Gerät gleicher Art stellt den Kompressor (CompressorPwm, Fu20KompEnable, Holding ab 200,
+// Input ab 270); setup(), cycle() und store_pending_changes() bedienen beide.
 #pragma once
 
 #include <cstdint>

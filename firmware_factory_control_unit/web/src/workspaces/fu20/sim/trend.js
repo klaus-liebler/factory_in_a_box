@@ -14,7 +14,7 @@ export class Trend {
       { name: 'Strom r0027 [A]', color: '#d8343b', get: (d) => d.s.current, on: true, unit: 'A' },
       { name: 'Zwischenkreis r0026 [V]', color: '#8a4fd8', get: (d) => d.s.vdc, on: false, unit: 'V' },
       { name: 'Moment r0031 [Nm]', color: '#e5a50a', get: (d) => d.s.torque, on: false, unit: 'Nm' },
-      { name: 'Förderband-PWM [‰]', color: '#0e9aa7', get: (d, f) => f.duty, on: false, unit: '‰' },
+      { name: `${drive.target?.label ?? 'Förderband'}-PWM [‰]`, color: '#0e9aa7', get: (d, f) => f.duty, on: false, unit: '‰' },
     ];
   }
   sample(t) {

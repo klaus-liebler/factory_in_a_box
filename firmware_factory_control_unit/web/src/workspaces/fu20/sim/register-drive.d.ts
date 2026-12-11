@@ -5,10 +5,24 @@ export interface RegisterIo {
 }
 export declare const BOP: Record<string, number>;
 export declare function regName(id: string): string;
+export interface DriveTarget {
+	id: "conveyor" | "compressor";
+	prefix: string;
+	field: string;
+	label: string;
+	motor: string;
+	pwmReg: number;
+	pwmName: string;
+	channel: string;
+	hold: number;
+	input: number;
+}
+export declare const TARGETS: { conveyor: DriveTarget; compressor: DriveTarget };
 export declare class RegisterDrive {
-	constructor(io: RegisterIo);
+	constructor(io: RegisterIo, target?: DriveTarget);
+	readonly target: DriveTarget;
 	online: boolean;
-	conveyorPwm: number;
+	outputPwm: number;
 	s: { t: number; fault: number; pulses: boolean; warnings: Set<number>; [k: string]: unknown };
 	read(id: string): number;
 	p: Record<string, number>;

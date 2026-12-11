@@ -1,7 +1,7 @@
 // sim/register-drive.js: der FU-20 der Firmware hinter der Schnittstelle des Browser-Modells -- Register
 // lesen (Skalierung, Zustand, Störungen) und jede Bedienhandlung als Registerschreibzugriff.
 import { describe, expect, it } from "vitest";
-import { RegisterDrive, BOP } from "./sim/register-drive.js";
+import { RegisterDrive, BOP, TARGETS } from "./sim/register-drive.js";
 
 function rig(initial: Record<string, number> = {}) {
 	const regs = new Map<string, number>(Object.entries({ FU20ZSW1: 0x0233, FU20P1120: 1000, FU20P1082: 5000, FU20P1040: -1250, FU20P0700: 1, FU20R0021: 2500, FU20R0022: 712, FU20R0027: 41, FU20STATE: 0x101, ...initial }));
@@ -83,5 +83,19 @@ describe("RegisterDrive", () => {
 		d.patch("pc", { active: false });
 		expect(writes).toContainEqual(["FU20P0700", 1]);
 		expect(writes).toContainEqual(["FU20STW1", 0x047e]);
+	});
+
+	it("der Kompressor-FU-20 liest und schreibt nur seine Register (FU20KOMP..., CompressorPwm)", () => {
+		const regs = new Map<string, number>(Object.entries({ FU20ZSW1: 0x0233, FU20P1120: 1000, CONVEYORPWM: 111, FU20KOMPZSW1: 0x0233, FU20KOMPP1120: 2000, FU20KOMPENABLE: 1, COMPRESSORPWM: 420 }));
+		const writes: [string, number][] = [];
+		const drive = new RegisterDrive({ get: (name) => regs.get(name), write: async (name, value) => void writes.push([name, value]) }, TARGETS.compressor);
+		drive.apply();
+		expect(drive.online).toBe(true);
+		expect(drive.p.P1120).toBe(20);
+		expect(drive.outputPwm).toBe(420);
+		const d = drive as unknown as { set(id: string, v: number): string | null; setConveyor(enable?: boolean, pwm?: number): void };
+		expect(d.set("P1120", 2.5)).toBeNull();
+		d.setConveyor(false, undefined);
+		expect(writes).toEqual([["FU20KOMPP1120", 250], ["FU20KOMPENABLE", 0]]);
 	});
 });

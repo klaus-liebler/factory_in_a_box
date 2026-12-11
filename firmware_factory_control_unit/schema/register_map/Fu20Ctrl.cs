@@ -1,7 +1,7 @@
 using UniversalRegisterAccess;
 
 // FU-20 Lehrumrichter (src/features/fu20, docs/fu20.md): Prozessdaten, Bedienfeld, simulierte Klemmen
-// und Last. Block 300..399 (Holding und Input); die Parameter stehen in Fu20Param.cs (310..352).
+// und Last. Block 300..399 (Holding und Input; der zweite FU-20 fuer den Kompressor: Fu20KompCtrl.cs); die Parameter stehen in Fu20Param.cs (310..352).
 
 [ModbusRegion("FU-20 Steuerung")]
 public class Fu20Ctrl

@@ -140,13 +140,8 @@ const segmentEntries = segments
 const out = `// GENERATED FILE — do not edit by hand.
 // Produced by web/tools/roarm-meshes/extract-robot-data.mjs from robot-primitives.json (step-to-primitives.py,
 // CAD model ${primitives.source}) and the Waveshare RoArm-M3 URDF joint data.
-import type { Vec3, Quat } from './math.ts'
-import { makePlacedParts, type PartPlacement, type PrismSpec } from './primitives.ts'
-
-export interface Mesh {
-  positions: Float32Array
-  indices: Uint16Array
-}
+import type { Vec3, Quat } from '../../../core/3d/math.ts'
+import { makePlacedParts, type Mesh, type PartPlacement, type PrismSpec } from '../../../core/3d/primitives.ts'
 
 export interface Segment {
   name: string

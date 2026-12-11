@@ -18,8 +18,7 @@
     "@fiab/plc": "*",
     "@klaus-liebler/ui-shell": "file:../../../npm-packages/@klaus-liebler/ui-shell",
     "earcut": "^3.2.4",
-    "lit": "^3.3.2",
-    "ogl": "^1.0.11"
+    "lit": "^3.3.2"
   },
   "devDependencies": {
     "@klaus-liebler/vite-firmware-single-file": "file:../../../npm-packages/@klaus-liebler/vite-firmware-single-file",

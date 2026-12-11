@@ -1,10 +1,11 @@
-// 3D view of the WT-40 setup with the FCU's own WebGL layer (OGL, roarm/3d/oglRenderer.ts): the DIN-rail
+// 3D view of the WT-40 setup with the shared 3D base (core/3d: scene renderer, orbit camera): the DIN-rail
 // transmitter with its printed front (display and LEDs drawn on a canvas texture) and four keys that can be
 // pressed and held, a signal tower on the outputs, and the platform scale with its single-point load cell,
 // test weights and a workpiece that are put on and taken off by clicking. Z is up, units are meters.
-import { OglRenderer, type PartHandle, type TexturedHandle } from "../roarm/3d/oglRenderer.ts";
-import { makeBox, makeFrustum } from "../roarm/3d/primitives.ts";
-import { add, clamp, quatFromAxisAngle, quatLookAt, rotateVec3, sub, type Pose, type Quat, type Vec3 } from "../roarm/3d/math.ts";
+import { SceneRenderer, type PartHandle, type TexturedHandle } from "../../core/3d/scene-renderer.ts";
+import { makeBox, makeFrustum } from "../../core/3d/primitives.ts";
+import { add, quatFromAxisAngle, type Quat, type Vec3 } from "../../core/3d/math.ts";
+import { OrbitView, type OrbitPose } from "../../core/3d/orbit-view.ts";
 import type { Disp, Key, WtPanel } from "./wt-panel.ts";
 import { PLATFORM_G, WEIGHTS, type Plant } from "./wt-plant.ts";
 
@@ -15,6 +16,7 @@ const FRONT_Y = MOD[1] - DEPTH / 2; // -0.1
 const PX = 6; // canvas pixels per mm
 const FACE_Q: Quat = quatFromAxisAngle([1, 0, 0], Math.PI / 2); // local +Z -> world -Y
 const PLAT: Vec3 = [0.3, -0.2, 0.046]; // platform top centre
+const VIEW_ALL: OrbitPose = { center: [0.18, -0.15, 0.1], yaw: -1.25, pitch: 0.42, dist: 0.85 };
 const SHELF_Y = -0.36;
 
 /** mm on the front face (from its top left corner) -> world */
@@ -111,10 +113,8 @@ export function drawFace(g: CanvasRenderingContext2D, d: Disp, phase: boolean): 
 	g.fillText(d.menu ? "SETUP" : "", mm(27), mm(55.5));
 }
 
-interface Pick { id: string; pos: () => Vec3; r: number }
-
 export class Wt3D {
-	private ogl: OglRenderer;
+	private ogl: SceneRenderer;
 	private canvas: HTMLCanvasElement;
 	private face: TexturedHandle;
 	private faceCanvas = document.createElement("canvas");
@@ -125,11 +125,7 @@ export class Wt3D {
 	private platformParts: PartHandle[] = [];
 	private weightParts = new Map<string, PartHandle[]>();
 	private weightPos = new Map<string, Vec3>();
-	private picks: Pick[] = [];
-	private yaw = -1.25; private pitch = 0.42; private dist = 0.85;
-	private center: Vec3 = [0.18, -0.15, 0.1];
-	private drag: { x: number; y: number; mode: "orbit" | "pan" } | null = null;
-	private pressedKey: Key | null = null;
+	private orbit: OrbitView;
 	visible = true;
 	onHover: ((text: string) => void) | null = null;
 
@@ -137,7 +133,15 @@ export class Wt3D {
 		this.canvas = document.createElement("canvas");
 		this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block";
 		host.append(this.canvas);
-		this.ogl = new OglRenderer(this.canvas);
+		this.ogl = new SceneRenderer(this.canvas);
+		this.orbit = new OrbitView(this.canvas, {
+			...VIEW_ALL, pitchMin: -0.2, pitchMax: 1.45, distMin: 0.12, distMax: 3,
+			onPress: (id, down) => this.press(id, down),
+			onHover: (id) => {
+				const w = id?.startsWith("w:") ? WEIGHTS.find((x) => x.id === id.slice(2)) : null;
+				this.onHover?.(id ? (w ? `${w.label}: klicken zum Auflegen/Abnehmen` : id === "platform" ? "Plattform abnehmen/aufsetzen (Totlast)" : "Taste: drücken, für lang 2 s halten") : "");
+			},
+		});
 		this.faceCanvas.width = FACE_W * 1000 * PX; this.faceCanvas.height = FACE_H * 1000 * PX;
 		this.build();
 		this.face = this.ogl.createTexturedQuad(this.faceCanvas, FACE_W, FACE_H);
@@ -145,16 +149,11 @@ export class Wt3D {
 		this.platform = this.platformParts[0];
 		new ResizeObserver(() => this.resize()).observe(host);
 		this.resize();
-		this.canvas.addEventListener("pointerdown", (e) => this.down(e));
-		this.canvas.addEventListener("pointermove", (e) => this.move(e));
-		window.addEventListener("pointerup", () => this.up());
-		this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.dist = clamp(this.dist * (1 + Math.sign(e.deltaY) * 0.1), 0.12, 3); }, { passive: false });
-		this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 		const loop = () => { requestAnimationFrame(loop); if (this.visible) this.frame(); };
 		requestAnimationFrame(loop);
 	}
 
-	private part(mesh: Parameters<OglRenderer["createPart"]>[0], color: RGB, pos: Vec3, quat: Quat = [0, 0, 0, 1], metallic = 0, roughness = 0.6): PartHandle {
+	private part(mesh: Parameters<SceneRenderer["createPart"]>[0], color: RGB, pos: Vec3, quat: Quat = [0, 0, 0, 1], metallic = 0, roughness = 0.6): PartHandle {
 		const p = this.ogl.createPart(mesh, color, 1, { metallic, roughness });
 		this.ogl.setPose(p, { pos, quat });
 		return p;
@@ -179,7 +178,7 @@ export class Wt3D {
 		for (const k of KEYS) {
 			const p = this.part(makeBox(0.0095, 0.004, 0.0095), [60, 68, 76], faceToWorld(k.x, KEY_Y, 0.002), undefined, 0, 0.45);
 			this.keyParts.set(k.k, p);
-			this.picks.push({ id: `key:${k.k}`, pos: () => faceToWorld(k.x, KEY_Y, 0.003), r: 0.0065 });
+			this.orbit.targets.push({ id: `key:${k.k}`, pos: () => faceToWorld(k.x, KEY_Y, 0.003), r: 0.0065 });
 		}
 		// signal tower: OUT1 yellow (bottom), OUT2 red, OUT3 green (top) - "H1..H3"
 		const tx = 0.11, tz = 0.17;
@@ -194,7 +193,7 @@ export class Wt3D {
 		this.part(makeBox(0.012, 0.0128, 0.0255), [40, 40, 40], [PLAT[0] + 0.005, PLAT[1], 0.0287]); // strain gauge cover
 		this.platformParts.push(this.part(makeBox(0.21, 0.21, 0.004), [220, 224, 228], [PLAT[0], PLAT[1], PLAT[2] - 0.002], undefined, 0.85, 0.3));
 		this.platformParts.push(this.part(makeBox(0.03, 0.0127, 0.004), [90, 95, 100], [PLAT[0] + 0.05, PLAT[1], PLAT[2] - 0.006]));
-		this.picks.push({ id: "platform", pos: () => [PLAT[0] + 0.08, PLAT[1] - 0.08, PLAT[2]], r: 0.012 });
+		this.orbit.targets.push({ id: "platform", pos: () => [PLAT[0] + 0.08, PLAT[1] - 0.08, PLAT[2]], r: 0.012 });
 		// cable to the bottom terminals
 		this.ogl.createLines([
 			{ a: [PLAT[0] + 0.065, PLAT[1], 0.028], b: [PLAT[0] + 0.1, PLAT[1] + 0.02, 0.01] },
@@ -212,7 +211,7 @@ export class Wt3D {
 				parts.push(this.part(makeFrustum(16, r * 0.45, h, r * 0.35, h + r * 0.55, true), [205, 208, 212], [0, 0, 0], undefined, 0.95, 0.25));
 			}
 			this.weightParts.set(w.id, parts);
-			this.picks.push({ id: `w:${w.id}`, pos: () => add(this.weightPos.get(w.id) ?? [0, 0, 0], [0, 0, 0.012]), r: w.kind === "piece" ? 0.016 : 0.0075 * Math.cbrt(w.grams / 20) + 0.004 });
+			this.orbit.targets.push({ id: `w:${w.id}`, pos: () => add(this.weightPos.get(w.id) ?? [0, 0, 0], [0, 0, 0.012]), r: w.kind === "piece" ? 0.016 : 0.0075 * Math.cbrt(w.grams / 20) + 0.004 });
 			void i;
 		});
 	}
@@ -237,77 +236,13 @@ export class Wt3D {
 		this.ogl.resize(w, h, Math.min(2, window.devicePixelRatio || 1));
 	}
 
-	private cameraPose(): Pose {
-		const cp = Math.cos(this.pitch);
-		const eye: Vec3 = add(this.center, [Math.cos(this.yaw) * cp * this.dist, Math.sin(this.yaw) * cp * this.dist, Math.sin(this.pitch) * this.dist]);
-		return { pos: eye, quat: quatLookAt(eye, this.center, [0, 0, 1]) };
-	}
+	focusPanel(): void { this.orbit.setPose({ center: [MOD[0], FRONT_Y, MOD[2] - 0.005], yaw: -Math.PI / 2, pitch: 0.05, dist: 0.2 }); }
+	focusAll(): void { this.orbit.setPose(VIEW_ALL); }
+	focusScale(): void { this.orbit.setPose({ center: [PLAT[0], PLAT[1] - 0.05, 0.03], yaw: -1.35, pitch: 0.55, dist: 0.5 }); }
 
-	focusPanel(): void { this.center = [MOD[0], FRONT_Y, MOD[2] - 0.005]; this.yaw = -Math.PI / 2; this.pitch = 0.05; this.dist = 0.2; }
-	focusAll(): void { this.center = [0.18, -0.15, 0.1]; this.yaw = -1.25; this.pitch = 0.42; this.dist = 0.85; }
-	focusScale(): void { this.center = [PLAT[0], PLAT[1] - 0.05, 0.03]; this.yaw = -1.35; this.pitch = 0.55; this.dist = 0.5; }
-
-	private project(p: Vec3): [number, number, number] | null {
-		const cam = this.cameraPose();
-		const inv: Quat = [-cam.quat[0], -cam.quat[1], -cam.quat[2], cam.quat[3]];
-		const l = rotateVec3(inv, sub(p, cam.pos));
-		const z = -l[2];
-		if (z < 0.01) return null;
-		const H = this.host.clientHeight, W = this.host.clientWidth;
-		const f = H / 2 / Math.tan((40 * Math.PI) / 180 / 2);
-		return [W / 2 + (l[0] * f) / z, H / 2 - (l[1] * f) / z, f / z];
-	}
-
-	private pick(e: PointerEvent): Pick | null {
-		const r = this.canvas.getBoundingClientRect();
-		const x = e.clientX - r.left, y = e.clientY - r.top;
-		let best: Pick | null = null, bestD = Infinity;
-		for (const p of this.picks) {
-			const s = this.project(p.pos());
-			if (!s) continue;
-			const d = Math.hypot(s[0] - x, s[1] - y);
-			if (d < Math.max(8, p.r * s[2]) && d < bestD) { best = p; bestD = d; }
-		}
-		return best;
-	}
-
-	private down(e: PointerEvent): void {
-		const p = e.button === 0 ? this.pick(e) : null;
-		if (p?.id.startsWith("key:")) {
-			this.pressedKey = p.id.slice(4) as Key;
-			this.panel.key(this.pressedKey, true);
-			return;
-		}
-		if (p?.id.startsWith("w:")) { this.onToggleWeight(p.id.slice(2)); return; }
-		if (p?.id === "platform") { this.onToggleWeight("platform"); return; }
-		this.drag = { x: e.clientX, y: e.clientY, mode: e.button === 0 && !e.shiftKey ? "orbit" : "pan" };
-		this.canvas.setPointerCapture(e.pointerId);
-	}
-
-	private move(e: PointerEvent): void {
-		if (!this.drag) {
-			const p = this.pick(e);
-			this.canvas.style.cursor = p ? "pointer" : "grab";
-			const w = p?.id.startsWith("w:") ? WEIGHTS.find((x) => x.id === p.id.slice(2)) : null;
-			this.onHover?.(p ? (w ? `${w.label}: klicken zum Auflegen/Abnehmen` : p.id === "platform" ? "Plattform abnehmen/aufsetzen (Totlast)" : "Taste: drücken, für lang 2 s halten") : "");
-			return;
-		}
-		const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
-		this.drag.x = e.clientX; this.drag.y = e.clientY;
-		if (this.drag.mode === "orbit") {
-			this.yaw -= dx * 0.008;
-			this.pitch = clamp(this.pitch + dy * 0.008, -0.2, 1.45);
-		} else {
-			const k = this.dist * 0.0015;
-			const cam = this.cameraPose();
-			const right = rotateVec3(cam.quat, [1, 0, 0]), up = rotateVec3(cam.quat, [0, 1, 0]);
-			this.center = add(this.center, add(right.map((v) => -v * dx * k) as Vec3, up.map((v) => v * dy * k) as Vec3));
-		}
-	}
-
-	private up(): void {
-		if (this.pressedKey) { this.panel.key(this.pressedKey, false); this.pressedKey = null; }
-		this.drag = null;
+	private press(id: string, down: boolean): void {
+		if (id.startsWith("key:")) this.panel.key(id.slice(4) as Key, down);
+		else if (down) this.onToggleWeight(id.startsWith("w:") ? id.slice(2) : id);
 	}
 
 	private frame(): void {
@@ -335,7 +270,6 @@ export class Wt3D {
 		this.ogl.setPose(this.platform, { pos: [PLAT[0], PLAT[1], PLAT[2] - 0.002 - sink], quat: [0, 0, 0, 1] });
 		this.placeWeights(sink);
 		for (const [, parts] of this.weightParts) parts.forEach((p) => this.ogl.setVisible(p, !!plant));
-		const cam = this.cameraPose();
-		this.ogl.render({ pose: cam, fovY: (40 * Math.PI) / 180 });
+		this.ogl.render(this.orbit.camera());
 	}
 }

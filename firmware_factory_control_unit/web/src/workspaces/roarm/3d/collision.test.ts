@@ -17,7 +17,7 @@ import {
 } from './collision.ts'
 import { COLLISION_BOXES } from './factory-data.ts'
 import { MESHES } from './robot-data.ts'
-import type { Vec3 } from './math.ts'
+import type { Vec3 } from '../../../core/3d/math.ts'
 
 describe('collision constants', () => {
   it('match the test vectors (shared with the C++ port)', () => {

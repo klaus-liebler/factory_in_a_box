@@ -1,8 +1,8 @@
 // The 2D overlay renderer: draws the reference grid and the gizmo on a
 // transparent Canvas2D layer stacked on top of the WebGL mesh renderer
-// (see oglRenderer.ts). It also owns `project()`, the screen-space math the
+// (see scene-renderer.ts). It also owns `project()`, the screen-space math the
 // gizmo needs for hit-testing and drag math — kept independent of the WebGL
-// side so gizmo.ts doesn't need to know anything about OGL.
+// side so gizmo.ts doesn't need to know anything about WebGL.
 
 import type { Vec3, Quat, Pose } from './math.ts'
 import { rotateVec3, sub } from './math.ts'

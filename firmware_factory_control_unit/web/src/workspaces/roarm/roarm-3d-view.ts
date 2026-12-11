@@ -16,15 +16,15 @@
 // (firmware or mock) - the gizmo drag is still only an input method, not the authority over the exact
 // position.
 import { JOINT_COUNT } from './roarm-kinematics.ts'
-import type { Vec3, Pose, Quat } from './3d/math.ts'
-import { add, clamp, quatFromAxisAngle, quatLookAt, quatMultiply, rotateVec3, sub, transformPoint } from './3d/math.ts'
+import type { Vec3, Pose, Quat } from '../../core/3d/math.ts'
+import { add, clamp, quatFromAxisAngle, quatLookAt, quatMultiply, rotateVec3, sub, transformPoint } from '../../core/3d/math.ts'
 import { CHAIN, MESHES } from './3d/robot-data.ts'
 import { defaultAngles, forwardKinematics, type JointAngles } from './3d/kinematics.ts'
 import { solveIK, tiltSum, limitProximity, jointLimitProximities } from './3d/ik.ts'
-import { Renderer as Overlay2D, makeGrid, type Camera as AppCamera } from './3d/renderer.ts'
-import { OglRenderer, type PartHandle } from './3d/oglRenderer.ts'
+import { Renderer as Overlay2D, makeGrid, type Camera as AppCamera } from '../../core/3d/overlay2d.ts'
+import { SceneRenderer, type PartHandle } from '../../core/3d/scene-renderer.ts'
 import { Gizmo } from './3d/gizmo.ts'
-import { makeVacuumCup, VACUUM_CUP_TIP_OFFSET_M, makeBox, makeBoxes, makeCapsule, TRANSPORTED_CUBE_SIZE_M } from './3d/primitives.ts'
+import { makeVacuumCup, VACUUM_CUP_TIP_OFFSET_M, makeBox, makeBoxes, makeCapsule, TRANSPORTED_CUBE_SIZE_M } from '../../core/3d/primitives.ts'
 import { CAPSULES, D_SLOW_M, D_STOP_M, clearance, warningLevel, setCollisionProtection, isCollisionProtectionEnabled, type ClearanceResult } from './3d/collision.ts'
 import { COLLISION_BOXES } from './3d/factory-data.ts'
 import { FACTORY_BOX_PARTS, FACTORY_MESH_PARTS } from './3d/factory-data.ts'
@@ -207,7 +207,7 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
   // width/height it is laid out at its INTRINSIC size, i.e. its bitmap size (container size x devicePixelRatio,
   // see resize()). At devicePixelRatio 1 the two agree by chance; on a HiDPI display (dpr 2, Windows scaling
   // 150 %, ...) the canvas became dpr times larger than the container and only its top-left part was visible.
-  // Percentages keep the CSS box from CSS alone. (For canvasGl OglRenderer sets it, its constructor rewrites
+  // Percentages keep the CSS box from CSS alone. (For canvasGl SceneRenderer sets it, its constructor rewrites
   // the canvas style - see there.)
   canvasGl.style.pointerEvents = 'none'
   const canvas2d = document.createElement('canvas')
@@ -219,7 +219,7 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
   container.appendChild(canvasGl)
   container.appendChild(canvas2d)
 
-  const glRenderer = new OglRenderer(canvasGl)
+  const glRenderer = new SceneRenderer(canvasGl)
   const overlay = new Overlay2D(canvas2d)
   const gizmo = new Gizmo(overlay)
   const vacuumCupMesh = makeVacuumCup()
@@ -251,7 +251,7 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
 
   // Collision bodies: one see-through part per box (static) and per capsule (posed with its link every frame).
   // Two parts per body - a neutral one for the "show all" switch and a highlighted one for the warning -
-  // because a part's opacity is fixed at creation (see OglRenderer.createPart()).
+  // because a part's opacity is fixed at creation (see SceneRenderer.createPart()).
   const boxBodies = COLLISION_BOXES.map((b) => {
     const mesh = makeBox(b.size[0], b.size[1], b.size[2])
     const pose = { pos: b.center, quat: [0, 0, 0, 1] as Quat }
@@ -666,7 +666,7 @@ export function createRoArm3DView(container: HTMLElement, callbacks: RoArm3DCall
 
   // --- local helpers (closures over glRenderer/vacuumCupMesh/cargoCubeMesh) ----------------------
   function buildLinkedPartSet(
-    gl: OglRenderer,
+    gl: SceneRenderer,
     cupMesh: ReturnType<typeof makeVacuumCup>,
     cargoMesh: ReturnType<typeof makeBox>,
     opacity: number,

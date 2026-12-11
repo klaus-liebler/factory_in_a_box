@@ -6,7 +6,7 @@ Szenarien getestet; die Firmware ist noch nicht mit GCC 16 und dem Registergener
 Die Wägezelle A der FCU (HX711, Register 220 `ScaleAWeight`) wird als industrieller Hutschienen-Wägetransmitter
 nachgebildet. Das simulierte Gerät läuft **in der Firmware** (`src/features/weighing/`), ohne externe
 Kommunikation. Sein Registerblock **400–499** bildet die öffentliche Modbus-Registerkarte des Vorbilds nach.
-Der Web-Workspace „Wägetransmitter“ (`/waage`) zeigt das Gerät in 3D (OGL, wie RoArm) mit Anzeige und Tasten,
+Der Web-Workspace „Wägetransmitter“ (`/waage`) zeigt das Gerät in 3D (`web/src/core/3d`, wie RoArm) mit Anzeige und Tasten,
 dazu eine Konfigurationssoftware. Beide bedienen das Gerät **nur über diese Register**, so wie Bedienfeld und
 PC-Werkzeug ein echtes Gerät bedienen.
 
@@ -105,9 +105,9 @@ Die **Fehlersimulation** in Register 499 wirkt in der Firmware: Bit 1 Speisung/F
   - `wt-ui.ts`: Zusammenbau
   - `scale-app.ts`: Workspace
   - `wt-standalone.ts`: Offline-Einzeldatei
-- `web/src/workspaces/roarm/3d/oglRenderer.ts`: neu `createTexturedQuad` für die bedruckte Front
+- `web/src/core/3d/scene-renderer.ts`: `createTexturedQuad` für die bedruckte Front
 
-Die Offline-Einzeldatei wird mit esbuild gebaut, als IIFE mit eingebettetem CSS und OGL in eine HTML-Datei
+Die Offline-Einzeldatei wird mit esbuild gebaut, als IIFE mit eingebettetem CSS in eine HTML-Datei
 (ca. 140 KiB). Sie läuft ohne FCU und speichert Einstellungen und Kalibrierung im `localStorage`.
 
 ## 6. Übungen (Vorschlag)

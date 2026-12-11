@@ -4,8 +4,8 @@
 // rings always use the target's own local axes (tied to the arm's kinematic
 // tilt/roll DOF, "world" wouldn't be meaningful there).
 
-import type { Camera, Renderer } from './renderer.ts'
-import type { Pose, Quat, Vec3 } from './math.ts'
+import type { Camera, Renderer } from '../../../core/3d/overlay2d.ts'
+import type { Pose, Quat, Vec3 } from '../../../core/3d/math.ts'
 import {
   add,
   dot,
@@ -16,7 +16,7 @@ import {
   rotateVec3,
   scale,
   sub,
-} from './math.ts'
+} from '../../../core/3d/math.ts'
 
 export type GizmoMode = 'translate' | 'rotate'
 

@@ -1,18 +1,19 @@
 // 3D view of the IO-Link light barrier RL-16 IOL with its reflector at the Factory-in-a-Box's conveyor, and the
-// IO-Link master with the cable to port X1 - rendered with the RoArm view's OGL base (../roarm/3d: renderer,
-// primitives, factory model). Coordinates as there: metres, Z up, origin = robot base. The teach button and the
+// IO-Link master with the cable to port X1 - rendered with the shared 3D base (core/3d: renderer, primitives,
+// orbit camera) and the RoArm view's factory model. Coordinates as there: metres, Z up, origin = robot base. The teach button and the
 // knob are clickable; the view shows the device as the registers report it (state from the poll, LEDs from
 // iol-leds.ts), the objects move on with the belt speed between two polls.
-import { OglRenderer, type PartHandle } from "../roarm/3d/oglRenderer.ts";
-import { Renderer as Overlay2D, type Camera } from "../roarm/3d/renderer.ts";
-import { makeBox, makeBoxes, makeFrustum } from "../roarm/3d/primitives.ts";
-import { add, clamp, composePose, length, normalize, quatFromAxisAngle, quatLookAt, quatMultiply, rotateVec3, sub, type Pose, type Quat, type Vec3 } from "../roarm/3d/math.ts";
+import { SceneRenderer, type PartHandle } from "../../core/3d/scene-renderer.ts";
+import { Renderer as Overlay2D, type Camera } from "../../core/3d/overlay2d.ts";
+import { OrbitView } from "../../core/3d/orbit-view.ts";
+import { makeBox, makeBoxes, makeFrustum } from "../../core/3d/primitives.ts";
+import { add, composePose, length, normalize, quatFromAxisAngle, quatMultiply, rotateVec3, sub, type Pose, type Quat, type Vec3 } from "../../core/3d/math.ts";
 import { FACTORY_BOX_PARTS, FACTORY_MESH_PARTS } from "../roarm/3d/factory-data.ts";
 import type { IolState, ObjectKind } from "./iol-device.ts";
 import { portLed, sensorLeds } from "./iol-leds.ts";
 
 type Rgb = [number, number, number];
-type Mesh = Parameters<OglRenderer["createPart"]>[0];
+type Mesh = Parameters<SceneRenderer["createPart"]>[0];
 
 // Belt geometry (factory-data.ts, part "conveyor": x -0.161..0.391 m, top z 0.416 m); same as the firmware model
 const BELT = { x0: -0.15, x1: 0.38, zTop: 0.4165 };
@@ -95,7 +96,7 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 	ovCanvas.style.pointerEvents = "none";
 	glCanvas.style.touchAction = "none";
 	container.append(glCanvas, ovCanvas);
-	const gl = new OglRenderer(glCanvas);
+	const gl = new SceneRenderer(glCanvas);
 	const ov = new Overlay2D(ovCanvas);
 
 	let state: IolState | null = null;
@@ -103,7 +104,6 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 	let visible = true;
 	let hover: "button" | "knob" | null = null;
 	let pressedSince: number | null = null;
-	const orbit = { center: [0.13, -0.05, 0.42] as Vec3, yaw: -1.25, pitch: 0.42, dist: 0.42 };
 	const masterPos: Vec3 = [0.3, -0.15, 0.035];
 
 	const part = (mesh: Mesh, color: Rgb, opts: { opacity?: number; metallic?: number; roughness?: number; pose?: Pose } = {}): PartHandle => {
@@ -256,17 +256,27 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 	gl.setVisible(hand, false);
 
 	// ---- camera, input
-	const camera = (): Camera => {
-		const cp = Math.cos(orbit.pitch);
-		const eye = add(orbit.center, [Math.cos(orbit.yaw) * cp * orbit.dist, Math.sin(orbit.yaw) * cp * orbit.dist, Math.sin(orbit.pitch) * orbit.dist]);
-		return { pose: { pos: eye, quat: quatLookAt(eye, orbit.center, [0, 0, 1]) }, fovY: (40 * Math.PI) / 180 };
+	const press = (down: boolean) => {
+		if (down === (pressedSince !== null)) return;
+		pressedSince = down ? performance.now() : null;
+		cb.onButton?.(down);
 	};
+	const orbit = new OrbitView<"button" | "knob">(glCanvas, {
+		center: [0.13, -0.05, 0.42], yaw: -1.25, pitch: 0.42, dist: 0.42, distMin: 0.06, distMax: 3,
+		onPress: (id, down) => {
+			if (id === "button") press(down);
+			else if (down) cb.onKnob?.();
+		},
+		onHover: (id) => { hover = id; },
+	});
+	orbit.targets.push({ id: "button", pos: () => sensorPose(btnLocal).pos, r: 0.0045 }, { id: "knob", pos: () => sensorPose(knobLocal).pos, r: 0.0045 });
+	const camera = (): Camera => orbit.camera();
 	const focus = (which: Focus) => {
 		const bz = BELT.zTop;
-		if (which === "sensor") Object.assign(orbit, { center: [BEAM_X, SENSOR_Y + 0.035, bz + 0.01], yaw: -2.0, pitch: 0.42, dist: 0.24 });
-		else if (which === "band") Object.assign(orbit, { center: [0.2, -0.03, bz + 0.005], yaw: -1.35, pitch: 0.5, dist: 0.5 });
-		else if (which === "master") Object.assign(orbit, { center: [masterPos[0], masterPos[1], masterPos[2] + 0.1], yaw: -1.6, pitch: 0.35, dist: 0.32 });
-		else Object.assign(orbit, { center: [0.07, 0, 0.27], yaw: -1.15, pitch: 0.38, dist: 1.25 });
+		if (which === "sensor") orbit.setPose({ center: [BEAM_X, SENSOR_Y + 0.035, bz + 0.01], yaw: -2.0, pitch: 0.42, dist: 0.24 });
+		else if (which === "band") orbit.setPose({ center: [0.2, -0.03, bz + 0.005], yaw: -1.35, pitch: 0.5, dist: 0.5 });
+		else if (which === "master") orbit.setPose({ center: [masterPos[0], masterPos[1], masterPos[2] + 0.1], yaw: -1.6, pitch: 0.35, dist: 0.32 });
+		else orbit.setPose({ center: [0.07, 0, 0.27], yaw: -1.15, pitch: 0.38, dist: 1.25 });
 	};
 	const resize = () => {
 		const w = container.clientWidth || 1, h = container.clientHeight || 1;
@@ -274,69 +284,6 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 		gl.resize(w, h, dpr);
 		ov.resize(w, h, dpr);
 	};
-	const hitTest = (e: PointerEvent): "button" | "knob" | null => {
-		const r = glCanvas.getBoundingClientRect();
-		const x = e.clientX - r.left, y = e.clientY - r.top;
-		const cam = camera();
-		let best: { name: "button" | "knob"; d: number } | null = null;
-		for (const [name, local] of [["button", btnLocal], ["knob", knobLocal]] as const) {
-			const s = ov.project(cam, sensorPose(local).pos);
-			if (!s) continue;
-			const scale = ov.height / 2 / Math.tan(cam.fovY / 2) / s[2];
-			const rad = Math.max(10, 0.0045 * scale);
-			const d = Math.hypot(s[0] - x, s[1] - y);
-			if (d < rad && (!best || d < best.d)) best = { name, d };
-		}
-		return best?.name ?? null;
-	};
-	const press = (down: boolean) => {
-		if (down === (pressedSince !== null)) return;
-		pressedSince = down ? performance.now() : null;
-		cb.onButton?.(down);
-	};
-	let drag: { x: number; y: number; mode: "orbit" | "pan" } | null = null;
-	glCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
-	glCanvas.addEventListener("pointerdown", (e) => {
-		const hit = e.button === 0 ? hitTest(e) : null;
-		if (hit === "button") {
-			press(true);
-			glCanvas.setPointerCapture(e.pointerId);
-			return;
-		}
-		if (hit === "knob") {
-			cb.onKnob?.();
-			return;
-		}
-		drag = { x: e.clientX, y: e.clientY, mode: e.button === 2 || e.shiftKey ? "pan" : "orbit" };
-		glCanvas.setPointerCapture(e.pointerId);
-	});
-	glCanvas.addEventListener("pointerup", () => {
-		press(false);
-		drag = null;
-	});
-	glCanvas.addEventListener("pointermove", (e) => {
-		if (drag) {
-			const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-			drag.x = e.clientX;
-			drag.y = e.clientY;
-			if (drag.mode === "orbit") {
-				orbit.yaw -= dx * 0.008;
-				orbit.pitch = clamp(orbit.pitch + dy * 0.008, -1.5, 1.5);
-			} else {
-				const cam = camera();
-				const wpp = (2 * orbit.dist * Math.tan(cam.fovY / 2)) / ov.height;
-				const right = rotateVec3(cam.pose.quat, [1, 0, 0]), up = rotateVec3(cam.pose.quat, [0, 1, 0]);
-				orbit.center = add(orbit.center, add([-right[0] * dx * wpp, -right[1] * dx * wpp, -right[2] * dx * wpp], [up[0] * dy * wpp, up[1] * dy * wpp, up[2] * dy * wpp]));
-			}
-			return;
-		}
-		hover = hitTest(e);
-		glCanvas.style.cursor = hover ? "pointer" : "grab";
-	});
-	glCanvas.addEventListener("wheel", (e) => {
-		e.preventDefault();
-		orbit.dist = clamp(orbit.dist * (1 + e.deltaY * 0.001), 0.06, 3);
-	}, { passive: false });
 
 	// ---- frame
 	const glow = (h: PartHandle, lit: boolean, rgb: Rgb, emissive: Rgb) => {

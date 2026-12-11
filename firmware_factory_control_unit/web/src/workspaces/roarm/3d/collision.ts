@@ -14,8 +14,8 @@
 // 0 (hard box) or S_MIN (soft box). Only when moving TOWARDS the structure (dNext < dNow) - moving away is
 // always allowed at full speed, so an arm that got too close can always be driven out again.
 
-import type { Vec3 } from './math.ts'
-import { transformPoint } from './math.ts'
+import type { Vec3 } from '../../../core/3d/math.ts'
+import { transformPoint } from '../../../core/3d/math.ts'
 import { forwardKinematics, type JointAngles } from './kinematics.ts'
 import { COLLISION_BOXES, type CollisionBox } from './factory-data.ts'
 

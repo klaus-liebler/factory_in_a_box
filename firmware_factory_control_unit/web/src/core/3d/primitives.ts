@@ -1,5 +1,10 @@
 import earcut from 'earcut'
-import type { Mesh } from './robot-data.ts'
+
+/** An indexed triangle mesh (or line list) in metres; normals are computed by the renderer. */
+export interface Mesh {
+  positions: Float32Array
+  indices: Uint16Array
+}
 
 /** A cylindrical frustum (cone/cylinder) around the local Z axis, from z0..z1 with radius r0..r1. */
 export function makeFrustum(segments: number, r0: number, z0: number, r1: number, z1: number, caps: boolean): Mesh {
@@ -36,6 +41,25 @@ export function makeFrustum(segments: number, r0: number, z0: number, r1: number
     }
   }
 
+  return { positions: new Float32Array(positions), indices: new Uint16Array(indices) }
+}
+
+/** A UV sphere of radius r around the origin. */
+export function makeSphere(r: number, segments = 16, rings = 12): Mesh {
+  const positions: number[] = []
+  const indices: number[] = []
+  for (let j = 0; j <= rings; j++) {
+    const t = (j / rings) * Math.PI
+    for (let i = 0; i <= segments; i++) {
+      const a = (i / segments) * Math.PI * 2
+      positions.push(r * Math.sin(t) * Math.cos(a), r * Math.sin(t) * Math.sin(a), r * Math.cos(t))
+    }
+  }
+  for (let j = 0; j < rings; j++)
+    for (let i = 0; i < segments; i++) {
+      const a = j * (segments + 1) + i, b = a + segments + 1
+      indices.push(a, b, a + 1, b, b + 1, a + 1)
+    }
   return { positions: new Float32Array(positions), indices: new Uint16Array(indices) }
 }
 

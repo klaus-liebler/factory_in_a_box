@@ -731,8 +731,8 @@ const meta = (part) =>
 const out = `// GENERATED FILE — do not edit by hand.
 // Produced by web/tools/factory-meshes/extract-factory-data.mjs from factory-scene.json and the Fusion 360 STL
 // exports next to it. Frame: the 3D view's robot frame (m, Z up, origin = base_link, see robot-data.ts).
-import type { Mesh } from './robot-data.ts'
-import type { Vec3 } from './math.ts'
+import type { Mesh } from '../../../core/3d/primitives.ts'
+import type { Vec3 } from '../../../core/3d/math.ts'
 
 export interface FactoryMaterial {
   metallic: number

@@ -1,4 +1,4 @@
-// FU-20 Lehrumrichter: das 3D-Gerät mit Bedienfeld (OGL) und die Inbetriebnahme-Software "FU-Assistent"
+// FU-20 Lehrumrichter: das 3D-Gerät mit Bedienfeld (core/3d) und die Inbetriebnahme-Software "FU-Assistent"
 // für den Frequenzumrichter, der in der Firmware rechnet (src/features/fu20, docs/fu20.md). Bedienlogik und
 // Darstellung sind die der Offline-Demo (sim/*.js); statt des Browser-Modells steht dahinter RegisterDrive:
 // es liest den Registerblock 300..399 (10 Hz) und schreibt jede Bedienhandlung als Register. Mehrere Browser
@@ -14,7 +14,7 @@ import { fetchRegisters, regValue, writeRegister, type RegisterValues } from "..
 import { REGIONS, type RegisterDef } from "../../../generated/register-map.ts";
 import { RegisterDrive } from "./sim/register-drive.js";
 import { Bop } from "./sim/bop.js";
-import { Device3D } from "./sim/device3d.js";
+import { Device3D } from "./sim/device3d.ts";
 import { Software } from "./sim/software.js";
 import { Trend } from "./sim/trend.js";
 

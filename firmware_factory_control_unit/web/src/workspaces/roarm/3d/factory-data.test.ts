@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { FACTORY_BOX_PARTS, FACTORY_MESH_PARTS, ROBOT_SEAT_Z_M } from './factory-data.ts'
 import { MESHES } from './robot-data.ts'
-import { makeBoxes } from './primitives.ts'
-import type { Mesh } from './robot-data.ts'
+import { makeBoxes } from '../../../core/3d/primitives.ts'
+import type { Mesh } from '../../../core/3d/primitives.ts'
 
 // Every factory part as the mesh the 3D view draws: mesh parts as they are, box parts built from their boxes.
 const partMeshes: { name: string; mesh: Mesh }[] = [

@@ -9,7 +9,8 @@ export declare class RegisterDrive {
 	constructor(io: RegisterIo);
 	online: boolean;
 	conveyorPwm: number;
-	s: { t: number; fault: number; [k: string]: unknown };
+	s: { t: number; fault: number; pulses: boolean; warnings: Set<number>; [k: string]: unknown };
+	read(id: string): number;
 	p: Record<string, number>;
 	step(dt: number): void;
 	apply(): void;

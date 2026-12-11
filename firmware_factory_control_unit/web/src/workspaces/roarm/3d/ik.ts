@@ -1,4 +1,4 @@
-import type { Vec3 } from './math.ts'
+import type { Vec3 } from '../../../core/3d/math.ts'
 import { CHAIN } from './robot-data.ts'
 import type { JointAngles } from './kinematics.ts'
 import { JOINT_LIMITS_RAD } from '../roarm-kinematics.ts'

@@ -1,5 +1,5 @@
-import type { Pose, Quat } from './math.ts'
-import { composePose, quatFromAxisAngle, quatMultiply, quatNormalize } from './math.ts'
+import type { Pose, Quat } from '../../../core/3d/math.ts'
+import { composePose, quatFromAxisAngle, quatMultiply, quatNormalize } from '../../../core/3d/math.ts'
 import { CHAIN } from './robot-data.ts'
 
 export type JointAngles = Record<string, number>

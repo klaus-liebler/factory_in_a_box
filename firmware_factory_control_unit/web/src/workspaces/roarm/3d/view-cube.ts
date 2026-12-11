@@ -14,9 +14,9 @@
 // the ROTATION of the faces (as SVG polygon points) is recomputed, with the same quaternion math as before,
 // only projected onto a simple fixed 2D area instead of an aspect-dependent camera projection.
 
-import type { Vec3, Quat } from './math.ts'
-import { add, dot, normalize, quatConjugate, quatFromAxisAngle, rotateVec3, scale } from './math.ts'
-import type { Camera } from './renderer.ts'
+import type { Vec3, Quat } from '../../../core/3d/math.ts'
+import { add, dot, normalize, quatConjugate, quatFromAxisAngle, rotateVec3, scale } from '../../../core/3d/math.ts'
+import type { Camera } from '../../../core/3d/overlay2d.ts'
 
 export interface ViewPreset {
   /* null = keep the current yaw (for top/bottom - otherwise the view "tilts" arbitrarily). */

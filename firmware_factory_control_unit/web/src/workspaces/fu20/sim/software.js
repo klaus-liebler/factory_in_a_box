@@ -4,7 +4,7 @@
 // (Inbetriebnahme-Tool und Web-Server-Modul eines Kompaktumrichters), Gestaltung eigen.
 
 import { PARAMS, PARAM_BY_ID, GROUPS, CONN_MACROS, APP_MACROS, FAULTS, WARNINGS, SETUP_MOTOR } from './params.js';
-import { fmt } from './model.js';
+import { fmt } from './drive-base.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

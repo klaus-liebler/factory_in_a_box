@@ -97,6 +97,8 @@ Die **Fehlersimulation** in Register 499 wirkt in der Firmware: Bit 1 Speisung/F
   Szenarien `web/src/workspaces/scale/wt-scenarios.txt` für C++ und TypeScript
 - `web/src/workspaces/scale/`:
   - `wt-core.ts`: Zwilling der C++-Logik für die Offline-Simulation
+  - `wt-sim-backend.ts`: Backend der Offline-Simulation (Zwilling und Strecke); nur die Offline-Einzeldatei
+    bündelt es, die FCU-Web-App liest die Register der Firmware
   - `wt-panel.ts`: Tasten und Menü
   - `wt-3d.ts`: 3D-Ansicht
   - `wt-software.ts`: Konfigurator

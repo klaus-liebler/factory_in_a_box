@@ -1,12 +1,12 @@
 // Der FU-20 der FCU-Firmware (src/features/fu20) hinter derselben Schnittstelle wie das Browser-Modell
-// (model.js Drive): Bedienfeld, 3D-Gerät und FU-Assistent bleiben unverändert, gerechnet wird aber im
+// (drive-base.js DriveBase, wie model.js Drive): Bedienfeld, 3D-Gerät und FU-Assistent bleiben unverändert, gerechnet wird aber im
 // Gerät. apply() übernimmt die zuletzt gelesenen Register (Block 300..399) in p und s; jede Bedienhandlung
 // wird ein Registerschreibzugriff (Parameter, Fu20BopCmd, Makros, Steuerwort/Sollwert, Klemmen, Last).
 //
 // io = { get(name): number | undefined, write(name, value): Promise<void> } -- name ohne Unterstriche,
 // z. B. "FU20P1120" (fu20-app.ts bildet das auf die Registerkarte ab).
 
-import { Drive } from './model.js';
+import { DriveBase } from './drive-base.js';
 import { PARAMS, PARAM_BY_ID, FAULTS, WARNINGS } from './params.js';
 
 const TAU = 2 * Math.PI;
@@ -20,7 +20,7 @@ const PARAM_ERRORS = { 1: 'Wertebereich', 2: 'kein zulässiger Auswahlwert', 3: 
 export const regName = (id) => 'FU20' + id.toUpperCase();
 const scale = (id) => 10 ** (PARAM_BY_ID[id]?.dec ?? 0);
 
-export class RegisterDrive extends Drive {
+export class RegisterDrive extends DriveBase {
   constructor(io) {
     super();
     this.io = io;

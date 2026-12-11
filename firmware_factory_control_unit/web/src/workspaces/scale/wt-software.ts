@@ -3,7 +3,7 @@
 // trend, diagnosis, the register block, and - with a simulated plant - weights and faults.
 // Plain DOM, used by the FCU workspace (scale-app.ts) and the offline simulator alike.
 import { CMD, COUNTS_PER_MV_V, DIVISIONS, Ext, FILTER_S, St, decimals, type Config } from "./wt-core.ts";
-import { RESULT_TEXT, WtSimBackend, type WtDevice, type WtView } from "./wt-device.ts";
+import { RESULT_TEXT, type WtDevice, type WtView } from "./wt-device.ts";
 import { CELL_DATASHEET, WEIGHTS, type Plant } from "./wt-plant.ts";
 
 const h = (html: string): HTMLElement => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
@@ -444,7 +444,7 @@ export class WtSoftware {
 			<section class="card"><h3>Wägezelle</h3><p>Typenschild: ${CELL_DATASHEET.capacity} g · ${de(CELL_DATASHEET.sensitivity, 1)} ± ${de(CELL_DATASHEET.tolerance, 1)} mV/V · Grenzlast ${CELL_DATASHEET.safeOverload} % · Bruchlast ${CELL_DATASHEET.ultimate} %</p>
 				<p class="hint" id="cellstate"></p>
 				<div class="row btns"><button id="reveal">Wahre Werte zeigen (Lehrkraft)</button><button id="swap">Wägezelle tauschen</button>
-				${this.dev.backend instanceof WtSimBackend ? `<button id="power">Aus- und einschalten</button><button id="factory">Werkseinstellung</button>` : ""}</div></section>` : `<p>Keine Simulation aktiv.</p>`}`;
+				${this.dev.backend.powerCycle ? `<button id="power">Aus- und einschalten</button><button id="factory">Werkseinstellung</button>` : ""}</div></section>` : `<p>Keine Simulation aktiv.</p>`}`;
 		this.main.querySelectorAll<HTMLInputElement>("[name=src]").forEach((el) => (el.onchange = () => void this.dev.backend.setSignalSource(Number(el.value)).then(() => this.render(true))));
 		if (!p) return;
 		this.main.querySelectorAll<HTMLButtonElement>("[data-w]").forEach((b) => (b.onclick = () => this.toggleWeight(b.dataset.w!)));
@@ -456,11 +456,11 @@ export class WtSoftware {
 		(this.main.querySelector("#bypass") as HTMLInputElement).onchange = (e) => { p.s.bypass = (e.target as HTMLInputElement).checked; this.dev.log(`Kraftnebenschluss ${p.s.bypass ? "ein" : "aus"}`); };
 		(this.main.querySelector("#reveal") as HTMLButtonElement).onclick = () => this.toast(`Wahr: Kennwert ${de(p.s.sens, 4)} mV/V, Nullsignal ${de(p.s.zeroBal + p.s.damage, 4)} mV/V${p.s.damage ? " (davon Verformung " + de(p.s.damage, 4) + ")" : ""}`);
 		(this.main.querySelector("#swap") as HTMLButtonElement).onclick = () => { p.replaceCell(); this.dev.log("Wägezelle getauscht – neu kalibrieren"); this.toast("Neue Wägezelle eingebaut: Kennwert und Nullsignal weichen ab – neu kalibrieren!"); };
-		const sim = this.dev.backend instanceof WtSimBackend ? this.dev.backend : null;
+		const sim = this.dev.backend;
 		const power = this.main.querySelector<HTMLButtonElement>("#power");
-		if (power && sim) power.onclick = () => { sim.powerCycle(); this.dev.log("Aus- und eingeschaltet: Tara und Nullstellungen verloren, gespeicherte Einstellungen geladen"); this.toast("Neu gestartet"); };
+		if (power && sim.powerCycle) power.onclick = () => { sim.powerCycle?.(); this.dev.log("Aus- und eingeschaltet: Tara und Nullstellungen verloren, gespeicherte Einstellungen geladen"); this.toast("Neu gestartet"); };
 		const factory = this.main.querySelector<HTMLButtonElement>("#factory");
-		if (factory && sim) factory.onclick = () => { if (confirm("Alle Einstellungen, die Kalibrierung und die Wägezelle auf Auslieferungszustand?")) { sim.factoryReset(); this.dev.log("Werkseinstellung"); this.render(true); } };
+		if (factory && sim.factoryReset) factory.onclick = () => { if (confirm("Alle Einstellungen, die Kalibrierung und die Wägezelle auf Auslieferungszustand?")) { sim.factoryReset?.(); this.dev.log("Werkseinstellung"); this.render(true); } };
 		this.refreshPlant();
 	}
 	toggleWeight(id: string): void {

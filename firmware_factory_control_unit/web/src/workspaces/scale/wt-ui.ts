@@ -8,7 +8,7 @@
 // (register 498 = 1) this page computes the plant itself and writes its A/D value into WtSimulatedRaw (452)
 // ten times a second; the transmitter logic itself always runs in the firmware.
 import { Wt3D } from "./wt-3d.ts";
-import { WtDevice, WtSimBackend, type WtBackend } from "./wt-device.ts";
+import { WtDevice, type WtBackend } from "./wt-device.ts";
 import { WtPanel, type Key } from "./wt-panel.ts";
 import { Plant } from "./wt-plant.ts";
 import { WtSoftware } from "./wt-software.ts";
@@ -76,7 +76,7 @@ export class WtUi {
 	/** The simulated plant, if any: offline always, on the FCU while its signal source is "Simulation". */
 	plant(): Plant | null {
 		const b = this.dev.backend;
-		if (b instanceof WtSimBackend) return b.plant;
+		if (b.plant) return b.plant;
 		return this.dev.view.online && this.dev.view.signalSource === 1 ? this.fcuPlant : null;
 	}
 
@@ -111,7 +111,7 @@ export class WtUi {
 		const b = this.dev.backend;
 		this.panel.tick(TICK_MS / 1000);
 		const now = performance.now();
-		if (b instanceof WtSimBackend) {
+		if (b.tick) {
 			b.tick(TICK_MS);
 			void this.poll();
 		} else {

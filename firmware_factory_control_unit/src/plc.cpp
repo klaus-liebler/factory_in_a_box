@@ -67,7 +67,17 @@ constexpr bool all_of_kind(std::uint16_t reg, unsigned words, RegisterKind k) no
 
 /// The command variables as the cycle found them (copy_inputs), in the order of the bindings:
 /// copy_outputs writes a command only if the program changed it - never the answer back over itself.
-constexpr std::size_t max_commands = 16;
+/// The IDE binds every variable of the I/O image, so the bound is the map's command registers (one
+/// per word: a 32-bit command takes two words but one slot, so this is an upper bound).
+constexpr std::size_t command_words() noexcept {
+    std::size_t n = 0;
+    for (std::size_t r = 0; r < rm::holding_count; ++r) {
+        if (rm::holding_kind(static_cast<std::uint16_t>(r)) == RegisterKind::command) ++n;
+    }
+    return n;
+}
+constexpr std::size_t max_commands = command_words();
+static_assert(max_commands > 0);
 std::array<std::uint32_t, max_commands> command_before{};
 
 /// The outputs that go to 0 in the safe state (STOP, ERROR, switching the source). Stepper targets,

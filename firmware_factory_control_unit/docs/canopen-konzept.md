@@ -214,7 +214,7 @@ nächste Revision.
 
 ## 6 Vorschlag für die Schritte
 
-1. Hardware-Check: Loopback und Frames mit PC-Adapter bei 500 kbit/s und 1 Mbit/s (mit R15 → 0 Ω).
+1. Hardware-Check: Loopback und Frames mit PC-Adapter bei 500 kbit/s.
 2. rto5s: CANopen-Slave-Kern (NMT, Heartbeat, SDO expedited/segmented auf dem vorhandenen OD), Host-Tests.
 3. Generator: `CanOpenGenerator` (Kommunikationsbereich, PDO-Voreinstellung, EDS), neues Schema-Attribut.
 4. Firmware: Thread `can`, Filter, PDO, EMCY, Feldbus-Hoheit, Web-Anzeige; Test mit python-canopen.
@@ -223,6 +223,9 @@ nächste Revision.
 7. Optional: dynamisches PDO-Mapping, LSS, Block-SDO; für eine neue Platinenrevision FD-Transceiver,
    galvanische Trennung, zweiter Bus.
 
-Offene Entscheidungen für Klaus: gleiche Indizes wie EtherCAT (empfohlen) oder Versatz in den
-Herstellerbereich; welche Fremdgeräte (konkreter CiA-402-Treiber, E/A-Modul) beschafft werden;
-Standardbitrate 500 kbit/s oder 1 Mbit/s (dann R15 ändern).
+## 7 Entscheidungen (Klaus, 11.12.2026)
+
+- **Indizes:** im Anwendungsbereich dieselben wie bei EtherCAT (kein Versatz in den Herstellerbereich).
+- **Bitrate:** 500 kbit/s. R15 bleibt mit 10 kΩ bestückt, 1 Mbit/s ist vorerst kein Ziel.
+- **Fremdgeräte:** werden vorerst nicht beschafft. Die Master-Seite wird deshalb zunächst nur FCU
+  gegen FCU getestet; die Profilmodule CiA 402/401 (Schritt 6) warten, bis Geräte da sind.

@@ -3,7 +3,7 @@
 One-off offline tool (run again only when the CAD model changes); extract-robot-data.mjs turns its output into
 src/workspaces/roarm/3d/robot-data.ts, the web app builds the meshes from it at load time (primitives.ts).
 
-    python -m pip install cadquery-ocp mapbox-earcut numpy matplotlib
+    python -m pip install cadquery-ocp numpy matplotlib
     python tools/roarm-meshes/step-to-primitives.py [path/to/RoArm-M3.step]
 
 How a part becomes primitives:
@@ -19,7 +19,6 @@ How a part becomes primitives:
 import json, math, re, sys
 from pathlib import Path
 import numpy as np
-import mapbox_earcut as earcut
 from matplotlib.path import Path as Path2d
 from OCP.STEPCAFControl import STEPCAFControl_Reader
 from OCP.TDocStd import TDocStd_Document
@@ -291,17 +290,12 @@ def prisms_of(solid):
 
 
 def encode_prism(c):
-    """outer loop counter-clockwise, holes clockwise in the basis x, y = n x x (the web app's), cap triangles
-    counter-clockwise (they face +n at the far end, the near cap reverses them)"""
+    """outer loop counter-clockwise, holes clockwise in the basis x, y = n x x (the web app's); the app triangulates
+    the caps"""
     flip = 1 if np.dot(np.cross(c.N, c.X), c.Y) > 0 else -1
     loops = [np.array([(u, flip * v) for u, v in l]) for l in [c.outer] + c.holes]
     loops = [l if (signed_area(l) > 0) == (i == 0) else l[::-1] for i, l in enumerate(loops)]
-    flat = np.concatenate(loops)
-    tri = earcut.triangulate_float64(flat, np.cumsum([len(l) for l in loops]).astype(np.uint32)).reshape(-1, 3)
-    a, b, cc = flat[tri[:, 0]], flat[tri[:, 1]], flat[tri[:, 2]]
-    cw = (b[:, 0] - a[:, 0]) * (cc[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (cc[:, 0] - a[:, 0]) < 0
-    tri[cw] = tri[cw][:, ::-1]
-    return dict(o=r(c.o, 2), x=r(c.X, 4), n=r(c.N, 4), d=round(c.depth, 2), l=[r(l.ravel(), 2) for l in loops], t=tri.ravel().tolist())
+    return dict(o=r(c.o, 2), x=r(c.X, 4), n=r(c.N, 4), d=round(c.depth, 2), l=[r(l.ravel(), 2) for l in loops])
 
 # --- screws: head + shank -----------------------------------------------------------------------------------------
 

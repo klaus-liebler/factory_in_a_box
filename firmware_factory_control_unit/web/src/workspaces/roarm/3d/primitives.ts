@@ -1,3 +1,4 @@
+import earcut from 'earcut'
 import type { Mesh } from './robot-data.ts'
 
 /** A cylindrical frustum (cone/cylinder) around the local Z axis, from z0..z1 with radius r0..r1. */
@@ -178,9 +179,8 @@ export function makeVacuumCup(): Mesh {
 /**
  * A prism of the robot model (robot-data.ts, generated from the RoArm-M3 CAD model by
  * web/tools/roarm-meshes/step-to-primitives.py), in mm: a planar outline at origin `o` in the basis x, y = n x x,
- * extruded by `d` along `n`. Either explicit loops `l` (flat u,v pairs: outer counter-clockwise, holes clockwise)
- * with their cap triangulation `t` (indices into the concatenated loops, counter-clockwise), or a circle
- * `c` = [radius, segments] (screws).
+ * extruded by `d` along `n`. Either explicit loops `l` (flat u,v pairs: outer counter-clockwise, holes clockwise;
+ * the caps are triangulated here with earcut) or a circle `c` = [radius, segments] (screws).
  */
 export interface PrismSpec {
   o: readonly number[]
@@ -188,7 +188,6 @@ export interface PrismSpec {
   n: readonly number[]
   d: number
   l?: readonly (readonly number[])[]
-  t?: readonly number[]
   c?: readonly [number, number]
 }
 
@@ -204,7 +203,7 @@ export function makePrism(p: PrismSpec): Mesh {
   const [xx, xy, xz] = p.x
   const y = [ny * xz - nz * xy, nz * xx - nx * xz, nx * xy - ny * xx]
   let loops: number[][]
-  let caps: readonly number[]
+  let caps: number[]
   if (p.c) {
     const [r, segments] = p.c
     const circle: number[] = []
@@ -218,7 +217,17 @@ export function makePrism(p: PrismSpec): Mesh {
     caps = fan
   } else {
     loops = (p.l ?? []).map((l) => [...l])
-    caps = p.t ?? []
+    const flat = loops.flat()
+    const holeStarts: number[] = []
+    let start = 0
+    for (const l of loops.slice(0, -1)) holeStarts.push((start += l.length / 2))
+    caps = earcut(flat, holeStarts)
+    // counter-clockwise like the loops' outer outline, so the far cap faces +n
+    for (let k = 0; k < caps.length; k += 3) {
+      const [a, b, c] = [caps[k] * 2, caps[k + 1] * 2, caps[k + 2] * 2]
+      if ((flat[b] - flat[a]) * (flat[c + 1] - flat[a + 1]) - (flat[b + 1] - flat[a + 1]) * (flat[c] - flat[a]) < 0)
+        [caps[k + 1], caps[k + 2]] = [caps[k + 2], caps[k + 1]]
+    }
   }
   const positions: number[] = []
   const indices: number[] = []

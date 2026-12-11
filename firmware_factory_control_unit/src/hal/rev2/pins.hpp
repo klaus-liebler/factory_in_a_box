@@ -76,6 +76,7 @@ inline constexpr std::optional<Pin> uext_cs = Pin{GpioPort::B, 13};
 inline constexpr std::optional<EthercatPins> ethercat = std::nullopt;
 /// No EtherCAT on this revision.
 inline constexpr bool ethercat_irq_wired = false;
+inline constexpr bool ethercat_run_led = false;
 /// GPIO 1/2 inputs, the Malibotti connector: revision 3 only.
 inline constexpr std::optional<Pin> gpio1 = std::nullopt;
 inline constexpr std::optional<Pin> gpio2 = std::nullopt;

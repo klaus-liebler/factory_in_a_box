@@ -61,25 +61,30 @@ Esc esc;
 /// RUN LED off by override (0138h): with the RUNLED/EE_EMUL0 strap at 0 the pin is an active-high
 /// open-source output; on revision 1 it is wired straight to GND for the strap, and "off" keeps it
 /// from driving high into that wire. Every AL status write ends the override: set again after each.
+/// Where the pin has a real LED (revision 3: D16 with its strap resistor), the ESC drives it from the
+/// AL state (off in INIT, blinking in PRE-OP, single flash in SAFE-OP, on in OP): no override.
 constexpr std::uint8_t run_led_off = 0x10;
+void keep_run_led_off() noexcept {
+    if constexpr (!pins::ethercat_run_led) ec::write8(esc, ec::reg::run_led_override, run_led_off);
+}
 
 // ---- the application side of the slave ----------------------------------------------------------
 struct App {
     std::uint32_t eeprom_logged = 0;
 
     void al_changed(std::uint8_t from, std::uint8_t to) noexcept {
-        ec::write8(esc, ec::reg::run_led_override, run_led_off);
+        keep_run_led_off();
         RTOS_LOG_INFO("ethercat: AL %.*s -> %.*s", RTOS_SV(ec::state_name(from)),
                       RTOS_SV(ec::state_name(to)));
     }
     void al_refused(std::uint8_t from, std::uint8_t to, std::uint16_t code) noexcept {
-        ec::write8(esc, ec::reg::run_led_override, run_led_off);
+        keep_run_led_off();
         const auto text = ec::al_code::text(code);
         RTOS_LOG_WARN("ethercat: AL %.*s -> %.*s refused: 0x%04x %.*s", RTOS_SV(ec::state_name(from)), RTOS_SV(ec::state_name(to)), code,
                       RTOS_SV(text));
     }
     void al_error(std::uint8_t from, std::uint8_t to, std::uint16_t code) noexcept {
-        ec::write8(esc, ec::reg::run_led_override, run_led_off);
+        keep_run_led_off();
         const auto text = ec::al_code::text(code);
         RTOS_LOG_ERROR("ethercat: %.*s -> %.*s by the slave: 0x%04x %.*s - EtherCAT outputs to 0", RTOS_SV(ec::state_name(from)), RTOS_SV(ec::state_name(to)), code,
                        RTOS_SV(text));
@@ -162,7 +167,7 @@ void on_ready() noexcept {
                   "PDI 0x%02x, %u PHYs, %s",
                   d.esc_type, d.esc_revision, d.esc_build, d.fmmus, d.sync_managers, d.ram_kb, d.pdi_control,
                   static_cast<unsigned>(phys), hw::has_ethercat_irq ? "IRQ" : "polled");
-    ec::write8(esc, ec::reg::run_led_override, run_led_off);
+    keep_run_led_off();
     if constexpr (hw::has_ethercat_irq) {
         esc.enable_irq(ec::al_event::al_control | ec::al_event::eeprom | ec::al_event::watchdog | ec::al_event::sm(0) |
                        ec::al_event::sm(1) | ec::al_event::sm(2) | ec::al_event::sm(3));

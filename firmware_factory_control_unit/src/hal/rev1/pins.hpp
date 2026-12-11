@@ -76,6 +76,8 @@ inline constexpr std::optional<EthercatPins> ethercat =
                  .sync1 = {GpioPort::E, 3}};
 /// The ESC's IRQ is not connected on this board: the EtherCAT thread polls.
 inline constexpr bool ethercat_irq_wired = false;
+/// RUNLED/EE_EMUL0 is wired straight to GND for the strap, no LED: the firmware keeps the pin off.
+inline constexpr bool ethercat_run_led = false;
 /// GPIO 1/2 inputs, the Malibotti connector: revision 3 only.
 inline constexpr std::optional<Pin> gpio1 = std::nullopt;
 inline constexpr std::optional<Pin> gpio2 = std::nullopt;

@@ -1,145 +1,30 @@
-// One-off offline tool: reads the original RoArm-M3 STL meshes + hardcoded
-// URDF joint data (transcribed from tools/source-assets/roarm_m3.urdf),
-// decimates each mesh down to a small triangle budget with meshoptimizer,
-// and writes the result as a plain-data TS module (src/robotData.ts) that
-// the embedded-friendly app imports at build time — no STL/URDF parsing,
-// no mesh loading, at runtime.
+// One-off offline tool: writes src/workspaces/roarm/3d/robot-data.ts, the plain-data TS module the web app
+// imports at build time - the RoArm-M3 links as primitives (robot-primitives.json, made from the CAD model by
+// step-to-primitives.py) and the URDF joint data (hand-transcribed from source-assets/roarm_m3.urdf below). The
+// app builds the link meshes from the primitives at load time (primitives.ts makePlacedParts): no STL/URDF
+// parsing and no stored meshes.
 //
-// Run with: node tools/extract-robot-data.mjs
+// Run with: node tools/roarm-meshes/extract-robot-data.mjs
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { MeshoptSimplifier } from 'meshoptimizer'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const MESH_DIR = join(__dirname, 'source-assets/meshes/roarm_m3')
-const OUT_FILE = join(__dirname, '../../src/apps/roarm3d/robot-data.ts')
-
-const MESH_SCALE = 0.001 // URDF `<mesh scale="0.001 0.001 0.001">`
-
-// Full-fidelity by default (only losslessly welding duplicate STL vertices).
-// Per-link, moderate targets here instead, using the topology-preserving
-// `simplify()` (not `simplifySloppy`) — it needs an already-welded, indexed
-// mesh as input, which is exactly what `weld()` below produces.
-// TEMPORARILY EMPTIED (testweise Original-Meshes ohne Dekimierung, s. Absprache) — war
-// { link2: 3000 } (9364 -> 3000 tris, die einzige tatsaechlich dekimierte der 4 aktuell
-// gerenderten Meshes). Bei Bedarf wiederherstellen, falls die volle Aufloesung zu gross fuers
-// Flash-Budget wird.
-const DECIMATE_TARGETS = {}
-const TARGET_ERROR = 0.02 // fraction of mesh extent; generous but not "sloppy"
-
-// --- binary STL parsing -----------------------------------------------
-
-function parseBinaryStl(buffer) {
-  const triCount = buffer.readUInt32LE(80)
-  const positions = new Float32Array(triCount * 3 * 3)
-  let offset = 84
-  let w = 0
-  for (let i = 0; i < triCount; i++) {
-    offset += 12 // skip facet normal, we recompute per-face normals at render time
-    for (let v = 0; v < 3; v++) {
-      positions[w++] = buffer.readFloatLE(offset) * MESH_SCALE
-      positions[w++] = buffer.readFloatLE(offset + 4) * MESH_SCALE
-      positions[w++] = buffer.readFloatLE(offset + 8) * MESH_SCALE
-      offset += 12
-    }
-    offset += 2 // attribute byte count
-  }
-  return positions
-}
-
-// --- decimation ----------------------------------------------------------
-
-await MeshoptSimplifier.ready
-
-// Topology-preserving simplification of an already-welded, indexed mesh.
-function simplifyTopology(positions, indices, targetTriangles, targetError) {
-  const [simplified, resultError] = MeshoptSimplifier.simplify(
-    new Uint32Array(indices),
-    new Float32Array(positions),
-    3,
-    targetTriangles * 3,
-    targetError,
-    ['Prune'],
-  )
-  return { ...compact(simplified, positions), resultError }
-}
-
-// STL stores 3 independent vertices per triangle even along shared edges;
-// merge byte-identical positions so adjacent triangles reference the same
-// vertex, which is a lossless size reduction (no shape change at all).
-function weld(positions) {
-  const remap = new Map()
-  const outPositions = []
-  const outIndices = new Array(positions.length / 3)
-  for (let i = 0; i < positions.length; i += 3) {
-    const key = `${positions[i]},${positions[i + 1]},${positions[i + 2]}`
-    let dstIdx = remap.get(key)
-    if (dstIdx === undefined) {
-      dstIdx = outPositions.length / 3
-      remap.set(key, dstIdx)
-      outPositions.push(positions[i], positions[i + 1], positions[i + 2])
-    }
-    outIndices[i / 3] = dstIdx
-  }
-  if (outPositions.length / 3 >= 65536) {
-    throw new Error(`mesh has >= 65536 unique vertices after welding; Uint16Array indices would overflow`)
-  }
-  return { positions: outPositions, indices: outIndices }
-}
-
-// Drop unused vertices from the (large) original position buffer and remap
-// indices to a small, tightly-packed vertex array. Used for the decimated
-// path, where MeshoptSimplifier returns indices into the original buffer.
-function compact(indices, positions) {
-  const remap = new Map()
-  const outPositions = []
-  const outIndices = new Array(indices.length)
-  for (let i = 0; i < indices.length; i++) {
-    const srcIdx = indices[i]
-    let dstIdx = remap.get(srcIdx)
-    if (dstIdx === undefined) {
-      dstIdx = outPositions.length / 3
-      remap.set(srcIdx, dstIdx)
-      outPositions.push(positions[srcIdx * 3], positions[srcIdx * 3 + 1], positions[srcIdx * 3 + 2])
-    }
-    outIndices[i] = dstIdx
-  }
-  return { positions: outPositions, indices: outIndices }
-}
+const PRIMITIVES_FILE = join(__dirname, 'robot-primitives.json')
+const OUT_FILE = join(__dirname, '../../src/workspaces/roarm/3d/robot-data.ts')
 
 function round(arr, digits = 5) {
   const f = 10 ** digits
   return arr.map((v) => Math.round(v * f) / f)
 }
 
-// link5's own mesh (per Waveshare's CAD: a servo mount plate sized for the standard pinch
-// gripper) is deliberately NOT rendered — this arm carries a vacuum cup instead, and link5.stl
-// visibly shows gripper/servo-mount geometry that doesn't physically exist on this hardware.
-// base_link is dropped too: this arm's turntable ring sits directly on the floor, not on
-// Waveshare's own base housing/pedestal, so base_link.stl doesn't match this mounting either.
-const LINKS = ['link1', 'link2', 'link3', 'link4']
-const meshes = {}
-for (const link of LINKS) {
-  const raw = readFileSync(join(MESH_DIR, `${link}.stl`))
-  const rawPositions = parseBinaryStl(raw)
-  const originalTris = rawPositions.length / 9
-
-  let { positions: pos, indices: idx } = weld(rawPositions)
-  let resultError = null
-
-  const target = DECIMATE_TARGETS[link]
-  if (target && idx.length / 3 > target) {
-    ;({ positions: pos, indices: idx, resultError } = simplifyTopology(pos, idx, target, TARGET_ERROR))
-  }
-
-  meshes[link] = { positions: round(pos), indices: idx }
-  console.log(
-    `${link}: ${originalTris} tris -> ${idx.length / 3} tris, ${pos.length / 3} verts` +
-      (resultError !== null ? `, error ${resultError.toFixed(4)}` : ''),
-  )
-}
+// link5 (Waveshare's mount plate for the pinch gripper) and the gripper are not rendered - this arm carries a
+// vacuum cup instead. The base below the turntable is not rendered either: the arm's turntable sits directly on
+// the factory's mounting plate. step-to-primitives.py only describes link1..link4.
+const primitives = JSON.parse(readFileSync(PRIMITIVES_FILE, 'utf8'))
+const LINKS = Object.keys(primitives.placements)
+for (const link of LINKS) console.log(`${link}: ${primitives.placements[link].length} parts placed`)
 
 // --- kinematic chain (hand-transcribed from roarm_m3.urdf) ---------------
 // Serial chain only: world -> base_link -> link1 -> ... -> link5 -> hand_tcp.
@@ -230,10 +115,10 @@ const segments = [
 
 // --- emit ------------------------------------------------------------
 
-const meshEntries = LINKS.map(
-  (link) =>
-    `  ${link}: { positions: new Float32Array(${JSON.stringify(meshes[link].positions)}), indices: new Uint16Array(${JSON.stringify(meshes[link].indices)}) },`,
-).join('\n')
+const partEntries = primitives.parts
+  .map((p) => `  // ${p.name}\n  ${JSON.stringify(p.prisms)},`)
+  .join('\n')
+const placementEntries = LINKS.map((link) => `  ${link}: ${JSON.stringify(primitives.placements[link])},`).join('\n')
 
 const segmentEntries = segments
   .map((s) => {
@@ -253,9 +138,10 @@ const segmentEntries = segments
   .join('\n')
 
 const out = `// GENERATED FILE — do not edit by hand.
-// Produced by web/tools/roarm-meshes/extract-robot-data.mjs from source-assets/*
-// (Waveshare RoArm-M3 URDF + STL meshes, full fidelity except: ${JSON.stringify(DECIMATE_TARGETS)}).
-import type { Vec3, Quat } from './math.js'
+// Produced by web/tools/roarm-meshes/extract-robot-data.mjs from robot-primitives.json (step-to-primitives.py,
+// CAD model ${primitives.source}) and the Waveshare RoArm-M3 URDF joint data.
+import type { Vec3, Quat } from './math.ts'
+import { makePlacedParts, type PartPlacement, type PrismSpec } from './primitives.ts'
 
 export interface Mesh {
   positions: Float32Array
@@ -272,9 +158,19 @@ export interface Segment {
   limit?: [number, number]
 }
 
-export const MESHES: Record<string, Mesh> = {
-${meshEntries}
+// Every distinct part once, as prisms in mm in its own CAD frame (screws: head + shank).
+const PARTS: PrismSpec[][] = [
+${partEntries}
+]
+
+// Where the parts sit in each link's frame: [part, x, y, z (m), qx, qy, qz, qw].
+const PLACEMENTS: Record<string, PartPlacement[]> = {
+${placementEntries}
 }
+
+export const MESHES: Record<string, Mesh> = Object.fromEntries(
+  Object.entries(PLACEMENTS).map(([link, placements]) => [link, makePlacedParts(PARTS, placements)]),
+)
 
 // Serial kinematic chain, base to tip. base_link's origin already folds in
 // the URDF's fixed world_to_base_link joint.

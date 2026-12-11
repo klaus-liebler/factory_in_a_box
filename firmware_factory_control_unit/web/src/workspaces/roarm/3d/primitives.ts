@@ -174,3 +174,119 @@ export function makeVacuumCup(): Mesh {
 
   return { positions, indices }
 }
+
+/**
+ * A prism of the robot model (robot-data.ts, generated from the RoArm-M3 CAD model by
+ * web/tools/roarm-meshes/step-to-primitives.py), in mm: a planar outline at origin `o` in the basis x, y = n x x,
+ * extruded by `d` along `n`. Either explicit loops `l` (flat u,v pairs: outer counter-clockwise, holes clockwise)
+ * with their cap triangulation `t` (indices into the concatenated loops, counter-clockwise), or a circle
+ * `c` = [radius, segments] (screws).
+ */
+export interface PrismSpec {
+  o: readonly number[]
+  x: readonly number[]
+  n: readonly number[]
+  d: number
+  l?: readonly (readonly number[])[]
+  t?: readonly number[]
+  c?: readonly [number, number]
+}
+
+/** Where a part sits in its link: [part index, x, y, z (m), qx, qy, qz, qw]. */
+export type PartPlacement = readonly number[]
+
+const SHARP_EDGE_COS = Math.cos((40 * Math.PI) / 180)
+
+/** One prism as a mesh (metres). Caps and sharp side edges get their own vertices; side vertices along a curved
+ *  outline are shared, so arcs shade round. */
+export function makePrism(p: PrismSpec): Mesh {
+  const [nx, ny, nz] = p.n
+  const [xx, xy, xz] = p.x
+  const y = [ny * xz - nz * xy, nz * xx - nx * xz, nx * xy - ny * xx]
+  let loops: number[][]
+  let caps: readonly number[]
+  if (p.c) {
+    const [r, segments] = p.c
+    const circle: number[] = []
+    const fan: number[] = []
+    for (let i = 0; i < segments; i++) {
+      const a = (2 * Math.PI * i) / segments
+      circle.push(r * Math.cos(a), r * Math.sin(a))
+      if (i >= 2) fan.push(0, i - 1, i)
+    }
+    loops = [circle]
+    caps = fan
+  } else {
+    loops = (p.l ?? []).map((l) => [...l])
+    caps = p.t ?? []
+  }
+  const positions: number[] = []
+  const indices: number[] = []
+  const vertex = (u: number, v: number, w: number): number => {
+    for (let j = 0; j < 3; j++) positions.push((p.o[j] + u * p.x[j] + v * y[j] + w * p.n[j]) / 1000)
+    return positions.length / 3 - 1
+  }
+  for (const w of [0, p.d]) {
+    const base = positions.length / 3
+    for (const l of loops) for (let i = 0; i < l.length; i += 2) vertex(l[i], l[i + 1], w)
+    for (let k = 0; k < caps.length; k += 3) {
+      const [a, b, c] = [caps[k] + base, caps[k + 1] + base, caps[k + 2] + base]
+      if (w === 0) indices.push(a, c, b)
+      else indices.push(a, b, c)
+    }
+  }
+  for (const l of loops) {
+    const n = l.length / 2
+    const pt = (i: number) => [l[((i + n) % n) * 2], l[((i + n) % n) * 2 + 1]]
+    // per corner: the vertex pair (bottom, top) its incoming edge ends at and the one its outgoing edge starts at
+    const into: number[] = []
+    const out: number[] = []
+    for (let i = 0; i < n; i++) {
+      const [a, b, c] = [pt(i - 1), pt(i), pt(i + 1)]
+      const e0 = [b[0] - a[0], b[1] - a[1]]
+      const e1 = [c[0] - b[0], c[1] - b[1]]
+      const cos = (e0[0] * e1[0] + e0[1] * e1[1]) / (Math.hypot(e0[0], e0[1]) * Math.hypot(e1[0], e1[1]) || 1)
+      into.push(vertex(b[0], b[1], 0))
+      vertex(b[0], b[1], p.d)
+      if (cos < SHARP_EDGE_COS) {
+        out.push(vertex(b[0], b[1], 0))
+        vertex(b[0], b[1], p.d)
+      } else out.push(into[i])
+    }
+    for (let i = 0; i < n; i++) {
+      const a0 = out[i]
+      const b0 = into[(i + 1) % n]
+      indices.push(a0, b0, b0 + 1, a0, b0 + 1, a0 + 1)
+    }
+  }
+  return { positions: new Float32Array(positions), indices: new Uint16Array(indices) }
+}
+
+/** All parts placed in one link, merged into one mesh (each distinct part is built once). */
+export function makePlacedParts(parts: readonly (readonly PrismSpec[])[], placements: readonly PartPlacement[]): Mesh {
+  const built = new Map<number, Mesh[]>()
+  const positions: number[] = []
+  const indices: number[] = []
+  for (const [part, px, py, pz, qx, qy, qz, qw] of placements) {
+    let meshes = built.get(part)
+    if (!meshes) built.set(part, (meshes = parts[part].map(makePrism)))
+    for (const m of meshes) {
+      const base = positions.length / 3
+      for (let i = 0; i < m.positions.length; i += 3) {
+        const [vx, vy, vz] = [m.positions[i], m.positions[i + 1], m.positions[i + 2]]
+        // v' = q v q*, written out
+        const tx = 2 * (qy * vz - qz * vy)
+        const ty = 2 * (qz * vx - qx * vz)
+        const tz = 2 * (qx * vy - qy * vx)
+        positions.push(
+          vx + qw * tx + (qy * tz - qz * ty) + px,
+          vy + qw * ty + (qz * tx - qx * tz) + py,
+          vz + qw * tz + (qx * ty - qy * tx) + pz,
+        )
+      }
+      for (const k of m.indices) indices.push(k + base)
+    }
+  }
+  if (positions.length / 3 > 65535) throw new Error(`placed parts: ${positions.length / 3} vertices exceed Uint16 indices`)
+  return { positions: new Float32Array(positions), indices: new Uint16Array(indices) }
+}

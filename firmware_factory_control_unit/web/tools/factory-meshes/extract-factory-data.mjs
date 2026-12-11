@@ -36,18 +36,17 @@ await MeshoptSimplifier.ready
 const scene = JSON.parse(readFileSync(SCENE_FILE, 'utf8'))
 
 // --- robot seat height (lowest point of the rendered robot) ---------------------------------------------
-function link1MinZ() {
-  const src = readFileSync(ROBOT_DATA_FILE, 'utf8')
-  const m = src.match(/link1: \{ positions: new Float32Array\(\[([^\]]*)\]/)
-  if (!m) throw new Error('link1 positions not found in robot-data.ts')
-  const p = m[1].split(',').map(Number)
+async function link1MinZ() {
+  // robot-data.ts builds the link meshes from primitives at load time: import it (Node strips the types)
+  const { MESHES } = await import(pathToFileURL(ROBOT_DATA_FILE).href)
+  const p = MESHES.link1.positions
   let minZ = Infinity
   for (let i = 2; i < p.length; i += 3) minZ = Math.min(minZ, p[i])
   return minZ
 }
 // link1 hangs off base_link with origin [0,0,0] and rotates only about Z, so its mesh's min z is the robot's
 // lowest point in every pose.
-const ROBOT_SEAT_Z_M = link1MinZ()
+const ROBOT_SEAT_Z_M = Math.round((await link1MinZ()) * 1e6) / 1e6 // Float32 positions: keep it to the micrometre
 
 // --- transformation ----------------------------------------------------------------------------------------
 const base = scene.robotBase.posMm

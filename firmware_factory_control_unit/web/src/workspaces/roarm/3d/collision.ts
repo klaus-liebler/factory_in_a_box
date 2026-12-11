@@ -52,16 +52,16 @@ export interface Capsule {
 
 // Segments in link-local frames (m), placed along the mesh rather than strictly joint to joint where that gives a
 // much tighter hull. Radii: mesh hull around exactly this segment + 5 mm margin, rounded up to whole mm
-// (hulls: link1 42.7, link2 32.6, link3 23.8, link4 29.5 mm; cup: rim radius 20 mm, see makeVacuumCup(); cube:
+// (hulls: link1 42.8, link2 33.8, link3 23.6, link4 30.5 mm; cup: rim radius 20 mm, see makeVacuumCup(); cube:
 // half space diagonal of the 25 mm cube, 21.7 mm) - collision.test.ts recomputes the hulls from robot-data.ts.
 // link2 starts 45 mm out from the shoulder: the shoulder bracket (+-40 mm along the shoulder axis) sits right
 // on the turntable and is covered by the base capsule; including it would blow link2's radius up to 51 mm and
 // put the shoulder permanently 4 mm above the RoArm plate.
 export const CAPSULES: readonly Capsule[] = [
   { name: 'base', frame: 'link1', a: [0, 0, 0.0015], b: [0, 0, 0.06215], radius: 0.048 },
-  { name: 'link2', frame: 'link2', a: [0.045, -0.02, 0], b: [0.236815, 0.015, 0], radius: 0.038 },
+  { name: 'link2', frame: 'link2', a: [0.045, -0.02, 0], b: [0.236815, 0.015, 0], radius: 0.039 },
   { name: 'link3', frame: 'link3', a: [0, 0, 0], b: [0, -0.144586, 0], radius: 0.029 },
-  { name: 'wrist', frame: 'link4', a: [0, 0, 0], b: [0, -0.053653, 0], radius: 0.035 },
+  { name: 'wrist', frame: 'link4', a: [0, 0, 0], b: [0, -0.053653, 0], radius: 0.036 },
   { name: 'cup', frame: 'link5', a: [0, 0, 0], b: [0, 0, 0.032], radius: 0.025 },
   { name: 'cube', frame: 'link5', a: [0, 0, 0.0445], b: [0, 0, 0.0445], radius: 0.027 },
 ]

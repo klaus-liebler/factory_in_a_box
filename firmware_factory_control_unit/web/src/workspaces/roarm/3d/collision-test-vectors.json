@@ -570,7 +570,7 @@
     }
    ],
    "hard": {
-    "distanceM": 0.008498,
+    "distanceM": 0.007498,
     "capsule": "link2",
     "box": "separator#5"
    },
@@ -671,7 +671,7 @@
     }
    ],
    "hard": {
-    "distanceM": 0.06565,
+    "distanceM": 0.06465,
     "capsule": "link2",
     "box": "roarmPlatte#0"
    },
@@ -873,7 +873,7 @@
     }
    ],
    "hard": {
-    "distanceM": 0.051344,
+    "distanceM": 0.050344,
     "capsule": "link2",
     "box": "roarmPlatte#0"
    },

@@ -163,7 +163,18 @@ namespace Builder
 					ProductCode: 0x0046_4355 /* "FCU" */, Revision: 1, Name: "Factory Control Unit", Group: "FactoryInABox",
 					MailboxOutStart: 0x1000, MailboxOutSize: 128, MailboxInStart: 0x1080, MailboxInSize: 128,
 					OutputsStart: 0x1100, InputsStart: 0x1800,
-					PdiControl: 0x82 /* SPI EtherCAT Direct Mapped: the LAN9253 straps (EE_EMUL 100) */, TypeName: "FactoryControlUnit")));
+					PdiControl: 0x82 /* SPI EtherCAT Direct Mapped: the LAN9253 straps (EE_EMUL 100) */, TypeName: "FactoryControlUnit"),
+				// CANopen (docs/canopen-konzept.md, decisions of 11.12.2026; MatPerfekt's virtual FCU expects the same):
+				// node 20h, 500 kbit/s, heartbeat 1000 ms, TPDO/RPDO 1..4 valid, type 254, TPDO event timer 100 ms.
+				CanOpen: new UniversalRegisterAccess.Generators.CanOpenOptions(NodeId: 0x20, BitrateKbit: 500, HeartbeatMs: 1000,
+					TpdoEventMs: 100, TransmissionType: 254, ValidPdosPerDirection: 4, VendorName: "FactoryInABox",
+					HardwareVersion: "3", SoftwareVersion: FirmwareVersion(ctx), FileDate: "12-11-2026")));
+
+		private static string FirmwareVersion(IBuildContextStm32 ctx)
+		{
+			var fw = FirmwareVersionReader.Read(Path.Combine(ctx.RootDir, "firmware-version.json"));
+			return $"{fw.Major}.{fw.Minor}.{fw.Patch}";
+		}
 
 		[BuildStep]
 		public static void GenerateBestBinaryBufferFiles(IBuildContextStm32 ctx) =>

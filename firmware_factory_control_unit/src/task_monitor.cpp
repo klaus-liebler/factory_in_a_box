@@ -88,6 +88,33 @@ void spawn(Kernel::Thread& thread, const Kernel::ThreadParams& params) noexcept 
     kernel.create_thread(thread, params);
 }
 
+std::uint16_t cpu_load_permille(LoadSample& s) noexcept {
+    const std::uint32_t now = board::CycleCounter::now();
+    const std::uint32_t wall = now - s.at;
+    std::uint64_t busy = 0;
+    const std::size_t n = count;
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::uint64_t cycles = entries[i].thread->run_cycles;
+        busy += cycles - s.cycles[i];
+        s.cycles[i] = cycles;
+    }
+    const bool first = !s.valid;
+    s.at = now;
+    s.valid = true;
+    if (first || wall == 0) {
+        return 0;
+    }
+    return static_cast<std::uint16_t>(std::min<std::uint64_t>(1000, busy * 1000 / wall));
+}
+
+unsigned memory_use_percent() noexcept {
+    const net::PoolUse packets = net::packet_pool_use();
+    const rtos::net::TlsPoolStats& tls = rtos::net::tls_pool_stats();
+    const unsigned p = packets.capacity != 0 ? (packets.capacity - packets.available) * 100 / packets.capacity : 0;
+    const unsigned t = tls.total_bytes != 0 ? static_cast<unsigned>(static_cast<std::uint64_t>(tls.used_bytes) * 100 / tls.total_bytes) : 0;
+    return std::max(p, t);
+}
+
 std::size_t stack_used(std::span<const std::byte> stack) noexcept {
     const auto untouched = std::find_if(stack.begin(), stack.end(), [](std::byte b) { return b != paint; });
     return static_cast<std::size_t>(stack.end() - untouched);

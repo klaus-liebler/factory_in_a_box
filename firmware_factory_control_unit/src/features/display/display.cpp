@@ -48,6 +48,9 @@ Kernel::Thread ui_tcb;
 alignas(8) std::array<std::byte, 4096> ui_stack;
 
 bool light_theme = false;
+std::uint16_t cpu_permille = 0;    ///< sampled by the display thread every second
+unsigned memory_percent = 0;
+task_monitor::LoadSample load_sample;
 bool apply_theme = false;  ///< set by the menu hook, done by the display thread
 
 // ---- the dashboard -------------------------------------------------------------------------------
@@ -83,7 +86,7 @@ struct InputsTile final : ui::Tile {
 
 struct SystemTile final : ui::Tile {
     SystemTile() : Tile("System", G_CPU) {}
-    std::size_t rows() const override { return 3; }
+    std::size_t rows() const override { return 5; }
     void row(std::size_t i, ui::Line& l, ui::Line& v) const override {
         switch (i) {
             case 0:
@@ -97,6 +100,8 @@ struct SystemTile final : ui::Tile {
                   << s % 60;
                 break;
             }
+            case 2: l << "CPU"; v << ui::fixed(cpu_permille, 1) << " %"; break;
+            case 3: l << "Memory"; v << memory_percent << " %"; break;
             default: l << "Chip"; v << rm::cpu_temperature_c(registers) << " \xc2\xb0" "C"; break;
         }
     }
@@ -218,11 +223,17 @@ void ui_main(void*) {
         RTOS_LOG_INFO("display: ST7789 240 x 240 on SPI4 (UEXT J15), button on GPIO 2 (J31)");
     }
     ui::Button button;
-    std::uint32_t last_refresh = 0;
+    std::uint32_t last_refresh = 0, last_load = 0;
+    (void)task_monitor::cpu_load_permille(load_sample);
     bool redraw = true;
     for (;;) {
         const auto now = static_cast<std::uint32_t>(kernel.now());
         redraw |= screen.update(button.update(pressed(), now), now);
+        if (now - last_load >= 1000) {  // CPU load over the last second
+            last_load = now;
+            cpu_permille = task_monitor::cpu_load_permille(load_sample);
+            memory_percent = task_monitor::memory_use_percent();
+        }
         if (now - last_refresh >= 500) {  // live values on the dashboard
             last_refresh = now;
             redraw |= screen.screen() == ui::Ui::Screen::Dashboard;

@@ -2,7 +2,7 @@
 // one button (GPIO 2, J31), with the one-button UI of rto5s (rtos/ui): dashboard pages and a menu.
 //
 //   Dashboard  Network (addresses, mDNS name), Supply (INA226), Inputs (light barriers, pressure),
-//              System (firmware, uptime, chip temperature) - one tile per page
+//              System (firmware, uptime, CPU load, memory, chip temperature) - one tile per page
 //   Button     short press: next page, in the menu the next line or value; long press (400 ms): menu,
 //              in the menu open / edit / take. The menu leaves by "Back" or after 60 s without a press.
 //

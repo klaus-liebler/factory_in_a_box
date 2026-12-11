@@ -165,7 +165,7 @@ template <class Device>
 inline constexpr BusAddress at{Device::bus::base, Device::address};
 static_assert(rtos::distinct(std::array{at<Supply>, at<Tof1>, at<Tof2>, at<Tof3>}), "two I2C devices at one address");
 
-static_assert(chip::gpio::pins_distinct(board_package_pins, pins::supply_pins, pins::io_pins), "a pin configured twice");
+static_assert(chip::gpio::pins_distinct(board_package_pins, revision_pins, pins::supply_pins, pins::io_pins), "a pin configured twice");
 }  // namespace resources
 
 }  // namespace fcu::hw

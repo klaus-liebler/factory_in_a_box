@@ -15,6 +15,8 @@
 #include "plc.hpp"
 #include "settings_store.hpp"
 #include "build_options.hpp"
+#include "display/display.hpp"
+#include "hardware.hpp"
 #include "fu20/fu20.hpp"
 #include "iolink_sensor/iolink_sensor.hpp"
 #include "steppers/steppers.hpp"
@@ -119,5 +121,8 @@ int main() {
     fcu::task_monitor::spawn(log_tcb, {.name = "log", .entry = &log_main, .stack = log_stack, .priority = fcu::log_priority});
     fcu::task_monitor::spawn(io_tcb, {.name = "io", .entry = &io_main, .stack = io_stack, .priority = fcu::io_priority});
     fcu::plc::create_thread();
+    if constexpr (fcu::hw::has_display) {
+        fcu::display::start();  // before the supply is up: the panel runs on 3V3
+    }
     kernel.start();
 }

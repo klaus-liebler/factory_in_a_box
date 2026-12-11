@@ -1,10 +1,11 @@
 // Peripherals of FCU revision 3 (STM32H743), every configuration a compile-time value:
 //
-//   ToF bus     I2C4 (ToF 1..3 TOFSense-F2 Mini (0x09..0x0B), jack IJ1)           100 kHz
+//   ToF bus     none: I2C4's pins (IJ1, J15 pins 5/6) serve the display; I2cTof is declared, never started
+//   display     SPI4 (ST7789 240 x 240 on the UEXT jack J15, mode 3)   12.5 MHz, pixel rows by DMA
 //   supply bus  I2C3 (INA226, the CH224Q USB-PD sink: status and current read) 100 kHz
 //   servo bus   USART1 (Feetech servos of the RoArm-M3)               1 Mbit/s
 //   Malibotti   USART6 (J16)                                          115200
-//   DMA         DMA1 streams 0-3 via DMAMUX1 (LED strip, single LED, steppers 1/2)
+//   DMA         DMA1 streams 0-4 via DMAMUX1 (LED strip, single LED, steppers 1/2, display)
 //   ADC1        pressure sensor (INP18, 16 bits, shifted to 12); CPU temperature: ADC3's sensor
 //   USB-PD      CH224Q (20 V by CFG1): negotiates alone, the firmware reads its status over I2C3
 #pragma once
@@ -17,9 +18,9 @@
 #include "mcu.h"
 #include "pins.hpp"
 
-// Interrupt vectors of the firmware's handlers (names: the chip's vector table).
-#define FCU_I2C_TOF_EV_IRQ_HANDLER I2C4_EV_IRQHandler
-#define FCU_I2C_TOF_ER_IRQ_HANDLER I2C4_ER_IRQHandler
+// Interrupt vectors of the firmware's handlers (names: the chip's vector table). No ToF bus vectors:
+// this revision has no ToF bus (hw::has_tof_bus).
+#define FCU_LCD_SPI_IRQ_HANDLER SPI4_IRQHandler
 #define FCU_I2C_SUPPLY_EV_IRQ_HANDLER I2C3_EV_IRQHandler
 #define FCU_I2C_SUPPLY_ER_IRQ_HANDLER I2C3_ER_IRQHandler
 #define FCU_STEPPER1_DMA_IRQ_HANDLER DMA1_Stream2_IRQHandler
@@ -85,6 +86,19 @@ inline void close_analog_switches() noexcept {
 
 /// A real FCU, not the NUCLEO-H563ZI test rig (src/hal/nucleoH563).
 inline constexpr bool test_rig = false;
+/// No ToF sensors: I2C4 (PD12/PD13) is on the UEXT jack J15 with the display; I2cTof stays unused.
+inline constexpr bool has_tof_bus = false;
+
+// ---- display: ST7789 on the UEXT jack J15 (pins::display_pins), src/features/display ---------------
+inline constexpr bool has_display = true;
+/// ST7789 without CSX: SPI mode 3; SCL cycle >= 66 ns: PCLK2 100 MHz / 8 = 12.5 MHz.
+using LcdSpi = chip::SpiMaster<chip::SpiId::Spi4, {.kernel_hz = clocks.pclk2_hz(),
+                                                   .max_bus_hz = 15'000'000,
+                                                   .cpu_hz = board::sysclk_hz,
+                                                   .mode = 3}>;
+/// Feeds LcdSpi's TX FIFO with the pixel rows (the SPI's EOT interrupt ends a transfer).
+using LcdDma = chip::DmaChannel<{.controller = 1, .stream = 4, .request = chip::DmaRequest::Spi4Tx,
+                                 .direction = chip::DmaDirection::MemoryToPeripheral}>;
 
 // ---- USB Power Delivery -------------------------------------------------------------------------
 /// The CH224Q negotiates alone (20 V by CFG1); the MCU is no sink itself.
@@ -96,8 +110,9 @@ inline constexpr bool pd_status_over_i2c = true;
 
 // ---- what only this revision adds to the resource checks (hardware.hpp) ----------------------------
 inline constexpr std::array<std::uintptr_t, 0> revision_timers{};
-inline constexpr std::array<unsigned, 0> revision_dma_channels{};
+inline constexpr std::array revision_dma_channels{LcdDma::id};
 inline constexpr std::array revision_uarts{MalibottiUart::base};
+inline constexpr auto revision_pins = pins::display_pins;
 /// Every pin the board package configures (revision 3: the USB OTG pins too).
 inline constexpr auto board_package_pins =
     hal::join(board::pins::base, board::pins::ethernet, board::pins::sdcard, board::pins::usb);

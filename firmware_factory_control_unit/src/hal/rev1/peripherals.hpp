@@ -72,6 +72,10 @@ inline void close_analog_switches() noexcept {}
 
 /// A real FCU, not the NUCLEO-H563ZI test rig (src/hal/nucleoH563).
 inline constexpr bool test_rig = false;
+/// ToF 1..3 on the ToF bus (I2cTof).
+inline constexpr bool has_tof_bus = true;
+/// No display on this revision (revision 3: the ST7789 on J15, src/features/display).
+inline constexpr bool has_display = false;
 
 // ---- USB Power Delivery: the MCU's UCPD1 sink (power_delivery.cpp) ------------------------------
 inline constexpr bool mcu_power_delivery = true;
@@ -85,6 +89,7 @@ using Ucpd = chip::Ucpd<{.kernel_hz = clocks.ucpd_hz()}>;  // GPDMA channels 0 (
 inline constexpr std::array revision_timers{PdClock::base};
 inline constexpr std::array revision_dma_channels{Ucpd::rx_dma::id, Ucpd::tx_dma::id};
 inline constexpr std::array<std::uintptr_t, 0> revision_uarts{};
+inline constexpr std::array<chip::gpio::PinConfig, 0> revision_pins{};
 /// Every pin the board package configures.
 inline constexpr auto board_package_pins = hal::join(board::pins::base, board::pins::ethernet, board::pins::sdcard);
 

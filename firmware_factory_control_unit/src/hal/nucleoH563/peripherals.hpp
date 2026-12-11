@@ -75,6 +75,9 @@ inline void close_analog_switches() noexcept {}
 /// The NUCLEO-H563ZI: the LEDs are the valves, the button is light barrier 1, every other process value
 /// stays at its rest value (io.cpp, boot.cpp). False on every FCU revision.
 inline constexpr bool test_rig = true;
+/// The ToF bus's types exist (I2cTof), the test rig addresses no sensor.
+inline constexpr bool has_tof_bus = true;
+inline constexpr bool has_display = false;
 
 // ---- USB Power Delivery -------------------------------------------------------------------------
 inline constexpr bool mcu_power_delivery = false;
@@ -85,6 +88,7 @@ inline constexpr bool pd_status_over_i2c = false;
 inline constexpr std::array<std::uintptr_t, 0> revision_timers{};
 inline constexpr std::array<unsigned, 0> revision_dma_channels{};
 inline constexpr std::array<std::uintptr_t, 0> revision_uarts{};
+inline constexpr std::array<chip::gpio::PinConfig, 0> revision_pins{};
 /// Every pin the board package configures.
 inline constexpr auto board_package_pins = hal::join(board::pins::base, board::pins::ethernet, board::pins::sdcard);
 

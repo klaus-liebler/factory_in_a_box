@@ -123,6 +123,8 @@ rn::MdnsResponder<Stack> mdns{stack, DEVICE_HOSTNAME};
 rn::SntpClient<Stack> sntp{stack, rn::Ipv4Address::any(), 123, 3'600'000};
 }  // namespace
 rtos::net::DnsResolver<Stack> dns{stack};
+
+std::string_view mdns_name() noexcept { return mdns.name(); }
 namespace {
 constexpr std::string_view sntp_host = "pool.ntp.org";
 

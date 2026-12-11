@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "rtos/net/address.hpp"
 #include "rtos/net/dns_resolver.hpp"
@@ -79,6 +80,10 @@ struct PoolUse {
     std::uint32_t capacity = 0, available = 0, min_available = 0;
 };
 [[nodiscard]] PoolUse packet_pool_use() noexcept;
+
+/// The mDNS name, ".local" included ("<hostname>.local", after a conflict "<hostname>-2.local"). Read by
+/// the display thread while the network thread may rename: at worst one picture with a torn name.
+[[nodiscard]] std::string_view mdns_name() noexcept;
 
 /// Unix time in ms from SNTP, 0 while not synchronised.
 [[nodiscard]] std::uint64_t unix_ms() noexcept;

@@ -52,9 +52,10 @@ foreach(f device_https_certificate.der device_https_key.der device_certificate.d
 endforeach()
 
 # The common sources (src/features/<module>/: the function modules); of src/hal and of the modules
-# that only some revisions have (src/features/malibotti) only what the revision's hal.cmake lists.
+# that only some revisions have (src/features/malibotti, src/features/display) only what the revision's
+# hal.cmake lists.
 file(GLOB_RECURSE FCU_SOURCES CONFIGURE_DEPENDS src/*.cpp)
-list(FILTER FCU_SOURCES EXCLUDE REGEX "/src/(hal|features/malibotti)/")
+list(FILTER FCU_SOURCES EXCLUDE REGEX "/src/(hal|features/malibotti|features/display)/")
 # -DFCU_DEVICE_SIMULATORS=OFF: without the simulated devices FU-20, WT-40 and IO-Link sensor (src/build_options.hpp);
 # the web app for it is built with FCU_DEVICE_SIMULATORS=0 as well (web/vite.config.ts).
 option(FCU_DEVICE_SIMULATORS "the simulated devices FU-20, WT-40 and IO-Link sensor" ON)

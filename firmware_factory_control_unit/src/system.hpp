@@ -7,6 +7,7 @@
 //   io   10   boot sequence (supply voltage, USB-PD, power consumers), then the I/O cycle
 //             every 50 ms: sensors, actuators, steppers, RoArm, heartbeat
 //   plc  11   the IEC 61131-3 program (plc.hpp): one cycle after each I/O cycle
+//   ui   13   the operating display and its button (revision 3: features/display), reads registers only
 //   log  14   console: writes the log journal to USART3; writes changed web accounts to the flash
 //             (auth.hpp: a flash erase may block, the network thread must not)
 //
@@ -27,7 +28,7 @@
 namespace fcu {
 
 struct KernelConfig : rtos::DefaultConfig {
-    static constexpr std::size_t max_threads = 6;
+    static constexpr std::size_t max_threads = 7;  // net, ecat, io, plc, log, ui (revision 3) and one spare
     static constexpr std::size_t notify_slots = 2;
 };
 

@@ -72,6 +72,10 @@ inline void close_analog_switches() noexcept {}
 
 /// A real FCU, not the NUCLEO-H563ZI test rig (src/hal/nucleoH563).
 inline constexpr bool test_rig = false;
+/// ToF 1..3 on the ToF bus (I2cTof).
+inline constexpr bool has_tof_bus = true;
+/// No display on this revision (revision 3: the ST7789 on J15, src/features/display).
+inline constexpr bool has_display = false;
 
 // ---- USB Power Delivery -------------------------------------------------------------------------
 /// The CH224K negotiates alone; the firmware sees the result on the INA226 only.
@@ -84,6 +88,7 @@ inline constexpr bool pd_status_over_i2c = false;
 inline constexpr std::array<std::uintptr_t, 0> revision_timers{};
 inline constexpr std::array<unsigned, 0> revision_dma_channels{};
 inline constexpr std::array<std::uintptr_t, 0> revision_uarts{};
+inline constexpr std::array<chip::gpio::PinConfig, 0> revision_pins{};
 /// Every pin the board package configures.
 inline constexpr auto board_package_pins = hal::join(board::pins::base, board::pins::ethernet, board::pins::sdcard);
 

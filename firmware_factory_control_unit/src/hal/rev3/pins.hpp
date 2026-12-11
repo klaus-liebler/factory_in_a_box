@@ -47,6 +47,8 @@ inline constexpr Pin robot_tx{GpioPort::B, 14};
 // ---- sensors ----------------------------------------------------------------------------------
 inline constexpr Pin hx711_dout{GpioPort::C, 2};   ///< PC2_C pad, SPI2_MISO (HX711 DOUT)
 inline constexpr Pin hx711_clock{GpioPort::C, 3};  ///< PC3_C pad, SPI2_MOSI (bit patterns clock the HX711)
+/// ToF interrupt lines (IJ1 and the sensor jacks). The ToF sensors are not used on this revision: I2C4
+/// (IJ1 pins 1/2) shares its lines with the UEXT jack J15 pins 5/6, which serve the display.
 inline constexpr Pin tof1_irq{GpioPort::D, 7};
 inline constexpr Pin tof2_irq{GpioPort::E, 15};
 inline constexpr Pin tof3_irq{GpioPort::A, 5};
@@ -66,16 +68,36 @@ inline constexpr Pin usb_vsense{GpioPort::C, 0};
 /// VBUS of the USB device port reads on usb_vsense (network.cpp connects on it).
 inline constexpr bool usb_vbus_sensed = true;
 inline constexpr Pin ethercat_reset{GpioPort::A, 6};  ///< LAN9253 RST# (CAT_RESET)
-/// UEXT connector (J15) SPI chip select, active low. The SPI itself (SPI4, PE12-PE14) is unused
-/// so far: only the select is driven, inactive.
-inline constexpr std::optional<Pin> uext_cs = Pin{GpioPort::E, 0};
+/// UEXT connector (J15): carries the display (below), no SPI chip select of its own.
+inline constexpr std::optional<Pin> uext_cs = std::nullopt;
 /// Malibotti robot (J16): USART6, 3.3 V levels, no series resistors on the board.
 inline constexpr Pin malibotti_tx{GpioPort::C, 6};  ///< J16 pin 2 (MALIBOTTI_TX: to the robot's RX)
 inline constexpr Pin malibotti_rx{GpioPort::C, 7};  ///< J16 pin 1 (MALIBOTTI_RX)
-/// GPIO 1/2 (J30, J31: +3V3, GND, signal), binary inputs, active high: the internal pull-down keeps
-/// an open input at 0. Direct to the MCU (no series resistor, no ESD protection on the board).
+/// GPIO 1/2 (J30, J31: pin 1 GND1, pin 2 signal, pin 3 VCC1), isolated binary inputs: through the
+/// ISO6720BD U6 (J30 INB -> OUTB -> PE2, J31 INA -> OUTA -> PE3; JP1/JP2 closed power its input side
+/// from the board). The ISO6720B reads an open input as high, and its outputs drive the pins push-pull:
+/// no pull on the MCU side. GPIO 2 is the operating button of the display as well (pressed = low).
 inline constexpr std::optional<Pin> gpio1 = Pin{GpioPort::E, 2};
 inline constexpr std::optional<Pin> gpio2 = Pin{GpioPort::E, 3};
+
+/// The display: ST7789 TFT 240 x 240 without CS pin on the UEXT jack J15 (SPI4, mode 3):
+///   J15 1 3V3 -> VCC, 2 GND, 9 PE12 SPI4_SCK -> SCL, 8 PE14 SPI4_MOSI -> SDA, 7 PE13 (UEXT_MISO) -> DC,
+///   10 PE0 (UEXT_CS) -> RES, 6 PD13 (I2C4_SDA, 5k1 pull-up R4) -> BLK. J15 pin 5 (PD12) stays free.
+/// The operating button: GPIO 2 (J31 pin 2 against pin 1), not debounced in hardware.
+inline constexpr Pin lcd_sck{GpioPort::E, 12}, lcd_mosi{GpioPort::E, 14};
+inline constexpr Pin lcd_dc{GpioPort::E, 13}, lcd_reset{GpioPort::E, 0}, lcd_backlight{GpioPort::D, 13};
+inline constexpr Pin ui_button = *gpio2;
+inline constexpr bool ui_button_active_low = true;
+/// Configured by the display thread (display.cpp) at start, before the supply is up: the panel runs on
+/// 3V3. GPIO 2's input is one of them (the I/O cycle reads it too, for its register).
+inline constexpr auto display_pins = std::array{
+    gpio::input(ui_button, gpio::Pull::None),
+    gpio::alternate(lcd_sck, S::SPI4_SCK, gpio::Speed::High),
+    gpio::alternate(lcd_mosi, S::SPI4_MOSI, gpio::Speed::High),
+    gpio::output(lcd_dc, false, gpio::Speed::High),
+    gpio::output(lcd_reset, /*high = not in reset*/ true),
+    gpio::output(lcd_backlight, /*high = on*/ true),
+};
 /// LAN9253 EtherCAT (U13): its QUADSPI lines driven as plain SPI by GPIO (ethercat.cpp).
 inline constexpr std::optional<EthercatPins> ethercat = EthercatPins{
     .sck = {GpioPort::B, 2}, .cs = {GpioPort::C, 11}, .sio0 = {GpioPort::E, 7}, .sio1 = {GpioPort::E, 8},
@@ -84,18 +106,17 @@ inline constexpr std::optional<EthercatPins> ethercat = EthercatPins{
 /// IRQ (PC14, open drain, active low) wakes the EtherCAT thread through EXTI.
 inline constexpr bool ethercat_irq_wired = true;
 
-/// I2C buses: the supply bus carries the INA226 and the CH224Q, the ToF bus ToF 1..3.
+/// I2C buses: the supply bus carries the INA226 and the CH224Q. No ToF bus: its I2C4 pins (PD12/PD13)
+/// are J15 pins 5/6, PD13 the display's backlight.
 inline constexpr Pin i2c1_scl{GpioPort::B, 8}, i2c1_sda{GpioPort::B, 9};             ///< I2C1 (the AI camera later)
-inline constexpr Pin i2c_tof_scl{GpioPort::D, 12}, i2c_tof_sda{GpioPort::D, 13};   ///< I2C4: ToF 1..3
 inline constexpr Pin i2c_supply_scl{GpioPort::A, 8}, i2c_supply_sda{GpioPort::C, 9}; ///< I2C3: INA226
 
-/// Pins needed before the supply is up: the supply bus (INA226), PGOOD, the UEXT select released.
+/// Pins needed before the supply is up: the supply bus (INA226), PGOOD.
 inline constexpr auto supply_pins = std::array{
     gpio::alternate(i2c_supply_scl, S::I2C3_SCL, gpio::Speed::Low, gpio::Pull::None, /*open_drain*/ true),
     gpio::alternate(i2c_supply_sda, S::I2C3_SDA, gpio::Speed::Low, gpio::Pull::None, true),
     gpio::input(current_alert, gpio::Pull::Up),
     gpio::input(*power_good, gpio::Pull::Up),
-    gpio::output(*uext_cs, /*high = deselected*/ true),
 };
 
 /// Everything else, configured once the supply is up (power consumers). Outputs start inactive:
@@ -116,11 +137,9 @@ inline constexpr auto io_pins = hal::join(
         gpio::alternate(stepper_rx, S::UART5_RX, gpio::Speed::Low, gpio::Pull::Up), gpio::alternate(stepper_tx, S::UART5_TX, gpio::Speed::Low),
         gpio::alternate(robot_rx, S::USART1_RX, gpio::Speed::Low, gpio::Pull::Up), gpio::alternate(robot_tx, S::USART1_TX, gpio::Speed::Low),
         gpio::alternate(malibotti_rx, S::USART6_RX, gpio::Speed::Low, gpio::Pull::Up), gpio::alternate(malibotti_tx, S::USART6_TX, gpio::Speed::Low),
-        gpio::input(*gpio1, gpio::Pull::Down), gpio::input(*gpio2, gpio::Pull::Down),
+        gpio::input(*gpio1, gpio::Pull::None),  // GPIO 2: display_pins
         gpio::alternate(i2c1_scl, S::I2C1_SCL, gpio::Speed::Low, gpio::Pull::None, true),
         gpio::alternate(i2c1_sda, S::I2C1_SDA, gpio::Speed::Low, gpio::Pull::None, true),
-        gpio::alternate(i2c_tof_scl, S::I2C4_SCL, gpio::Speed::Low, gpio::Pull::None, true),
-        gpio::alternate(i2c_tof_sda, S::I2C4_SDA, gpio::Speed::Low, gpio::Pull::None, true),
         // DOUT high = no reading ready: an absent HX711 stays quiet instead of floating (EXTI)
         gpio::alternate(hx711_dout, S::SPI2_MISO, gpio::Speed::Low, gpio::Pull::Up),
         gpio::alternate(hx711_clock, S::SPI2_MOSI, gpio::Speed::Low),

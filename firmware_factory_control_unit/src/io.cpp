@@ -427,12 +427,16 @@ void setup(bool supply_up) noexcept {
     hw::close_analog_switches();
     chip::gpio::configure<pins::io_pins>();
     hw::I2c1::init();
-    hw::I2cTof::init();
     hw::enable_i2c_irqs<hw::I2c1>();
-    hw::enable_i2c_irqs<hw::I2cTof>();
+    if constexpr (hw::has_tof_bus) {
+        hw::I2cTof::init();
+        hw::enable_i2c_irqs<hw::I2cTof>();
+    }
     // the scans first: the sensors' own probing (NACKs) must not colour them
     scan<hw::I2c1>(1, scans[0]);
-    scan<hw::I2cTof>(hw::i2c_tof_bus, scans[1]);
+    if constexpr (hw::has_tof_bus) {
+        scan<hw::I2cTof>(hw::i2c_tof_bus, scans[1]);
+    }
     scan<hw::I2cSupply>(hw::i2c_supply_bus, scans[2]);
 
     supply.found(hw::Supply::probe() && hw::Supply::init() && hw::Supply::enable_conversion_ready_alert());
@@ -450,15 +454,17 @@ void setup(bool supply_up) noexcept {
         hw::Barrier3::enable();
         enable_irq(hw::Barrier3::irq, irq_priority_net);
     }
-    tofs[0].found(hw::Tof1::probe());
-    tofs[1].found(hw::Tof2::probe());
-    tofs[2].found(hw::Tof3::probe());
-    for (std::size_t i = 0; i < 3; ++i) {
-        if (!tofs[i].present()) {
-            RTOS_LOG_WARN("ToF %u (TOFSense at 0x%02X) not found - not addressed until a restart", static_cast<unsigned>(i + 1),
-                          static_cast<unsigned>(hw::Tof1::address + i));
+    if constexpr (hw::has_tof_bus) {
+        tofs[0].found(hw::Tof1::probe());
+        tofs[1].found(hw::Tof2::probe());
+        tofs[2].found(hw::Tof3::probe());
+        for (std::size_t i = 0; i < 3; ++i) {
+            if (!tofs[i].present()) {
+                RTOS_LOG_WARN("ToF %u (TOFSense at 0x%02X) not found - not addressed until a restart", static_cast<unsigned>(i + 1),
+                              static_cast<unsigned>(hw::Tof1::address + i));
+            }
         }
-    }
+    }  // without a ToF bus the ToFs stay "not found" (status 1)
     block_detection::setup();
 
     hw::Spi2::init();
@@ -687,8 +693,10 @@ extern "C" void SPI2_IRQHandler() noexcept {
 
 extern "C" void I2C1_EV_IRQHandler() noexcept { fcu::hw::I2c1::on_event_irq(); }
 extern "C" void I2C1_ER_IRQHandler() noexcept { fcu::hw::I2c1::on_error_irq(); }
+#ifdef FCU_I2C_TOF_EV_IRQ_HANDLER  // a revision with a ToF bus (hw::has_tof_bus) names its vectors
 extern "C" void FCU_I2C_TOF_EV_IRQ_HANDLER() noexcept { fcu::hw::I2cTof::on_event_irq(); }
 extern "C" void FCU_I2C_TOF_ER_IRQ_HANDLER() noexcept { fcu::hw::I2cTof::on_error_irq(); }
+#endif
 extern "C" void FCU_I2C_SUPPLY_EV_IRQ_HANDLER() noexcept { fcu::hw::I2cSupply::on_event_irq(); }
 extern "C" void FCU_I2C_SUPPLY_ER_IRQ_HANDLER() noexcept { fcu::hw::I2cSupply::on_error_irq(); }
 

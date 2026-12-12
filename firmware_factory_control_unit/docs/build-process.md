@@ -82,7 +82,7 @@ Revision 2 (STM32H563 mit CH224K; wird nicht gefertigt), `rev3`/`rev3-debug` = R
 NUCLEO-H563ZI als Testaufbau (`src/hal/nucleoH563`, rto5s-Board-Revision 0): LD1-LD3 sind die Ventile,
 der Taster B1 ist Lichtschranke 1, alle anderen Prozesswerte bleiben in Ruhe. Statt einer SD-Karte ein
 FAT-Laufwerk im internen Flash (512 KB ab 0x08100000, `src/hal/nucleoH563/storage_device.hpp`). Ohne DHCP-Server am
-Ethernet ist er ueber den User-USB-C (CN13, USB-NCM) erreichbar. Ein Board vom Typ `NUCLEO-H563ZI` im
+Ethernet ist er ueber den User-USB-C (CN13, USB-NCM) erreichbar, oder nach gut 20 s unter 192.168.250.2 (PC auf 192.168.250.1/24). Ein Board vom Typ `NUCLEO-H563ZI` im
 Board-Archiv (beim ersten Build mit diesem Preset eingetragen, `builder/NucleoBoard.cs`) bekommt das
 Preset auch ohne `--preset`. Die Unique-ID liest der Builder je nach Chip an
 der richtigen Adresse (Device ID beim Verbinden: 0x484 STM32H563 -> 0x08FFF800, 0x450 STM32H743 ->

@@ -12,6 +12,7 @@
 #include "board/chip.hpp"
 #include "board/fcu.hpp"
 #include "device_ids.hh"
+#include "dhcp_fallback.hpp"
 #include "firmware_constants.hh"
 #include "mqtt.hpp"
 #include "phy_tdr.hpp"
@@ -240,7 +241,7 @@ rn::BacnetIpServer<Stack> bacnet_ip{stack, bacnet,
                                      .dhcp = rn::InterfaceSet::of({ethernet_interface})}};
 
 // ---- runtime, thread ---------------------------------------------------------------------------
-rn::NetRuntime<Stack> runtime{stack};
+rn::NetRuntime<Stack, 20> runtime{stack};
 
 Kernel::Thread net_tcb;
 // Deepest path: an OPC UA OpenSecureChannel step with the RSA-2048 key, ~13.5 KB (rto5s fcu_net).
@@ -261,8 +262,6 @@ void on_sntp_host(void*, std::string_view name, std::optional<rn::Ipv4Address> a
 
 void on_dhcp_bound(void*, const rn::DhcpLease& lease, bool renewed) noexcept {
     const unsigned a = lease.config.address.value;
-    eth_address = a;
-    eth_netmask = lease.config.netmask.value;
     RTOS_LOG_INFO("dhcp: %s %u.%u.%u.%u, lease %u s", renewed ? "renewed" : "bound", a >> 24, (a >> 16) & 0xFF,
                   (a >> 8) & 0xFF, a & 0xFF, static_cast<unsigned>(lease.lease_s));
     if (!renewed) {
@@ -274,10 +273,7 @@ void on_dhcp_bound(void*, const rn::DhcpLease& lease, bool renewed) noexcept {
         }
     }
 }
-void on_dhcp_lost(void*) noexcept {
-    eth_address = 0;
-    RTOS_LOG_WARN("dhcp: lease lost");
-}
+void on_dhcp_lost(void*) noexcept { RTOS_LOG_WARN("dhcp: lease lost"); }
 void on_dhcp_declined(void*, rn::Ipv4Address) noexcept { RTOS_LOG_WARN("dhcp: offered address in use, declined"); }
 void on_mdns_renamed(void*, std::string_view name) noexcept {
     RTOS_LOG_WARN("mdns: name conflict, now %.*s", RTOS_SV(name));
@@ -285,6 +281,24 @@ void on_mdns_renamed(void*, std::string_view name) noexcept {
 
 const rn::DhcpClient<Stack>::Handler dhcp_handler{nullptr, &on_dhcp_bound, &on_dhcp_lost, &on_dhcp_declined};
 rn::DhcpClient<Stack> dhcp{stack, eth_if, DEVICE_HOSTNAME, dhcp_handler};
+
+/// Without a DHCP server (a PC plugged in directly, set to 192.168.250.1): this address. No gateway.
+constexpr rn::Ipv4Config eth_fallback{.address = rn::Ipv4Address::from(192, 168, 250, 2),
+                                      .netmask = rn::Ipv4Address::from(255, 255, 255, 0)};
+DhcpFallback<Stack> dhcp_fallback{stack, dhcp, eth_fallback};
+
+/// The Ethernet address for status(), leased or fallback.
+void on_address_changed(void*, rn::InterfaceId id, const rn::Ipv4Config& config) noexcept {
+    if (id != eth_if) {
+        return;
+    }
+    eth_address = config.address.value;
+    eth_netmask = config.netmask.value;
+    if (config.address == eth_fallback.address && !dhcp.bound()) {
+        RTOS_LOG_WARN("net: no DHCP server, static 192.168.250.2 (DHCP goes on)");
+    }
+}
+const rn::NetEventHandler address_events{nullptr, nullptr, &on_address_changed, nullptr};
 
 /// Link and VBUS polling (USB device: connected while VBUS is there), SNTP log line.
 struct LinkTasks {
@@ -400,6 +414,8 @@ void net_main(void*) {
     server.set_api(auth::api_handler());
 
     mdns.start(rn::InterfaceSet::all(), &on_mdns_renamed);
+    [[maybe_unused]] const bool subscribed = stack.subscribe(address_events);
+    contract_assert(subscribed);
     dhcp.start();
     usb_dhcp.start();
     sntp.start();
@@ -416,22 +432,28 @@ void net_main(void*) {
     outbox.set_wake([](void*) noexcept { kernel.notify(net_tcb, slot_wake, 1, rtos::NotifyAction::SetBits); },
                     nullptr);
 
-    runtime.add(usb_device, "usb");  // first: drains the controller's events
-    runtime.add(link_tasks, "link");
-    runtime.add(dhcp, "dhcp");
-    runtime.add(usb_dhcp, "usb-dhcp");
-    runtime.add(dns, "dns");
-    runtime.add(mdns, "mdns");
-    runtime.add(sntp, "sntp");
-    runtime.add(server, "https");
-    runtime.add(auth::service(), "auth");
-    runtime.add(outbox, "ws-outbox");
-    runtime.add(web::log_mirror(), "log-mirror");
-    runtime.add(modbus_tcp, "modbus");
-    runtime.add(modbus_rtu, "modbus-rtu");
-    runtime.add(opcua, "opcua");
-    runtime.add(bacnet_ip, "bacnet");
-    runtime.add(mqtt::service(), "mqtt");
+    // a service beyond the runtime's capacity would silently never run
+    const auto add = [](auto& service, std::string_view name) noexcept {
+        [[maybe_unused]] const bool added = runtime.add(service, name);
+        contract_assert(added);
+    };
+    add(usb_device, "usb");  // first: drains the controller's events
+    add(link_tasks, "link");
+    add(dhcp, "dhcp");
+    add(dhcp_fallback, "dhcp-fallback");  // after dhcp: sees its new state
+    add(usb_dhcp, "usb-dhcp");
+    add(dns, "dns");
+    add(mdns, "mdns");
+    add(sntp, "sntp");
+    add(server, "https");
+    add(auth::service(), "auth");
+    add(outbox, "ws-outbox");
+    add(web::log_mirror(), "log-mirror");
+    add(modbus_tcp, "modbus");
+    add(modbus_rtu, "modbus-rtu");
+    add(opcua, "opcua");
+    add(bacnet_ip, "bacnet");
+    add(mqtt::service(), "mqtt");
     runtime.set_cycle_counter([]() noexcept { return board::CycleCounter::now(); });
     // USB last: the PC sees the device (pull-up on) only now that the loop serves it and the DHCP
     // server answers. Started before the TLS and OPC UA setup (seconds: certificates, RSA key), the

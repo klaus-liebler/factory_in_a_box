@@ -1,6 +1,7 @@
 // The network thread: one rtos::net::NetRuntime with every network service.
 //
-//   Ethernet  DHCP client (host name DEVICE_HOSTNAME), mDNS <hostname>.local, SNTP
+//   Ethernet  DHCP client (host name DEVICE_HOSTNAME; 192.168.250.2/24 while no server answers,
+//             dhcp_fallback.hpp), mDNS <hostname>.local, SNTP
 //   USB       composite device: CDC-NCM (Ethernet to the PC, 192.168.173.1, DHCP server
 //             leasing 192.168.173.2) and CDC-ACM (Modbus RTU, unit 1); connected while
 //             USB_VSENSE sees VBUS

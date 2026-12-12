@@ -1,6 +1,6 @@
 # BACnet/IP
 
-The FCU is a BACnet device (BACnet/IP, UDP 47808, rto5s `rtos::bacnet`, rto5s docs/bacnet.md) on both interfaces: Ethernet (DHCP) and USB CDC-NCM (192.168.173.1). It shows the components of the factory that have an equivalent in building automation; the robot arm, the Malibotti and the steppers stay with Modbus, OPC UA and the web UI.
+The FCU is a BACnet device (BACnet/IP, UDP 47808, rto5s `rtos::bacnet`, rto5s docs/bacnet.md) on both interfaces: Ethernet (DHCP, without a server 192.168.250.2) and USB CDC-NCM (192.168.173.1). It shows the components of the factory that have an equivalent in building automation; the robot arm, the Malibotti and the steppers stay with Modbus, OPC UA and the web UI.
 
 - Device instance: `DEVICE_BACNET_INSTANCE` (`generated/device_ids.hh`), derived from the chip UID by the builder like the MAC addresses (FNV-1a modulo 4194303), so it is stable per board and needs no configuration. Object_Name: the host name (`factory-box-xxxxxx`).
 - Vendor identifier 0: no ASHRAE vendor ID of our own yet (like the EtherCAT vendor ID).

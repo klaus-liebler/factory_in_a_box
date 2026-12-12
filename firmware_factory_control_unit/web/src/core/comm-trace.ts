@@ -31,7 +31,7 @@ const MODBUS_FUNCTIONS: Record<number, string> = { 3: "Holding lesen", 4: "Input
 const MODBUS_EXCEPTIONS: Record<number, string> = { 1: "Funktion unbekannt", 2: "Adresse ungültig", 3: "Wert ungültig", 4: "Gerätefehler", 6: "beschäftigt" };
 
 const OPCUA_SERVICES: Record<number, string> = {
-	422: "FindServers", 428: "GetEndpoints", 461: "CreateSession", 467: "ActivateSession", 473: "CloseSession", 527: "Browse", 533: "BrowseNext",
+	422: "FindServers", 428: "GetEndpoints", 446: "OpenSecureChannel", 452: "CloseSecureChannel", 461: "CreateSession", 467: "ActivateSession", 473: "CloseSession", 527: "Browse", 533: "BrowseNext",
 	554: "TranslateBrowsePaths", 560: "RegisterNodes", 566: "UnregisterNodes", 631: "Read", 673: "Write", 751: "CreateMonitoredItems",
 	763: "ModifyMonitoredItems", 769: "SetMonitoringMode", 775: "SetTriggering", 781: "DeleteMonitoredItems", 787: "CreateSubscription",
 	793: "ModifySubscription", 799: "SetPublishingMode", 832: "Republish", 841: "TransferSubscriptions", 847: "DeleteSubscriptions",

@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "canopen_config.hpp"
+#include "comm.hpp"
 #include "device_ids.hh"
 #include "gitconstants.hh"
 #include "hardware.hpp"
@@ -108,6 +109,7 @@ alignas(8) std::array<std::byte, 3 * 1024> can_stack;
 
 void can_main(void*) {
     std::uint32_t now = kernel.now();
+    slave.set_trace(comm::trace_sink<WsProtocol::comm::Protocol::CanOpen, WsProtocol::comm::Transport::Can>);
     slave.boot(now);
     RTOS_LOG_INFO("canopen: node 0x%02x, %lu kbit/s, %u RPDOs and %u TPDOs, heartbeat %u ms", slave.node_id(),
                   static_cast<unsigned long>(rmc::bitrate / 1000), static_cast<unsigned>(slave.rpdo_count()),

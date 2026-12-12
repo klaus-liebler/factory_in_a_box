@@ -77,6 +77,42 @@ public struct Client
 	public uint idleMs;
 }
 
+/// <summary>How to show TraceEntry.value.</summary>
+[BinaryType]
+public enum ValueKind : byte
+{
+	None = 0,
+	Unsigned = 1,
+	Signed = 2,
+	/// <summary>The bits of a float.</summary>
+	Real = 3,
+	Boolean = 4,
+}
+
+/// <summary>One operation on a link: a request with its result, or an event. The meaning of code, object,
+/// item, count and status depends on the protocol: rto5s include/rtos/trace.hpp.</summary>
+[BinaryType]
+public struct TraceEntry
+{
+	public Protocol protocol;
+	public Transport transport;
+	public ValueKind kind;
+	/// <summary>1: refused, failed or malformed.</summary>
+	public byte error;
+	public ushort code;
+	public ushort count;
+	/// <summary>Device time, as TraceResponse.nowMs.</summary>
+	public uint timeMs;
+	public uint peer;
+	// not "object": a keyword of C#
+	public uint target;
+	public uint item;
+	public uint value;
+	public uint status;
+	/// <summary>UTF-8, zero-padded: the target's name, topic or path.</summary>
+	[BinaryCount(32)] public byte[] text;
+}
+
 [BinaryMessage(MessageKind.Request)]
 public class StatusRequest
 {
@@ -88,4 +124,24 @@ public class StatusResponse
 	[BinaryMaxItemCount(12)] public Link[] links = [];
 	/// <summary>2 OPC UA, 2 Modbus TCP, 2 browsers, the MQTT broker.</summary>
 	[BinaryMaxItemCount(7)] public Client[] clients = [];
+}
+
+/// <summary>The trace from entry number "from" on (src/comm_trace.hpp). Entries are numbered from 0 at the start
+/// of the device; the ring keeps the last 128.</summary>
+[BinaryMessage(MessageKind.Request)]
+public class TraceRequest
+{
+	public uint from;
+}
+
+[BinaryMessage(MessageKind.Response)]
+public class TraceResponse
+{
+	/// <summary>Number of entries[0]. Larger than "from": those between were overwritten. Smaller: the device
+	/// has restarted.</summary>
+	public uint first;
+	/// <summary>Entries recorded so far: more to fetch while first + entries.length is smaller.</summary>
+	public uint total;
+	public uint nowMs;
+	[BinaryMaxItemCount(18)] public TraceEntry[] entries = [];
 }

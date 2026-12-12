@@ -120,6 +120,7 @@ Service instance;
 
 void init() noexcept {
     settings = fcu::settings::get(settings_key);
+    gateway.set_trace(comm::trace_sink<WsProtocol::comm::Protocol::Mqtt>);
     apply();
 }
 

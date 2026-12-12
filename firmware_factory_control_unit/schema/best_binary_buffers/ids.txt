@@ -109,3 +109,5 @@ message pneumatics.PressureControlFeedbackRequest 2
 message comm.StatusRequest 1
 message comm.StatusResponse 2
 namespace comm 12
+message comm.TraceRequest 3
+message comm.TraceResponse 4

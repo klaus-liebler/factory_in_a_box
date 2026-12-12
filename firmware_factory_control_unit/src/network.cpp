@@ -420,6 +420,14 @@ void net_main(void*) {
     dhcp.start();
     usb_dhcp.start();
     sntp.start();
+    {
+        using enum WsProtocol::comm::Protocol;
+        server.set_trace(comm::trace_sink<Https>);
+        modbus_tcp.set_trace(comm::trace_sink<ModbusTcp>);
+        modbus_rtu.server().set_trace(comm::trace_sink<ModbusRtu, WsProtocol::comm::Transport::UsbCdc>);
+        opcua.set_trace(comm::trace_sink<OpcUa>);
+        bacnet_ip.set_trace(comm::trace_sink<Bacnet>);
+    }
     server.start(443);
     if (!modbus_tcp.start()) {
         RTOS_LOG_ERROR("modbus: listen failed");

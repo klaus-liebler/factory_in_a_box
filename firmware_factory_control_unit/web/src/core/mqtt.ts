@@ -52,6 +52,10 @@ const ERROR_TEXT: Record<number, string> = {
 	[mqtt.Error.Protocol]: "unverständliche Antwort des Brokers",
 };
 
+export function mqttErrorText(error: number): string {
+	return ERROR_TEXT[error] ?? `Fehler ${error}`;
+}
+
 export function mqttStatusText(s: MqttStatus): string {
 	const error = s.state !== mqtt.State.Online && s.state !== mqtt.State.Stopped ? ERROR_TEXT[s.lastError] : undefined;
 	return (STATE_TEXT[s.state] ?? "?") + (error ? ` (zuletzt: ${error})` : "");

@@ -5,6 +5,7 @@
 #include <array>
 #include <span>
 
+#include "comm.hpp"
 #include "device_ids.hh"
 #include "ethercat_config.hpp"
 #include "gitconstants.hh"
@@ -206,6 +207,7 @@ void ecat_main(void*) {
     RTOS_LOG_INFO("ethercat: LAN9253 on SPI, Direct Mapped - ID_REV 0x%08lx, HW_CFG 0x%08lx",
                   static_cast<unsigned long>(esc.csr(rtos::devices::lan9253::id_rev)),
                   static_cast<unsigned long>(esc.csr(rtos::devices::lan9253::hw_cfg)));
+    slave.set_trace(comm::trace_sink<WsProtocol::comm::Protocol::EtherCat, WsProtocol::comm::Transport::EtherCatPorts>);
     bool ready = false, late_logged = false;
     const rtos::Tick since = kernel.now();
     rtos::Tick next_status = since;

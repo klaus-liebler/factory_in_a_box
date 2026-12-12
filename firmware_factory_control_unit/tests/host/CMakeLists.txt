@@ -50,6 +50,7 @@ add_executable(fcu_host_tests
     phy_tdr_test.cpp  # src/phy_tdr.hpp, header only
     dhcp_fallback_test.cpp  # src/dhcp_fallback.hpp, header only; the network stack's fixture from rto5s/tests
     comm_state_test.cpp  # src/comm_state.hpp, header only
+    comm_trace_test.cpp  # src/comm_trace.hpp, header only
     gpio_spi_test.cpp  # src/gpio_spi.hpp, header only
     sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp

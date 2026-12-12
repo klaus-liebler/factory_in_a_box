@@ -2,9 +2,11 @@
 #include "comm.hpp"
 
 #include <array>
+#include <bit>
 
 #include "canopen.hpp"
 #include "comm_state.hpp"
+#include "comm_trace.hpp"
 #include "ethercat.hpp"
 #include "network.hpp"
 #include "pins.hpp"
@@ -14,6 +16,8 @@ namespace fcu::comm {
 namespace {
 
 namespace ws = WsProtocol::comm;
+
+Trace<128, Kernel::Lock> trace;
 
 ws::Link ethercat_link(std::uint32_t now) noexcept {
     ws::Link l = quiet_link(ws::Protocol::EtherCat, ws::Transport::EtherCatPorts);
@@ -64,13 +68,31 @@ void get_status(WsProtocol::Responder& reply, const ws::StatusRequest::Payload&)
                                                                        .clientsCount = t.clients.size()});
 }
 
+void get_trace(WsProtocol::Responder& reply, const ws::TraceRequest::Payload& q) noexcept {
+    // an Entry in memory is the element on the wire (little endian, no padding): sent as it is
+    static_assert(sizeof(Entry) == ws::TraceResponseEntries_ELEMENT_SIZE && std::endian::native == std::endian::little);
+    [[indeterminate]] std::array<Entry, 18> entries;
+    static_assert(ws::TraceResponse::TraceResponse_MAX_SIZE - sizeof entries < sizeof(Entry), "as many as the schema allows");
+    const auto part = trace.read(q.from, entries);
+    reply.Send(ws::TraceResponse::Encode, ws::TraceResponse::Payload{.first = part.first,
+                                                                     .total = part.total,
+                                                                     .nowMs = kernel.now(),
+                                                                     .entriesData = reinterpret_cast<const std::uint8_t*>(entries.data()),
+                                                                     .entriesCount = part.count});
+}
+
 }  // namespace
 
+void record(ws::Protocol protocol, ws::Transport transport, const rtos::trace::Operation& op) noexcept {
+    trace.add(make_entry(protocol, transport != ws::Transport::None ? transport : net::transport_of(op.interface), kernel.now(), op));
+}
+
 void on_message(WsProtocol::Responder& reply, std::span<const std::uint8_t> frame) noexcept {
-    if (reply.Request().messageTypeId != ws::StatusRequest::TYPE_ID) {
-        return reply.Error(WsProtocol::ErrorCode::UnknownMessage, "unknown message");
+    switch (reply.Request().messageTypeId) {
+        case ws::StatusRequest::TYPE_ID: return WsProtocol::Dispatch(reply, frame.data(), frame.size(), ws::StatusRequest::Decode, get_status);
+        case ws::TraceRequest::TYPE_ID: return WsProtocol::Dispatch(reply, frame.data(), frame.size(), ws::TraceRequest::Decode, get_trace);
+        default: return reply.Error(WsProtocol::ErrorCode::UnknownMessage, "unknown message");
     }
-    WsProtocol::Dispatch(reply, frame.data(), frame.size(), ws::StatusRequest::Decode, get_status);
 }
 
 }  // namespace fcu::comm

@@ -5,3 +5,10 @@ communication-app[hidden] { display: none; }
 .comm-table small { display: block; color: var(--ui-color-text-muted); }
 .comm-spark { display: block; width: 72px; }
 .comm-spark .ui-spark, .comm-spark .ui-spark-empty { height: 18px; }
+.comm-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 8px; }
+.comm-filter .panel-input { width: auto; }
+.comm-count { color: var(--ui-color-text-muted); }
+.comm-trace { max-height: 60vh; overflow: auto; }
+.comm-trace td { vertical-align: top; }
+.comm-trace td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.comm-target { overflow-wrap: anywhere; }

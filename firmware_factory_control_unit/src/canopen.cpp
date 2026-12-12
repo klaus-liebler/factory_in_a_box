@@ -27,13 +27,14 @@ using Od = Dictionary<board::revision, serial, &software_version>;
 Slave slave{Od::objects, ::registers, slave_config, rmc::pdos};
 
 // ---- frames ----------------------------------------------------------------------------------------------
-std::uint32_t rx_count = 0, tx_count = 0, rx_overflows = 0;
+std::uint32_t rx_count = 0, tx_count = 0, rx_overflows = 0, bus_offs = 0, last_rx_ms = 0;
 std::optional<chip::CanFrame> pending;  ///< taken from the slave, the TX FIFO was full
 
 void receive(std::uint32_t now) noexcept {
     chip::CanFrame f;
     while (hw::Can::receive(f)) {
         ++rx_count;
+        last_rx_ms = now;
         if (f.extended || f.id > 0x7FF) continue;  // CANopen: 11-bit identifiers only
         const co::Event e = slave.receive({.id = static_cast<std::uint16_t>(f.id), .length = f.length, .data = f.data}, now);
         switch (e) {
@@ -80,6 +81,7 @@ void take_status(std::uint32_t now) noexcept {
         if (!logged_bus_off) RTOS_LOG_WARN("canopen: bus-off (TEC %u) - recovering", s.tx_errors);
         hw::Can::recover();  // back after 128 x 11 recessive bits
     }
+    bus_offs += s.bus_off && !logged_bus_off;
     logged_bus_off = s.bus_off;
     Status st{.running = true,
               .state = slave.state(),
@@ -89,6 +91,9 @@ void take_status(std::uint32_t now) noexcept {
               .tx = tx_count,
               .tx_dropped = slave.counters().tx_overflows,
               .rx_overflows = rx_overflows,
+              .bus_offs = bus_offs,
+              .last_rx_ms = last_rx_ms,
+              .bus_off = s.bus_off,
               .counters = slave.counters(),
               .taken_ms = now};
     [[maybe_unused]] const Kernel::Lock lock;

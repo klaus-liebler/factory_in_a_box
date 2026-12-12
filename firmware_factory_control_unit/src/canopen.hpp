@@ -22,7 +22,9 @@ struct Status {
     bool running = false;  ///< FDCAN1 initialized, the thread runs
     rtos::canopen::NmtState state = rtos::canopen::NmtState::initializing;
     std::uint8_t node_id = 0, error_register = 0;
-    std::uint32_t rx = 0, tx = 0, tx_dropped = 0, rx_overflows = 0;
+    std::uint32_t rx = 0, tx = 0, tx_dropped = 0, rx_overflows = 0, bus_offs = 0;
+    std::uint32_t last_rx_ms = 0;  ///< kernel time of the last frame on the bus (valid if rx != 0)
+    bool bus_off = false;
     rtos::canopen::Counters counters{};
     std::uint32_t taken_ms = 0;
 };

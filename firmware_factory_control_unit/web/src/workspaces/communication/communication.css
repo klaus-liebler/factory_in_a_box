@@ -1,0 +1,7 @@
+/* Communication (communication-app.ts): the links' table; a link that is off or down steps back. */
+communication-app[hidden] { display: none; }
+.comm-table td.num, .comm-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.comm-table tr.comm-quiet td { color: var(--ui-color-text-muted); }
+.comm-table small { display: block; color: var(--ui-color-text-muted); }
+.comm-spark { display: block; width: 72px; }
+.comm-spark .ui-spark, .comm-spark .ui-spark-empty { height: 18px; }

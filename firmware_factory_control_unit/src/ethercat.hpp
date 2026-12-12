@@ -31,6 +31,8 @@ struct Status {
     bool ready = false, irq = false;
     std::uint32_t id_rev = 0, hw_cfg = 0;
     std::uint32_t taken_ms = 0;  ///< kernel time of the snapshot
+    bool any_rx = false;           ///< the master has sent process data, mailbox requests or state changes
+    std::uint32_t last_rx_ms = 0;  ///< the snapshot that first saw the last of them (to the second)
     rtos::ethercat::Diagnostics diagnostics{};
     rtos::ethercat::SlaveCounters counters{};
     rtos::ethercat::CoeCounters coe{};

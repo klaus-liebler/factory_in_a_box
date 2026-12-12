@@ -43,6 +43,7 @@ import "./system/system-info-app.ts";
 import "./tasks/task-manager-app.ts";
 import "./druckregelstrecke/druckregelstrecke-app.ts";
 import "./steppers/stepper-lab-app.ts";
+import "./communication/communication-app.ts";
 import "./mqtt/mqtt-app.ts";
 import "./terminal/terminal-app.ts";
 import "./roarm/roarm-teach-app.ts";
@@ -62,6 +63,7 @@ const WORKSPACES: [string, boolean][] = [
 	["task-manager-app", true],
 	["druckregelstrecke-app", true],
 	["stepper-lab-app", true],
+	["communication-app", true],
 	["mqtt-app", true],
 	["terminal-app", false],
 	["roarm-teach-app", false],

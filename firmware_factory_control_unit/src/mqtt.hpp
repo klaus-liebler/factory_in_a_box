@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <span>
 
+#include "comm.hpp"
 #include "ws_protocol.hh"
 
 namespace fcu::mqtt {
@@ -19,6 +20,9 @@ struct Service {
     [[nodiscard]] std::uint32_t next_deadline() const noexcept;
 };
 Service& service() noexcept;
+
+/// The connection to the broker for the page "Kommunikation" (comm.hpp). Network thread.
+void collect_links(comm::Table& table, std::uint32_t now) noexcept;
 
 /// WebSocket requests of the namespace mqtt (schema/best_binary_buffers/mqtt.cs). Network thread.
 void on_message(WsProtocol::Responder& reply, std::span<const std::uint8_t> frame) noexcept;

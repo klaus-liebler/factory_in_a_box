@@ -36,6 +36,9 @@ namespace perm = rtos::auth::permission;
         case w::ethercat::NAMESPACE_ID:
             if (type == w::ethercat::StatusRequest::TYPE_ID) return perm::read;
             break;
+        case w::comm::NAMESPACE_ID:
+            if (type == w::comm::StatusRequest::TYPE_ID) return perm::read;
+            break;
         case w::mqtt::NAMESPACE_ID:
             if (type == w::mqtt::StatusRequest::TYPE_ID) return perm::read;
             if (type == w::mqtt::SettingsRequest::TYPE_ID || type == w::mqtt::SetSettingsRequest::TYPE_ID) return perm::program;

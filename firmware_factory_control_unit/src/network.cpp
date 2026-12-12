@@ -11,6 +11,7 @@
 #include "auth.hpp"
 #include "board/chip.hpp"
 #include "board/fcu.hpp"
+#include "comm_state.hpp"
 #include "device_ids.hh"
 #include "dhcp_fallback.hpp"
 #include "firmware_constants.hh"
@@ -489,6 +490,52 @@ Status status() noexcept {
             .usb_configured = usb_configured,
             .rx_frames = stack.stats().rx_frames,
             .tx_frames = stack.stats().tx_frames};
+}
+
+void collect_links(comm::Table& table, std::uint32_t now) noexcept {
+    namespace wc = WsProtocol::comm;
+    const auto up = [](rn::InterfaceId i) { return stack.link_up(i) && stack.configured(i); };
+    const auto link = [&](wc::Protocol protocol, rn::InterfaceId i, const rn::Activity& a) {
+        wc::Link l = comm::quiet_link(protocol, transport_of(i));
+        l.rx = a.received;
+        l.tx = a.sent;
+        l.errors = a.errors;
+        l.idleMs = comm::idle_ms(a.received != 0, a.last_ms, now);
+        l.peer = a.peer.value;
+        return l;
+    };
+    // a TCP server: its clients, then a link per interface
+    const auto tcp = [&](wc::Protocol protocol, const auto& service) {
+        std::array<std::size_t, Stack::max_interfaces> clients{};
+        service.each_client([&](const Stack::TcpConnection& c, std::uint32_t last_ms) {
+            const rn::InterfaceId i = c.arrival_interface();
+            ++clients[i];
+            table.clients.push_back({.protocol = protocol, .transport = transport_of(i), .port = c.remote_port(),
+                                     .address = c.remote_address().value, .idleMs = now - last_ms});
+        });
+        for (rn::InterfaceId i = 0; i < Stack::max_interfaces; ++i) {
+            wc::Link l = link(protocol, i, service.activity()[i]);
+            l.state = comm::connection_state(up(i), clients[i]);
+            table.links.push_back(l);
+        }
+    };
+    tcp(wc::Protocol::OpcUa, opcua);
+    tcp(wc::Protocol::ModbusTcp, modbus_tcp);
+    const rtos::modbus::RtuStats& rtu = modbus_rtu.server().stats();
+    wc::Link serial = comm::quiet_link(wc::Protocol::ModbusRtu, wc::Transport::UsbCdc);
+    serial.errors = rtu.crc_errors + rtu.overruns;
+    serial.rx = rtu.frames + rtu.other_address + serial.errors;
+    serial.tx = rtu.frames - rtu.broadcasts;  // a broadcast gets no answer
+    serial.idleMs = comm::idle_ms(modbus_rtu.last_rx_ms() != 0, modbus_rtu.last_rx_ms(), now);
+    serial.state = comm::message_state(acm.configured(), serial.idleMs);
+    table.links.push_back(serial);
+    mqtt::collect_links(table, now);
+    for (rn::InterfaceId i = 0; i < Stack::max_interfaces; ++i) {
+        wc::Link l = link(wc::Protocol::Bacnet, i, bacnet_ip.activity()[i]);
+        l.state = comm::message_state(up(i), l.idleMs);
+        table.links.push_back(l);
+    }
+    tcp(wc::Protocol::Https, server);
 }
 
 PoolUse packet_pool_use() noexcept {

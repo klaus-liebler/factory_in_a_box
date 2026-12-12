@@ -8,6 +8,7 @@
 
 #include "board/chip.hpp"
 #include "board/fcu.hpp"
+#include "comm_state.hpp"
 #include "device_ids.hh"
 #include "mqtt_settings.hpp"
 #include "mqtt_variables.hpp"
@@ -125,6 +126,29 @@ void init() noexcept {
 void Service::service() noexcept { gateway.service(); }
 std::uint32_t Service::next_deadline() const noexcept { return gateway.next_deadline(); }
 Service& service() noexcept { return instance; }
+
+void collect_links(comm::Table& table, std::uint32_t now) noexcept {
+    namespace wc = WsProtocol::comm;
+    const auto& client = gateway.client();
+    const auto& s = client.stats();
+    const rn::MqttState state = client.state();
+    const auto* c = client.connection();
+    wc::Link l{.protocol = wc::Protocol::Mqtt,
+               .transport = c != nullptr ? net::transport_of(c->arrival_interface()) : wc::Transport::None,
+               .state = state == rn::MqttState::Stopped  ? wc::LinkState::Off
+                        : state == rn::MqttState::Online ? wc::LinkState::Active
+                                                         : wc::LinkState::Down,
+               .detail = static_cast<std::uint8_t>(state),
+               .rx = s.received,
+               .tx = s.published,
+               .errors = s.failures + s.oversized + s.refused_subscriptions,
+               .idleMs = comm::idle_ms(s.connections != 0, s.last_rx_ms, now),
+               .peer = c != nullptr ? c->remote_address().value : 0};
+    table.links.push_back(l);
+    if (client.online() && c != nullptr) {
+        table.clients.push_back({.protocol = l.protocol, .transport = l.transport, .port = c->remote_port(), .address = l.peer, .idleMs = l.idleMs});
+    }
+}
 
 void on_message(Responder& reply, std::span<const std::uint8_t> frame) noexcept {
     const auto dispatch = [&](auto decode, auto handler) { WsProtocol::Dispatch(reply, frame.data(), frame.size(), decode, handler); };

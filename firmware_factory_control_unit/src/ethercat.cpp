@@ -127,6 +127,10 @@ void take_status(bool ready) noexcept {
     }
     s.counters = slave.counters();
     s.coe = slave.coe_counters();
+    const auto master_activity = [](const ec::SlaveCounters& c) { return c.outputs_received + c.mailbox_requests + c.al_transitions; };
+    const bool news = master_activity(s.counters) != master_activity(snapshot.counters);  // only this thread writes the snapshot
+    s.any_rx = snapshot.any_rx || news;
+    s.last_rx_ms = news ? s.taken_ms : snapshot.last_rx_ms;
     s.outputs_bytes = slave.coe().process_data_bytes(false);
     s.inputs_bytes = slave.coe().process_data_bytes(true);
     {

@@ -21,6 +21,7 @@
 #include <span>
 #include <string_view>
 
+#include "comm.hpp"
 #include "rtos/net/address.hpp"
 #include "rtos/net/dns_resolver.hpp"
 #include "rtos/net/https_server.hpp"
@@ -48,6 +49,11 @@ using Outbox = rtos::net::WebSocketOutbox<Server, 4096, Kernel::Lock>;
 /// The interfaces: Ethernet first, USB CDC-NCM second (a session over USB proves physical presence).
 inline constexpr rtos::net::InterfaceId ethernet_interface = 0;
 inline constexpr rtos::net::InterfaceId usb_interface = 1;
+[[nodiscard]] constexpr WsProtocol::comm::Transport transport_of(rtos::net::InterfaceId id) noexcept {
+    return id == ethernet_interface ? WsProtocol::comm::Transport::Ethernet
+           : id == usb_interface    ? WsProtocol::comm::Transport::UsbNcm
+                                    : WsProtocol::comm::Transport::None;
+}
 
 extern Stack stack;
 extern rtos::net::DnsResolver<Stack> dns;
@@ -76,6 +82,10 @@ struct PhyDiagnostics {
     std::uint16_t bsr = 0, physcsr = 0, mcsr = 0, secr = 0, scsir = 0, tcsr = 0, clr = 0;
 };
 [[nodiscard]] PhyDiagnostics phy_diagnostics() noexcept;
+
+/// Adds this thread's links to the page "Kommunikation": OPC UA, Modbus TCP, BACnet and the web UI on
+/// Ethernet and USB, Modbus RTU, MQTT (comm.hpp). Network thread only.
+void collect_links(comm::Table& table, std::uint32_t now) noexcept;
 
 /// Packet buffers: total, free now and the fewest free ever (task manager).
 struct PoolUse {

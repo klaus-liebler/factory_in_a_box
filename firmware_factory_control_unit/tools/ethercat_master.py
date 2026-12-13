@@ -828,6 +828,11 @@ def run(args) -> int:
             return 0 if m.request_state(args.state) else 1
         if args.command in ("sdo", "od", "blink", "ramp"):
             m.read_sii()
+            # a new mailbox session goes through INIT: a slave left in PRE-OP by the last run still
+            # remembers that run's last mailbox counter and drops a request with the same counter as a
+            # retry (ETG.1000.4), and this run starts again at 1 - every second "sdo read" timed out
+            if not m.request_state("init"):
+                return 1
             m.configure_mailbox()
             if not m.request_state("preop"):
                 return 1

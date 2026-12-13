@@ -22,7 +22,7 @@
 \setcounter{page}{1}
 \maketitle
 
-\abstract{Lernfabriken machen Automatisierungstechnik greifbar und werden an berufsbildenden Schulen und Hochschulen für angewandte Wissenschaften in praxisorientierten Lehrformaten eingesetzt. Factory-in-a-Box (FiaB) ist eine kompakte, mobile und kostengünstige Open-Source-Lernfabrik. Der Beitrag skizziert die aktuelle Ausbaustufe von FiaB und stellt anschließend die Factory Control Unit (FCU) vor, die eingebettete Zentralsteuerung der Anlage. Im Mittelpunkt steht ihre Software. Sie wurde vollständig von einem KI-Codierassistenten geschrieben, gesteuert von einem einzelnen erfahrenen Entwickler. Beschrieben werden das Vorgehen (Best-in-Class-Analyse bestehender Open-Source-Komponenten, konsequente Nutzung von C++26, dreistufige Testkette aus Host-, QEMU- und Renode-Tests), das so entstandene Echtzeitbetriebssystem rto5s mit eigenen, gehärteten Kommunikationsstacks für OPC UA, Modbus, EtherCAT und HTTPS/WebSocket sowie eine IEC-61131-3-Programmierumgebung mit Visualisierung, die vollständig im Browser läuft. Abschließend werden die Folgen dieser Art der Softwareentwicklung für Lehre und Forschung diskutiert.}
+\abstract{Lernfabriken machen Automatisierungstechnik greifbar und werden an berufsbildenden Schulen und Hochschulen für angewandte Wissenschaften in praxisorientierten Lehrformaten eingesetzt. Factory-in-a-Box (FiaB) ist eine kompakte, mobile und kostengünstige Open-Source-Lernfabrik. Der Beitrag skizziert die aktuelle Ausbaustufe von FiaB und stellt anschließend die Factory Control Unit (FCU) vor, die eingebettete Zentralsteuerung der Anlage. Im Mittelpunkt steht ihre Software. Sie wurde vollständig von einem KI-Codierassistenten geschrieben, gesteuert von einem einzelnen erfahrenen Entwickler. Beschrieben werden das Vorgehen (Best-in-Class-Analyse bestehender Open-Source-Komponenten, konsequente Nutzung von C++26, Testkette von Host-Tests über QEMU und Renode bis zu Hardware- und Konformitätstests auf der realen Platine), das so entstandene Echtzeitbetriebssystem rto5s mit eigenen, gehärteten Kommunikationsstacks für OPC UA, Modbus, EtherCAT und HTTPS/WebSocket sowie eine IEC-61131-3-Programmierumgebung mit Visualisierung, die vollständig im Browser läuft. Abschließend werden die Folgen dieser Art der Softwareentwicklung für Lehre und Forschung diskutiert.}
 
 \keywords{Factory-in-a-Box, Lernfabrik, Eingebettete Systeme, KI-gestützte Softwareentwicklung, IEC 61131-3, OPC UA}
 
@@ -53,13 +53,36 @@ Erstens bestand der erste Auftrag nicht darin, Code zu schreiben, sondern etabli
 
 Zweitens wurde ohne Rücksicht auf ältere Compiler oder Bibliotheken ausschließlich C++26 (GCC 16) verwendet, und zwar gezielt mit Sprachmitteln, die auf eingebetteten Systemen kompakten Code und möglichst viele Prüfungen zur Übersetzungszeit ermöglichen. Der Hardwarezugriff erfolgt nur über Concepts (statischer Polymorphismus ohne Laufzeitkosten), sodass derselbe Code auf dem Mikrocontroller und auf dem PC läuft. Die Konfiguration jeder Peripherie ist ein Template-Argument; Registerwerte, Teiler und Vorteiler berechnet der Compiler und prüft sie per \texttt{static\_assert} gegen die Grenzen des Referenzhandbuchs. Auch die Pinbelegung wird zur Übersetzungszeit gegen die Pin-Datenbank des Herstellers geprüft, und die sigmoidförmigen Beschleunigungsrampen der Schrittmotoren berechnet der Compiler. Vorbedingungen sind C++26-Contracts~\cite{p2900}, die auf dem PC mit voller Prüfung und auf dem Ziel als schlanke Trap ausgewertet werden. \texttt{std::inplace\_vector} ersetzt dynamische Container, und \texttt{\#embed} bindet Zertifikate und die komprimierte Weboberfläche direkt ins Binärabbild ein. Heap, Exceptions und RTTI werden nicht verwendet. Die vollständige Netzwerk-Firmware mit HTTPS, Modbus und OPC UA belegt rund 217\,KiB RAM plus 52\,KiB DMA-Speicher von 640\,KiB.
 
-Drittens wurden die Errata-Sheets aller unterstützten Prozessorfamilien (STM32H5, H7, G4, F1) von Beginn an in die Entwicklung einbezogen und systematisch gegen jeden Treiber abgeglichen. 18 Errata werden im Code umgangen, jeweils dokumentiert mit Fundstelle und, wo möglich, einem Host-Test; die übrigen sind als nicht zutreffend oder begründet akzeptiert vermerkt. Viertens wurde jede Funktion in einer dreistufigen Testkette abgesichert, die im nächsten Abschnitt beschrieben ist.
+Drittens wurden die Errata-Sheets aller unterstützten Prozessorfamilien (STM32H5, H7, G4, F1) von Beginn an in die Entwicklung einbezogen und systematisch gegen jeden Treiber abgeglichen. 18 Errata werden im Code umgangen, jeweils dokumentiert mit Fundstelle und, wo möglich, einem Host-Test; die übrigen sind als nicht zutreffend oder begründet akzeptiert vermerkt. Viertens wurde jede Funktion in einer mehrstufigen Testkette abgesichert, die im nächsten Abschnitt beschrieben ist.
 
-\subsection{Dreistufige Testkette}
+\subsection{Testkette}
 
-Auf der ersten Stufe laufen Host-Tests mit GoogleTest auf dem PC: Der Kernel arbeitet auf einem simulierten CPU-Port, der IP-Stack über simulierte Leitungen und der USB-Stack gegen einen simulierten Host. 886 Testfälle in 140 Testgruppen prüfen die gesamte Logik in wenigen Sekunden; nach jedem Netzwerktest wird zusätzlich geprüft, dass alle Paketpuffer an den Pool zurückgegeben wurden. Die zweite Stufe führt den Kernel in einer eigens erstellten QEMU-Maschine~\cite{qemu} auf dem emulierten Cortex-M aus und prüft Kontextwechsel, verzögertes Sichern der FPU-Register, Interrupt-Prioritäten und die Stack-Limit-Überwachung. Die dritte Stufe sind Systemtests in Renode~\cite{renode}: Die unveränderte Firmware läuft dort mit Modellen der Peripherie und ist über einen virtuellen Netzwerkadapter mit dem PC verbunden. Wo die mitgelieferten Renode-Modelle zu ungenau waren, etwa bei SPI und I\textsuperscript{2}C ohne Busdauer, bei Timern ohne Vergleichsausgänge oder bei SDMMC ohne internes DMA, entstanden eigene Modelle, ebenso für INA226 und HX711. Ein Ende-zu-Ende-Test prüft DHCP, DNS, mDNS, SNTP, den TLS-Handshake samt Zertifikatsprüfung, die Weboberfläche, WebSocket, Modbus TCP, OPC UA mit einem unabhängigen Client (asyncua) und das SSH-Terminal mit OpenSSH, auch unter Last. Lücken eines Emulators werden im Modell geschlossen oder ausdrücklich als nicht unterstützt markiert; Tests werden nie abgeschwächt.
+Auf der ersten Stufe laufen Host-Tests mit GoogleTest auf dem PC: Der Kernel arbeitet auf einem simulierten CPU-Port, der IP-Stack über simulierte Leitungen und der USB-Stack gegen einen simulierten Host. 1243 Testfälle in 200 Testgruppen prüfen die gesamte Logik in wenigen Sekunden; nach jedem Netzwerktest wird zusätzlich geprüft, dass alle Paketpuffer an den Pool zurückgegeben wurden. Die zweite Stufe führt den Kernel in einer eigens erstellten QEMU-Maschine~\cite{qemu} auf dem emulierten Cortex-M aus und prüft Kontextwechsel, verzögertes Sichern der FPU-Register, Interrupt-Prioritäten und die Stack-Limit-Überwachung. Die dritte Stufe sind Systemtests in Renode~\cite{renode}: Die unveränderte Firmware läuft dort mit Modellen der Peripherie und ist über einen virtuellen Netzwerkadapter mit dem PC verbunden. Wo die mitgelieferten Renode-Modelle zu ungenau waren, etwa bei SPI und I\textsuperscript{2}C ohne Busdauer, bei Timern ohne Vergleichsausgänge oder bei SDMMC ohne internes DMA, entstanden eigene Modelle, ebenso für INA226 und HX711. Ein Ende-zu-Ende-Test prüft DHCP, DNS, mDNS, SNTP, den TLS-Handshake samt Zertifikatsprüfung, die Weboberfläche, WebSocket, Modbus TCP, OPC UA mit einem unabhängigen Client (asyncua) und das SSH-Terminal mit OpenSSH, auch unter Last. Lücken eines Emulators werden im Modell geschlossen oder ausdrücklich als nicht unterstützt markiert; Tests werden nie abgeschwächt.
 
 Diese Testkette hatte eine bemerkenswerte Folge: Der Autor konnte mit dem vollständigen System bereits über die Weboberfläche im Browser arbeiten und die Wirkungen auf dem Terminal und an den simulierten Ausgängen beobachten, bevor die reale Hardware verfügbar war. Die erstmals auf die Platine geflashte Firmware funktionierte mit nur geringen Einschränkungen.
+
+Die vierte Stufe läuft auf der realen FCU. Ein C\#-Programm auf dem PC flasht eine eigene Testfirmware und die Netzwerk-Firmware über den ST-LINK, stellt DHCP, DNS, SNTP und einen MQTT-Broker bereit und prüft Kernel, Peripherie der Platine (SD-Karte, Sensoren, Schrittmotoren), USB und alle Protokolle von außen, darunter OPC UA mit dem .NET-Referenzstack der OPC Foundation; nur ein vollständig bestandener Lauf erzeugt einen PDF-Prüfbericht. Darüber hinaus laufen etablierte Konformitätssuiten anderer Projekte gegen die Platine: tlsfuzzer und testssl.sh für TLS, die Autobahn-Testsuite für WebSocket, der MQTT-Testbroker von Eclipse Paho und ssh-audit. Sie deckten Fehler auf, die keine eigene Stufe zeigte, etwa Verbindungsplätze, die nach dem Schließen in TIME\_WAIT blockiert blieben, fehlende UTF-8-Prüfung in WebSocket-Textnachrichten und TLS-Fehler, die ohne Alert endeten; alle sind behoben und mit Regressionstests abgesichert. Tabelle~\ref{tab:tests} fasst die Testkette zusammen.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Tests von rto5s und der FCU-Firmware (Stand 13.12.2026).}
+\label{tab:tests}
+\begin{tabular}{p{0.20\linewidth}p{0.46\linewidth}p{0.28\linewidth}}
+\toprule
+\textbf{Stufe} & \textbf{Umfang} & \textbf{Ergebnis} \\
+\midrule
+Host (GoogleTest) & 1243 Testfälle in 200 Gruppen, 311 davon aus open62541; Kernel, IP-Stack, TLS, OPC UA, Modbus, EtherCAT, USB, SPS & alle bestanden; Abdeckung 87,1\,\% der Zeilen \\[2pt]
+Sanitizer, Fuzzing & alle Host-Tests mit ASan/UBSan; Mutationsfuzzer in jedem Lauf; AFL++ mit 12 Harnesses & ohne Befund (437 Mio. Ausführungen) \\[2pt]
+QEMU & Selbsttests von Kernel und CPU-Port für STM32H563, G431, H743 und F103 & alle bestanden \\[2pt]
+Renode & Selbsttests für fünf Chips, Peripherietests (I\textsuperscript{2}C, SD-Karte, Flash-Dateisystem, HX711, Schrittmotor, USB), Netzwerk-Ende-zu-Ende-Test mit 59 Prüfungen, Penetrationstest & alle bestanden \\[2pt]
+Hardware (FCU Rev.~3) & C\#-Testprogramm und Testfirmware, 83 Prüfungen: Kernel, Platine, USB, alle Protokolle & 83/83, PDF-Bericht \\[2pt]
+TLS-Konformität & tlsfuzzer (57 Skripte, 2677 Verbindungen), testssl.sh & Note A+; Abweichungen nur bei bewusst nicht angebotenen Verfahren \\[2pt]
+WebSocket & Autobahn-Testsuite, 247 Fälle & 240 bestanden, 7 abgelehnte 64-KiB-Nachrichten \\[2pt]
+MQTT, SSH & Paho-MQTT-Testbroker; ssh-audit & 6/6 ohne Verstoß; Hinweise zu P-256 \\[2pt]
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[tbp]
 \centering
@@ -110,7 +133,7 @@ IP-Stack (ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS, mDNS, SNTP) & 18,5\,KiB Flash & 
 TCP senden / empfangen (Fenster 16 Segmente) & 94,5 / 77,2\,Mbit/s & lwIP 94,8 / 62,0\,Mbit/s \\[2pt]
 USB-Device mit CDC-ACM und Treiber & 5,2\,KiB Flash & TinyUSB 9,2\,KiB \\[2pt]
 Codezeilen Kernel / OPC UA / IP / USB & 1,7 / 4,9 / 3,6 / 1,6\,Tsd. & 11,9 / 48,4 / 24,8 / 11,5\,Tsd. \\[2pt]
-Testfälle (Host) & 939, davon 309 aus open62541 & open62541 4503, TinyUSB 743, lwIP ca.~120 \\[2pt]
+Testfälle (Host) & 1243, davon 311 aus open62541 & open62541 4503, TinyUSB 743, lwIP ca.~120 \\[2pt]
 Abdeckung Zeilen / Funktionen / Zweige & 87,1 / 92,9 / 67,3\,\% & \\[2pt]
 \bottomrule
 \end{tabular}

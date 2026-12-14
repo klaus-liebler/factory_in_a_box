@@ -121,7 +121,7 @@ CAN-Frames zu verteilen wäre konsistenzfrei und unüblich. Daher:
 
 ### 3.4 EDS aus dem Generator
 
-`dotnet_libs/universal_register_access` hat schon den `EtherCatGenerator` (ESI-XML + C++-Tabellen).
+`rto5s/tools/builder/universal_register_access` hat schon den `EtherCatGenerator` (ESI-XML + C++-Tabellen).
 Dazu ein `CanOpenGenerator`:
 
 - schreibt `generated/register_map_canopen.hpp` (Kommunikationsbereich, PDO-Voreinstellung),

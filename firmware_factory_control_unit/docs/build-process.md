@@ -275,8 +275,8 @@ Die eigentlichen Schritt-Implementierungen (`Stm32BoardProvisioningService`, `Gi
 `GeneratedArtifactsCopyService`, `Stm32FlashService`, `FlashFirmwarePipelineService`,
 `UniversalRegisterAccessBuildService`, `BestBinaryBufferBuildService`, `CmakeFirmwareBuildService`,
 `WebAppBuildService`, `BoardStateStore`, `FirmwareVersionReader` -- die von `Program.cs` aufgerufenen
-Services) leben **nicht** in diesem Repo, sondern in einem eigenständigen Schwester-Repo
-`dotnet_libs/firmware_builder_common` (Projekt `FirmwareBuilder.Common`, per `<ProjectReference>`
+Services) leben **nicht** in diesem Repo, sondern in rto5s (seit 2026-12-14; vorher das Schwester-Repo `dotnet_libs/firmware_builder_common`)
+`rto5s/tools/builder/firmware_builder_common` (Projekt `FirmwareBuilder.Common`, per `<ProjectReference>`
 in `builder/builder.csproj` eingebunden, analog zu `../stm32_libs` fuer die Firmware selbst, s.
 Abschnitt 5) -- dieses Repo wird von mehreren Hardware-Projekten geteilt (u. a. gibt es dort auch
 einen `Esp32/`-Zweig fuer ESP-IDF-Boards, s. `sensact_firmware`). Auch der generische Dispatch-
@@ -411,7 +411,7 @@ das Einmalpasswort darin ablegt:
 
 `boardTypeVersion`/`webAdminPassword`/`boardSettings` sind der projektübergreifende, generische Teil
 des Board-Zustands (Backing für `IBuildContext.BoardTypeVersion`/`WebAdminPassword`/`BoardSettings`,
-s. `dotnet_libs/firmware_builder_common`) -- `boardSettings` ist ein flaches String-Dictionary,
+s. `rto5s/tools/builder/firmware_builder_common`) -- `boardSettings` ist ein flaches String-Dictionary,
 `"last_debug_probe_id"` ersetzt das frühere dedizierte `lastStlinkProbeSerial`-Feld (chip-
 übergreifend nutzbar, nicht STM32-spezifisch benannt). Weitere wohlbekannte Schlüssel:
 `"override_hostname"`, `"override_wifi_ap_ssid"`.

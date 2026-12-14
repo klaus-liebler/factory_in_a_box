@@ -26,7 +26,7 @@ Datei nicht manuell umnummerieren.
 ## Schema-Syntax
 
 Verwendete Attribute und Wire-Regeln kommen aus:
-- `C:\repos\dotnet_libs\best_binary_buffers\README.md`
+- `C:\repos\rto5s\tools\builder\best_binary_buffers\README.md`
 
 Kurzfassung:
 - `[BinaryType]` fuer Typen

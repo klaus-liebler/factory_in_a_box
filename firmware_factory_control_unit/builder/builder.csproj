@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="C:\repos\dotnet_libs\firmware_builder_common\src\FirmwareBuilder.Common\FirmwareBuilder.Common.csproj" />
+    <ProjectReference Include="C:\repos\rto5s\tools\builder\firmware_builder_common\src\FirmwareBuilder.Common\FirmwareBuilder.Common.csproj" />
   </ItemGroup>
 
   <!--

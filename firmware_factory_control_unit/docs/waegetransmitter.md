@@ -128,7 +128,7 @@ Die Offline-Einzeldatei wird mit esbuild gebaut, als IIFE mit eingebettetem CSS 
 
 ## 7. Offene Punkte
 
-- Die Firmware ist in der Cloud nicht gebaut (GCC 16, Registergenerator in `dotnet_libs`). Die reine Logik
+- Die Firmware ist in der Cloud nicht gebaut (GCC 16, Registergenerator in `rto5s/tools/builder`). Die reine Logik
   ist per Host-Test geprüft, `weighing.cpp` nur gegen nachgebildete Generator-Header.
 - `docs/generated/modbus-registers.md` enthält den Block 400–499 erst nach dem nächsten Generatorlauf.
 - Die neuen Register können die OPC-UA-NodeIds verschieben. Das ist zu prüfen.

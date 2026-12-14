@@ -2,9 +2,9 @@ import { defineConfig, searchForWorkspaceRoot } from "vite";
 import fs from "node:fs";
 import path from "node:path";
 import { visualizer } from "rollup-plugin-visualizer";
-import { singleFileFirmwareAssetPlugin } from "@klaus-liebler/vite-firmware-single-file";
+import { singleFileFirmwareAssetPlugin } from "@rto5s/vite-firmware-single-file";
 
-// singleFileFirmwareAssetPlugin() (geteiltes Plugin, s. npm-packages/@klaus-liebler/vite-firmware-single-file
+// singleFileFirmwareAssetPlugin() (geteiltes Plugin, s. rto5s/web/packages/vite-firmware-single-file
 // -- frueher als build-tools/vite-plugin-single-file-firmware-asset.ts dupliziert, jetzt EIN
 // gemeinsamer Code fuer factory_in_a_box/sensact/labathome) inlined JS+CSS in eine einzige
 // dist/index.html, entfernt zusaetzliche Leerzeichen und schreibt das Ergebnis direkt

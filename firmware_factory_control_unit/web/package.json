@@ -21,7 +21,7 @@
     "lit": "^3.3.2"
   },
   "devDependencies": {
-    "@klaus-liebler/vite-firmware-single-file": "file:../../../npm-packages/@klaus-liebler/vite-firmware-single-file",
+    "@rto5s/vite-firmware-single-file": "file:../../../rto5s/web/packages/vite-firmware-single-file",
     "@types/node": "^22.0.0",
     "happy-dom": "^18.0.1",
     "rollup-plugin-visualizer": "^7.0.0",

@@ -94,6 +94,39 @@ Beispiel fuer den alltaeglichen Zyklus (Board an ST-Link, provisionieren + bauen
 dotnet run --project builder -- PipelineFlash -- --preset rev1
 ```
 
+### Ohne ST-LINK: USB-DFU des ROM-Bootloaders
+
+```
+dotnet run --project builder -- PipelineFlashDfu                   # erkennen, passende Variante bauen, flashen
+dotnet run --project builder -- PrepareContextWithDfu              # nur erkennen (Chip + Board)
+dotnet run --project builder -- FlashFirmwareDfu -- --preset rev3  # nur flashen
+```
+
+BOOT0 auf High, Reset (bzw. Strom aus/an), USB-Kabel am Geraete-USB-C (PA11/PA12; beide Chips, H563
+und H743, haben dort ihren DFU-Bootloader). Der Builder geht wie beim ST-LINK ueber
+`STM32_Programmer_CLI`, nur mit `-c port=USB1` (`Stm32DfuService` in `firmware_builder_common`,
+`builder/DfuBoard.cs`):
+
+1. `-l usb` findet die Geraete im DFU-Modus; bei mehreren waehlt `--dfu-port USBn`.
+2. Das Verbinden meldet die **Device ID** (0x450 STM32H743, 0x484 STM32H563) und die USB-Seriennummer
+   des Bootloaders. Die Device ID entscheidet die Firmware-Variante, bevor etwas gebaut wird: ein
+   Preset fuer den anderen Chip bricht ab (`rev3*` = H743, alle anderen = H563). Ohne `--preset` folgt
+   das Preset wie sonst dem Board-Archiv; ein FCU-Board mit H743 ohne `boardTypeVersion` bekommt dabei
+   `3.0.0`, also `rev3`.
+3. Die 96-Bit-**Unique-ID** liest `-r32 <UID_BASE> 12` per DfuSe-Upload (Adressen wie beim ST-LINK).
+   Gibt der Bootloader die Adresse nicht heraus, findet der Builder das Board ueber die
+   DFU-Seriennummer, die `board_info.json` unter `boardSettings.dfuSerialNumber` haelt (bei jeder
+   DFU-Erkennung eingetragen). Fuer ein Board, dessen Seriennummer noch nicht im Archiv steht, einmal
+   `-- --board <boardId>` angeben.
+4. `FlashFirmwareDfu` verbindet erneut, prueft Chip und Board gegen den Build, schreibt und
+   verifiziert das ELF (`-w <elf> -v`) und springt mit `-g 0x08000000` in die Firmware. BOOT0 danach
+   auf Low, sonst landet der naechste Reset wieder im Bootloader. Der Flash wird wie beim ST-LINK in
+   `board_info.json`/`flash_events.jsonl` protokolliert (ohne Debug-Probe).
+
+Windows: `STM32_Programmer_CLI` braucht ST's DFU-Treiber (`STM32CubeProgrammer\Drivers\DFU_Driver\
+STM32Bootloader.bat`, als Administrator), keinen WinUSB-Treiber aus Zadig. `dfu-util` waere eine
+Alternative, kennt aber weder Device IDs noch ELF und braucht eben jenen WinUSB-Treiber.
+
 ### Einzelne Schritte
 
 Jeder Build-Schritt ist eine mit `[BuildStep]` markierte Methode in `builder/Program.cs`, per CLI
@@ -117,6 +150,8 @@ dotnet run --project builder -- CopyGeneratedFilesToBuildDirectory             #
 dotnet run --project builder -- BuildWebApp                                    # vite build
 dotnet run --project builder -- BuildFirmware        -- --preset <preset>      # cmake configure + build
 dotnet run --project builder -- FlashFirmware        -- --preset <preset>      # STM32_Programmer_CLI + board_info.json/flash_events.jsonl-Eintrag
+dotnet run --project builder -- PrepareContextWithDfu                          # wie PrepareContextWithRealHardware, ueber USB-DFU (s. "Ohne ST-LINK")
+dotnet run --project builder -- FlashFirmwareDfu     -- --preset <preset>      # wie FlashFirmware, ueber USB-DFU
 ```
 
 Jeder Schritt ist einzeln sinnvoll aufrufbar, z. B. nur `GenerateRegisterAccessFiles` nach

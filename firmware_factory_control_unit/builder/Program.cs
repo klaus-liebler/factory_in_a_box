@@ -241,7 +241,74 @@ namespace Builder
 		public static void BuildFirmware(IBuildContextStm32 ctx) => CmakeFirmwareBuildService.Run(ctx);
 
 		[BuildStep]
-		public static void FlashFirmware(IBuildContextStm32 ctx) => FlashFirmwarePipelineService.Run(ctx);
+		public static void FlashFirmware(IBuildContextStm32 ctx) =>
+			FlashFirmwarePipelineService.Run(ctx, mcuTypeName: DfuBoard.McuTypeForPreset(ctx.Preset));
+
+		// ---- Without ST-LINK: the ROM bootloader's USB DFU (BOOT0 high, reset, USB-C), DfuBoard.cs ----
+
+		// Like PrepareContextWithRealHardware over USB DFU: the chip (Device ID) and the board (unique
+		// ID, else the DFU serial number known from the archive, else --board), then build/.last-board-id.
+		[BuildStep]
+		public static void PrepareContextWithDfu(IBuildContextStm32 ctx)
+		{
+			var device = DfuBoard.Identify(ctx);
+			var defaults = BuilderSettings.Current.BoardDefaults;
+			var storage = BuilderSettings.Current.BoardStorage;
+			string boardId;
+			if (device.Uid is { } uid)
+			{
+				boardId = Stm32BoardProvisioningService.RecordHardwareIds(ctx, uid, defaults.DefaultBoardTypeName,
+					id => BoardStateStore.TryGetBoardTypeName(storage, id)).BoardId;
+			}
+			else
+			{
+				var explicitBoard = Cli.GetOptionalArgValue(ctx.Args, "--board");
+				boardId = explicitBoard
+					?? (device.SerialNumber is { } sn ? DfuBoard.FindBoardBySerial(storage.BoardsDir, sn) : null)
+					?? throw new InvalidOperationException(
+						$"Der Bootloader gibt die Unique-ID nicht heraus, und kein Board im Archiv hat die DFU-Seriennummer {device.SerialNumber ?? "?"}. " +
+						"Einmal mit -- --board <boardId> angeben (Board-Archiv: " + storage.BoardsDir + "), danach findet der Builder es selbst.");
+				if (!File.Exists(Path.Combine(BoardArchiveContext.BoardGeneratedDir(storage, boardId), "hardware-identity.json")))
+				{
+					throw new InvalidOperationException(
+						$"Board {boardId} hat keine hardware-identity.json im Archiv -- ein neues Board, dessen Unique-ID der Bootloader " +
+						"nicht herausgibt, einmal per ST-LINK identifizieren (PrepareContextWithRealHardware).");
+				}
+				BoardArchiveContext.WriteCachedBoardId(ctx.BuildDir, ctx.BoardIdCacheFile, boardId);
+				Console.WriteLine($"Board {boardId} (ueber {(explicitBoard is null ? "die DFU-Seriennummer" : "--board")})");
+			}
+			BoardArchiveRecord.Ensure(ctx);
+			DfuBoard.Remember(BoardStateStore.BoardJsonPath(storage, boardId), device, defaults.DefaultBoardTypeName);
+			DfuBoard.RequireMatchingPreset(ctx.Preset, device.DeviceId);
+			Console.WriteLine($"Firmware-Variante: Preset {ctx.Preset} fuer {Stm32HardwareIdentityService.McuTypeName(device.DeviceId)}");
+		}
+
+		// Like FlashFirmware over USB DFU. Connects again and refuses a chip or board that does not fit
+		// the build (another board plugged in since the build).
+		[BuildStep]
+		public static void FlashFirmwareDfu(IBuildContextStm32 ctx)
+		{
+			var device = DfuBoard.Identify(ctx);
+			DfuBoard.RequireMatchingPreset(ctx.Preset, device.DeviceId);
+			var known = ctx.BoardSettings.GetValueOrDefault(DfuBoard.SerialKey);
+			if (device.Uid is { } uid ? !string.Equals(uid.Uid, ctx.ChipUid, StringComparison.OrdinalIgnoreCase)
+			                          : known is not null && known != device.SerialNumber)
+			{
+				throw new InvalidOperationException(
+					$"Im DFU-Modus haengt ein anderes Board (UID {device.Uid?.Uid ?? "?"}, SN {device.SerialNumber}) als das gebaute {ctx.BoardUid}.");
+			}
+			FlashFirmwarePipelineService.Run(ctx, mcuTypeName: Stm32HardwareIdentityService.McuTypeName(device.DeviceId),
+				flashElf: elf => Stm32DfuService.FlashElfAndStart(ctx.Stm32Programmer, device.Port, elf, ctx.RootDir));
+		}
+
+		// PipelineFlash without ST-LINK: identify over DFU, generate and build the matching variant, flash over DFU.
+		[BuildStep]
+		public static void PipelineFlashDfu(IBuildContextStm32 ctx)
+		{
+			BuildStepRunner.Invoke(ctx, PrepareContextWithDfu);
+			GenerateAllAndBuild(ctx, GenerateCertificatesLazy);
+			BuildStepRunner.Invoke(ctx, FlashFirmwareDfu);
+		}
 
 		[BuildStep]
 		public static void PipelineLazy(IBuildContextStm32 ctx)

@@ -4,11 +4,11 @@
 // program written here runs unchanged on the device.
 //
 // A static site for any web server: hash routing ("#/hmi"), the projects stay in the browser (localStorage).
-import "@klaus-liebler/ui-shell/ui/base.css";
-import "@klaus-liebler/ui-shell/ui/components.css";
-import "@klaus-liebler/ui-shell/shell/app-shell.ts";
-import { useHashRouting } from "@klaus-liebler/ui-shell/shell/router.ts";
-import type { AppShell } from "@klaus-liebler/ui-shell/shell/app-shell.ts";
+import "@rto5s/ui-shell/ui/base.css";
+import "@rto5s/ui-shell/ui/components.css";
+import "@rto5s/ui-shell/shell/app-shell.ts";
+import { useHashRouting } from "@rto5s/ui-shell/shell/router.ts";
+import type { AppShell } from "@rto5s/ui-shell/shell/app-shell.ts";
 import logoSvg from "../../web/src/assets/factory-control-unit-logo.svg?raw";
 import "./register-map.ts";
 import "@fiab/plc/ide/plc-ide-app.ts";

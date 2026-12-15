@@ -9,8 +9,8 @@ import "../devsim.css";
 import "./wt.css";
 import { Poller } from "../../core/poller.ts";
 import { DirectOperation } from "../../core/direct-operation.ts";
-import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
-import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
+import type { WorkspaceApp } from "@rto5s/ui-shell/shell/workspace-app.ts";
+import { setAppStatus } from "@rto5s/ui-shell/shell/status-bar.ts";
 import { WtUi } from "./wt-ui.ts";
 import { WtWsBackend } from "./wt-ws-backend.ts";
 

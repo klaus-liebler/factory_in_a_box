@@ -10,9 +10,9 @@ import { customElement, query, state } from "lit/decorators.js";
 import "../devsim.css";
 import { de, download, toast } from "../devsim.ts";
 import "./iolink-sensor.css";
-import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
-import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
-import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
+import type { WorkspaceApp } from "@rto5s/ui-shell/shell/workspace-app.ts";
+import { setAppStatus } from "@rto5s/ui-shell/shell/status-bar.ts";
+import { setAppRibbon } from "@rto5s/ui-shell/shell/ribbon.ts";
 import { Poller, pollingGroup } from "../../core/poller.ts";
 import {
 	DEVICE_ID, DEVICE_ID_ALT, DS_KEYS, EVENTS, GROUPS, ISDU_ERR, PARAM_BY_IDX, PARAMS, SYSTEM_COMMANDS, VARS, VAR_BY_KEY, VENDOR_ID,

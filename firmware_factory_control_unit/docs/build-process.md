@@ -41,8 +41,9 @@ npm install
 (`dotnet build` legt `builder/appsettings.json` aus der Vorlage an, falls sie fehlt, s. Abschnitt
 8. `npm install` laeuft im Projektverzeichnis `firmware_factory_control_unit/`: das ist der
 npm-Workspace-Root der beiden Web-Apps (`web/`, `web_sim/`) und ihrer gemeinsamen Pakete
-(`web_packages/plc`; die Shell `@klaus-liebler/ui-shell` kommt per `file:`-Link aus dem Repo
-`npm-packages`, das daneben unter `C:epos
+(`web_packages/plc`; die Shell `@rto5s/ui-shell` kommt per `file:`-Link aus dem Repo
+`npm-packages`, das daneben unter `C:
+epos
 pm-packages` liegen muss), s. Abschnitt 4. Die Abhaengigkeiten landen
 hochgezogen in `firmware_factory_control_unit/node_modules/`; `WebAppBuildService` sucht `vite`
 wie Node selbst im App-Verzeichnis und dessen Elternverzeichnissen.)
@@ -309,8 +310,8 @@ Zusatzabhängigkeit wie `ts-node`/`tsx`).
 `firmware_factory_control_unit/package.json` ist der npm-Workspace-Root: `web/` (die Web-App im
 Flash der FCU), `web_sim/` (dieselbe SPS ohne Hardware, statische Seite) und die gemeinsamen Pakete
 `web_packages/plc` (`@fiab/plc`: Compiler, VM, IDE, Simulator, HMI). Die Shell
-(`@klaus-liebler/ui-shell`: Anwendungsfenster, Ribbon, Statuszeile, Hell/Dunkel, Vollbild, Dialoge,
-Design-System) liegt seit 2026-11 im Repo `npm-packages` (`@klaus-liebler/ui-shell`), weil sensact
+(`@rto5s/ui-shell`: Anwendungsfenster, Ribbon, Statuszeile, Hell/Dunkel, Vollbild, Dialoge,
+Design-System) liegt seit 2026-12-15 in rto5s (`web/packages/ui-shell`, `@rto5s/ui-shell`; 2026-11 bis 2026-12-15 in `npm-packages`), weil sensact
 und labathome sie ebenfalls verwenden; eingebunden per `file:`-Link, ihre eigenen Tests laufen dort
 (`npm test` im Paketordner). Die Pakete exportieren ihre TypeScript-Quellen direkt
 (`"exports": {"./*": "./src/*"}`), es gibt keinen Paket-Build. Die Workspaces sorgen dafuer, dass

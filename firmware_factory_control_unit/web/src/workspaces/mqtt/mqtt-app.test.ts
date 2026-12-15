@@ -17,7 +17,7 @@ vi.mock("../../core/ws-client.ts", () => ({
 	},
 }));
 
-import { appRibbonOf } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
+import { appRibbonOf } from "@rto5s/ui-shell/shell/ribbon.ts";
 import { MQTT_REGIONS, mqttName } from "../../core/mqtt.ts";
 import { register } from "../../core/registers.ts";
 import "./mqtt-app.ts";

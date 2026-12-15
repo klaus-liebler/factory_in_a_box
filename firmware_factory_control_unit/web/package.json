@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@fiab/plc": "*",
-    "@klaus-liebler/ui-shell": "file:../../../npm-packages/@klaus-liebler/ui-shell",
+    "@rto5s/ui-shell": "file:../../../rto5s/web/packages/ui-shell",
     "earcut": "^3.2.4",
     "lit": "^3.3.2"
   },

@@ -9,12 +9,12 @@ import { customElement, query, state } from "lit/decorators.js";
 import "./stepper-lab.css";
 import { stepper } from "../../../generated/ws-protocol.ts";
 import { wsRequest } from "../../core/ws-client.ts";
-import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
-import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
-import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
+import type { WorkspaceApp } from "@rto5s/ui-shell/shell/workspace-app.ts";
+import { setAppStatus } from "@rto5s/ui-shell/shell/status-bar.ts";
+import { setAppRibbon } from "@rto5s/ui-shell/shell/ribbon.ts";
 import { Poller } from "../../core/poller.ts";
 import { DirectOperation, openControlSource } from "../../core/direct-operation.ts";
-import { drawLineChart } from "@klaus-liebler/ui-shell/ui/line-chart.ts";
+import { drawLineChart } from "@rto5s/ui-shell/ui/line-chart.ts";
 import {
 	currentShare, decodeDrvStatus, decodePwmScale, delayUnitMs, fullStepsPerSecond, moveCurve, profileProblem, tstepOf, type Shape,
 } from "./stepper-lab-model.ts";

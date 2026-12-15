@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => {
 			}),
 			!isAnalyze && singleFileFirmwareAssetPlugin("index.html.br", ASSETS_DIR),
 		].filter(Boolean),
-		// @klaus-liebler/ui-shell kommt per file:-Link aus npm-packages: lit nur einmal buendeln und
+		// @rto5s/ui-shell kommt per file:-Link aus npm-packages: lit nur einmal buendeln und
 		// dem Dev-Server die Dateien ausserhalb des Workspaces erlauben
 		resolve: {
 			dedupe: ["lit", "lit-html", "@lit/reactive-element"],

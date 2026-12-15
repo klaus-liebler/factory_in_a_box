@@ -64,13 +64,15 @@
     <div class="b ai">MQTT-Client<small>Register als Topics, JSON</small></div>
     <div class="b ai">DHCP · DNS · mDNS · SNTP</div>
     <div class="b ai">SSH-Logterminal</div>
+    <div class="b ai">Web-Manager<small>WLAN-Manager (SoftAP, dann STA), System, Web-OTA</small></div>
    </div></div>
   <div class="layer" style="margin-bottom:8px"><div class="lt">Kommunikationskern</div>
    <div class="boxes">
-    <div class="b ai">IP-Stack<small>IPv4, ARP (gehärtet), ICMP, UDP, TCP-Client/-Server</small></div>
+    <div class="b ai">IP-Stack<small>IPv4/IPv6, ARP (gehärtet), ICMP, UDP, TCP-Client/-Server</small></div>
     <div class="b ext">wolfSSL / wolfSSH<small>TLS 1.3, statischer Pool</small></div>
     <div class="b ai">USB-Device-Stack<small>CDC-ACM, CDC-NCM</small></div>
     <div class="b ai">USB-PD-Sink</div>
+    <div class="b ai">WLAN ESP32-S3<small>eigener Treiber ohne Blobs, STA + SoftAP, WPA2</small></div>
    </div></div>
   <div class="layer" style="margin-bottom:8px"><div class="lt">Kernel und Basisdienste <span>header-only, ohne Heap, Exceptions, RTTI</span></div>
    <div class="boxes">
@@ -81,11 +83,13 @@
     <div class="b ai">Motion<small>Rampen zur Compilezeit</small></div>
     <div class="b ai">Dateisysteme<small>FAT12/16/32 (SD-Karte) · Flash-FS, stromausfallsicher</small></div>
     <div class="b ai">Einstellungen im Flash<small>NVS, atomar</small></div>
+    <div class="b ai">OTA-Kern<small>A/B-Firmware-Slots, Paket-Slots</small></div>
    </div></div>
   <div class="layer" style="margin-bottom:8px"><div class="lt">Ports <span>Hardwarezugriff nur über C++-Concepts, Konfiguration per static_assert geprüft</span></div>
    <div class="boxes">
-    <div class="b ai">CPU-Ports<small>Cortex-M33 · M7 · M4 · M3</small></div>
+    <div class="b ai">CPU-Ports<small>Cortex-M33 · M7 · M4 · M3 · Xtensa LX7</small></div>
     <div class="b ai">STM32-Treiber<small>errata-geprüft: H563 · H743 · G431 · F103</small></div>
+    <div class="b ai">ESP32-S3-Treiber<small>beide Kerne, PSRAM, USB-OTG</small></div>
     <div class="b ai">Board-Paket FCU<small>Rev. 0 (NUCLEO-H563ZI), 1/2 (H563), 3 (H743)</small></div>
     <div class="b ai">Bausteintreiber<small>INA226, HX711, TMC2209, VL53L0X, TCS34725, WS2812, CH224Q, TOFSense-F</small></div>
    </div></div>

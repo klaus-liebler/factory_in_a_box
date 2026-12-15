@@ -5,7 +5,7 @@ using FirmwareBuilder.Common.Stm32;
 namespace Builder;
 
 // The virtual FCU revision 3 board of the Renode emulation (tools/renode-demo.py, docs/kommandos.md):
-// its own identity instead of borrowing a real board's - chip UID 00000000-00000000-00000001 (words
+// its own identity instead of borrowing a real board's - chip UID 00000001-00000000-00000000 (words
 // W0..W2 as the chip has them at 0x1FF1E800; tools/run-renode-fcu.py writes them there), hostname,
 // MACs, certificates and one-time password derived and kept like a real board's in the board archive.
 // The CMake preset rev3-renode builds into build/rev3-renode, so the firmware of the real revision 3
@@ -14,7 +14,7 @@ namespace Builder;
 public static class RenodeBoard
 {
     public const string Preset = "rev3-renode";
-    public static readonly Stm32UidReadResult Uid = new("000000000000000000000001", [0u, 0u, 1u]);
+    public static readonly Stm32UidReadResult Uid = new("000000010000000000000000", [1u, 0u, 0u]);
     public static readonly Stm32HardwareIdentity Identity = Stm32HardwareIdentityService.BuildIdentity(Uid);
     public static string BoardId => Identity.BoardId;
 

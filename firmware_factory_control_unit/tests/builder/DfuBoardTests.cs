@@ -89,7 +89,7 @@ public sealed class DfuBoardTests : IDisposable
     [Fact]
     public void H743_board_is_remembered_as_revision_3_with_its_serial()
     {
-        var path = Board("363836_004500173434510434363836", """{"firstConnectedAtEpoch":1,"lastConnectedAtEpoch":2,"webAdminPassword":"pw","boardSettings":{"lastDebugProbeId":"066F"},"boardTypeName":"FactoryControlUnit"}""");
+        var path = Board("044517_004500173434510434363836", """{"firstConnectedAtEpoch":1,"lastConnectedAtEpoch":2,"webAdminPassword":"pw","boardSettings":{"lastDebugProbeId":"066F"},"boardTypeName":"FactoryControlUnit"}""");
 
         DfuBoard.Remember(path, new Stm32DfuDevice("USB1", DfuBoard.Stm32H743, "3360365E3034", null), "FactoryControlUnit");
 
@@ -99,7 +99,7 @@ public sealed class DfuBoardTests : IDisposable
         Assert.Equal("3360365E3034", board.BoardSettings[DfuBoard.SerialKey]);
         Assert.Equal("066F", board.BoardSettings[BoardSettingsKeys.LastDebugProbeId]);
         Assert.Equal("pw", board.WebAdminPassword);
-        Assert.Equal("363836_004500173434510434363836", DfuBoard.FindBoardBySerial(_dir, "3360365E3034"));
+        Assert.Equal("044517_004500173434510434363836", DfuBoard.FindBoardBySerial(_dir, "3360365E3034"));
         Assert.Null(DfuBoard.FindBoardBySerial(_dir, "000000000000"));
     }
 

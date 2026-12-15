@@ -15,12 +15,12 @@ public sealed class BoardArchiveRecordTests : IDisposable
     [Fact]
     public void New_board_gets_a_record_without_password()
     {
-        var path = Path.Combine(_dir, "303731_0036002e3333510c38303731", "board_info.json");
-        BoardArchiveRecord.Ensure(path, "0036002E3333510C38303731", "factory-box-303731", "FCU");
+        var path = Path.Combine(_dir, "0c362e_0036002e3333510c38303731", "board_info.json");
+        BoardArchiveRecord.Ensure(path, "0036002E3333510C38303731", "factory-box-0c362e", "FCU");
 
         var board = JsonSerializer.Deserialize<BoardRecord>(File.ReadAllText(path), JsonDefaults.Compact)!;
         Assert.Equal("0036002E3333510C38303731", board.ChipUid);
-        Assert.Equal("factory-box-303731", board.Hostname);
+        Assert.Equal("factory-box-0c362e", board.Hostname);
         Assert.Equal("FCU", board.BoardTypeName);
         Assert.Null(board.WebAdminPassword);  // GenerateWebCredentials creates it (and the label)
         Assert.True(board.FirstConnectedAtEpoch > 0);

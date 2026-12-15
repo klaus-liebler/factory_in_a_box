@@ -31,8 +31,8 @@ seinen eigenen Ordner `build/<Preset>/`; die fertige Firmware ist
 ### Board
 
 Jedes Gerät hat einen Ordner im Board-Archiv (`BoardsDir` in `builder/appsettings.json`, zurzeit
-`OneDrive - HSOS/stm32_boards/<Board-ID>/`). Die Board-ID ist `<letzte 6 Stellen>_<Chip-UID>`, zum
-Beispiel `303537_003400343035510834303537` (die Revision-1-Platine, Hostname `factory-box-303537`).
+`OneDrive - HSOS/stm32_boards/<Board-ID>/`). Die Board-ID ist `<Kurz-ID>_<Chip-UID>`, die Kurz-ID Wafernummer + X + Y des Chips (je ein Byte, s. build-process.md Abschnitt 6), zum
+Beispiel `083434_003400343035510834303537` (die Revision-1-Platine, Hostname `factory-box-083434`).
 Dort liegen Zertifikate, Schlüssel und der Verlauf der Flash-Vorgänge.
 
 Die Firmware prüft beim Start, ob die Chip-UID zu ihrer eingebauten Identität passt. Eine Firmware,
@@ -92,7 +92,7 @@ dotnet run --project builder -- PipelineLazy -- --preset rev1
 Archiv stehen). Das Board einmal wählen, dann die Schritte einzeln:
 
 ```
-dotnet run --project builder -- PrepareContextWithCommandLineArguments -- --board 303537_003400343035510834303537
+dotnet run --project builder -- PrepareContextWithCommandLineArguments -- --board 083434_003400343035510834303537
 dotnet run --project builder -- GenerateDeviceArtifacts
 dotnet run --project builder -- ReadGitStatusAndGenerateFiles
 dotnet run --project builder -- CopyGeneratedFilesToBuildDirectory
@@ -230,7 +230,7 @@ python tools/renode-demo.py --new-card      # SD-Karte neu mit den Beispielproje
 ```
 
 Das Skript baut für das **virtuelle Renode-Board** (`factory-box-000001`, Chip-UID
-`00000000-00000000-00000001`): eigener Eintrag im Board-Archiv mit eigenem Zertifikat und Einmalpasswort,
+`00000001-00000000-00000000`): eigener Eintrag im Board-Archiv mit eigenem Zertifikat und Einmalpasswort,
 Builder-Schritt `PipelineRenode`, Preset `rev3-renode`, Firmware in `build/rev3-renode`. Die Firmware der
 echten Platinen (`build/rev1`, `build/rev3`) und `build/.last-board-id` bleiben unberührt. Jeder
 Build-Ordner trägt die Identität, für die er gebaut ist (`device-ids.json`); die Renode-Skripte nehmen
@@ -267,10 +267,10 @@ anderen Port, `--no-browser` öffnet keinen Browser, `--stop-on-eof` beendet all
 ### 5.5 Gegen ein laufendes Gerät (echte Platine oder `run-renode-fcu.py`)
 
 ```
-python tools/test-https-and-websocket.py --host factory-box-303537.local --ca-cert <rootCA.pem.crt>
-python tools/test_modbus.py --host factory-box-303537.local
+python tools/test-https-and-websocket.py --host factory-box-083434.local --ca-cert <rootCA.pem.crt>
+python tools/test_modbus.py --host factory-box-083434.local
 python tools/test_modbus.py --host 192.168.77.2 --set-valve 1 on
-python tools/test_opcua.py --host 192.168.77.2 --server-cert <Board-Archiv>/factory-box-303537.pem.crt
+python tools/test_opcua.py --host 192.168.77.2 --server-cert <Board-Archiv>/factory-box-083434.pem.crt
 ```
 
 | Parameter | Bedeutung |
@@ -285,7 +285,7 @@ deshalb einmal die CA angeben; das Skript erzeugt sich ein Client-Zertifikat und
 `openssl` signieren (der CA-Schlüssel wird nur von `openssl` an Ort und Stelle gelesen):
 
 ```
-python tools/test_opcua.py --host 192.168.77.2 --server-cert <…>/factory-box-303537.pem.crt --ca-cert <…>/rootCA.pem.crt --ca-key <…>/rootCA.pem.key
+python tools/test_opcua.py --host 192.168.77.2 --server-cert <…>/factory-box-083434.pem.crt --ca-cert <…>/rootCA.pem.crt --ca-key <…>/rootCA.pem.key
 ```
 
 Danach liegt die Test-Identität in `tools/.opcua-test-client/` (nicht in Git) und die beiden

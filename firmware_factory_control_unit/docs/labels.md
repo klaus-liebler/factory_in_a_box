@@ -22,10 +22,10 @@ nothing), `--label-type Zebra|BrotherQL|None`, `--ql-label 62|29x90|17x54`,
 
 ```
 dotnet run --project builder -- PrintLabel -- --dry-run                         # current board, files only
-dotnet run --project builder -- PrintLabel -- --board 303537                    # one board from the archive
+dotnet run --project builder -- PrintLabel -- --board 083434                    # one board from the archive
 dotnet run --project builder -- PrintLabel -- --all                             # every board with a password
 dotnet run --project builder -- PrintLabelSheet -- --all                        # A4 sheet of all boards
-dotnet run --project builder -- PrintLabelSheet -- --board 303537 --copies 3    # one board, three times
+dotnet run --project builder -- PrintLabelSheet -- --board 083434 --copies 3    # one board, three times
 dotnet run --project builder -- PrintLabelSheet                                 # just the current board
 ```
 

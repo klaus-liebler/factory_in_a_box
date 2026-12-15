@@ -117,7 +117,7 @@ public sealed class BacnetGeneratorTests
     [Fact]
     public void Device_instance_is_derived_from_the_chip_uid()
     {
-        // the board factory-box-303537
+        // the board factory-box-083434
         Assert.Equal(3434268u, Stm32HardwareIdentityService.ComputeBacnetInstance([0x00340034, 0x30355108, 0x34303537]));
         Assert.NotEqual(Stm32HardwareIdentityService.ComputeBacnetInstance([1, 2, 3]),
                         Stm32HardwareIdentityService.ComputeBacnetInstance([1, 2, 4]));

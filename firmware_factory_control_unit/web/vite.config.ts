@@ -24,7 +24,7 @@ const ASSETS_DIR = path.join(import.meta.dirname, "..", "build", "assets");
 // Board oder IP-Adresse statt mDNS-Name), Default ist das aktuell bekannte Testboard.
 // secure:false noetig, da die Firmware ein von der privaten CA signiertes Zertifikat nutzt
 // (s. tools/provision_board_individual_data_and_files.mjs), das Node nicht automatisch vertraut.
-const CONTROL_UNIT_HOST = process.env.CONTROL_UNIT_HOST ?? "factory-box-303537.local";
+const CONTROL_UNIT_HOST = process.env.CONTROL_UNIT_HOST ?? "factory-box-083434.local";
 const DEV_HTTPS_CERT_DIR = process.env.DEV_HTTPS_CERT_DIR ?? path.join(process.env.USERPROFILE ?? "", "OneDrive - HSOS", "certificates");
 const DEV_HTTPS_CERT_KEY = process.env.DEV_HTTPS_CERT_KEY ?? path.join(DEV_HTTPS_CERT_DIR, "testserver.pem.key");
 const DEV_HTTPS_CERT_CRT = process.env.DEV_HTTPS_CERT_CRT ?? path.join(DEV_HTTPS_CERT_DIR, "testserver.pem.crt");

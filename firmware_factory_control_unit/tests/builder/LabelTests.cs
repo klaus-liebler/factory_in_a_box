@@ -15,7 +15,7 @@ public sealed class LabelTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("fcu-label-test-").FullName;
 
     private static readonly WebCredentials.Device Board = new(
-        "303537_003400343035510834303537", "003400343035510834303537", "factory-box-303537", "02:04:31:64:0B:01",
+        "083434_003400343035510834303537", "003400343035510834303537", "factory-box-083434", "02:04:31:64:0B:01",
         "rev1 (1.0.0)", "Test-Pass-Word-Xyz2", DateTimeOffset.FromUnixTimeSeconds(1791125942));
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
@@ -120,7 +120,7 @@ public sealed class LabelTests : IDisposable
     {
         Assert.Equal((3, 6), LabelSheet.Grid(62, 40));
         var path = Path.Combine(_dir, "labels_A4.pdf");
-        var pages = LabelSheet.Write(path, [Board, Board with { Hostname = "factory-box-363836", BoardId = "363836_x" }], copies: 10);
+        var pages = LabelSheet.Write(path, [Board, Board with { Hostname = "factory-box-044517", BoardId = "044517_x" }], copies: 10);
         Assert.Equal(2, pages);  // 20 labels
         var pdf = Encoding.Latin1.GetString(File.ReadAllBytes(path));
         Assert.StartsWith("%PDF-1.4", pdf);
@@ -137,7 +137,7 @@ public sealed class LabelTests : IDisposable
     public void Board_archive_gives_the_label_data_and_never_invents_a_password()
     {
         var boards = Path.Combine(_dir, "boards");
-        var a = Path.Combine(boards, "303537_003400343035510834303537");
+        var a = Path.Combine(boards, "083434_003400343035510834303537");
         Directory.CreateDirectory(Path.Combine(a, "generated"));
         File.WriteAllText(Path.Combine(a, "board_info.json"), JsonSerializer.Serialize(new
         {
@@ -146,9 +146,9 @@ public sealed class LabelTests : IDisposable
         }));
         File.WriteAllText(Path.Combine(a, "generated", "hardware-identity.json"), JsonSerializer.Serialize(new
         {
-            hostname = "factory-box-303537", chipUid = "003400343035510834303537", ethMacBytes = "AgQxZAsB",
+            hostname = "factory-box-083434", chipUid = "003400343035510834303537", ethMacBytes = "AgQxZAsB",
         }));
-        var b = Path.Combine(boards, "363836_004500173434510434363836");
+        var b = Path.Combine(boards, "044517_004500173434510434363836");
         Directory.CreateDirectory(b);
         var noPassword = """{"firstConnectedAtEpoch":1785513294,"chipUid":"004500173434510434363836"}""";
         File.WriteAllText(Path.Combine(b, "board_info.json"), noPassword);
@@ -157,15 +157,15 @@ public sealed class LabelTests : IDisposable
         File.WriteAllText(BoardArchiveLabels.SheetPath(boards), "%PDF-1.4");
 
         Assert.Equal(2, BoardArchiveLabels.AllBoardIds(boards).Count);
-        Assert.Equal("303537_003400343035510834303537", BoardArchiveLabels.Resolve(boards, "303537"));
-        Assert.Equal("303537_003400343035510834303537", BoardArchiveLabels.Resolve(boards, "factory-box-303537"));
+        Assert.Equal("083434_003400343035510834303537", BoardArchiveLabels.Resolve(boards, "083434"));
+        Assert.Equal("083434_003400343035510834303537", BoardArchiveLabels.Resolve(boards, "factory-box-083434"));
         Assert.Throws<ArgumentException>(() => BoardArchiveLabels.Resolve(boards, "999"));
 
-        var d = BoardArchiveLabels.TryLoad(boards, "303537_003400343035510834303537", "FactoryControlUnit", "1.0.0", out _);
+        var d = BoardArchiveLabels.TryLoad(boards, "083434_003400343035510834303537", "FactoryControlUnit", "1.0.0", out _);
         Assert.NotNull(d);
         Assert.Equal(Board, d);
 
-        Assert.Null(BoardArchiveLabels.TryLoad(boards, "363836_004500173434510434363836", "FactoryControlUnit", "1.0.0", out var why));
+        Assert.Null(BoardArchiveLabels.TryLoad(boards, "044517_004500173434510434363836", "FactoryControlUnit", "1.0.0", out var why));
         Assert.Contains("kein Web-Passwort", why);
         Assert.Equal(noPassword, File.ReadAllText(Path.Combine(b, "board_info.json")));  // untouched
     }

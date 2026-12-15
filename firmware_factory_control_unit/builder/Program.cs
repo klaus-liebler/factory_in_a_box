@@ -328,7 +328,7 @@ namespace Builder
 		}
 
 		// The firmware of the virtual revision 3 board for Renode (RenodeBoard: chip UID
-		// 00000000-00000000-00000001): its archive entry created once, then everything generated and
+		// 00000001-00000000-00000000): its archive entry created once, then everything generated and
 		// built into build/rev3-renode - no hardware, build/.last-board-id untouched. tools/renode-demo.py
 		// calls it with the board and preset below.
 		[BuildStep]

@@ -61,7 +61,7 @@ resc = "fcu_rev3-net.resc" if args.revision == 3 else "fcu-net.resc"
 uid_at = 0x1FF1E800 if args.revision == 3 else 0x08FFF800
 import fcu_identity  # noqa: E402  (tools/fcu_identity.py: the identity of the .elf's build)
 ids, ids_path = fcu_identity.device_ids(elf)
-if args.chip_uid:  # W0-W1-W2 as the boot banner shows them (the Renode board: 00000000-00000000-00000001)
+if args.chip_uid:  # W0-W1-W2 as the boot banner shows them (the Renode board: 00000001-00000000-00000000)
     uid = [int(w, 16) for w in args.chip_uid.split("-")]
 else:
     uid = fcu_identity.chip_words(ids)

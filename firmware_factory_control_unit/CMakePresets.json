@@ -71,7 +71,7 @@
     },
     {
       "name": "rev3-renode",
-      "displayName": "FCU revision 3 for Renode: the virtual board (chip UID 00000000-00000000-00000001), release",
+      "displayName": "FCU revision 3 for Renode: the virtual board (chip UID 00000001-00000000-00000000), release",
       "inherits": "gcc16",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "MinSizeRel",

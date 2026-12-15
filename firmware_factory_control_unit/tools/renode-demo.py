@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The FCU in Renode in one step: builds the complete firmware (generated files, web app, firmware) for
-the virtual revision 3 board - chip UID 00000000-00000000-00000001, factory-box-000001, the builder's
+the virtual revision 3 board - chip UID 00000001-00000000-00000000, factory-box-000001, the builder's
 PipelineRenode into build/rev3-renode - and starts it in Renode with the plant panel in the browser.
 
   python tools/renode-demo.py                 build, then start (plant panel at http://127.0.0.1:8090/)
@@ -16,8 +16,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOARD = "000001_000000000000000000000001"
-CHIP_UID = "00000000-00000000-00000001"
+BOARD = "000001_000000010000000000000000"
+CHIP_UID = "00000001-00000000-00000000"
 HOSTNAME = "factory-box-000001"
 PRESET = "rev3-renode"
 DEVICE_IP = "192.168.77.2"  # rto5s/emulation/net_test.py

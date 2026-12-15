@@ -22,7 +22,7 @@ against the board's real SAN entries (hostname, mDNS ".local" name, IP). Passing
 certificate itself also works (a certificate is always trusted to vouch for itself).
 
 Examples:
-    python test-https-and-websocket.py --host factory-box-363836.local --ca-cert C:\\path\\to\\rootCA.pem.crt
+    python test-https-and-websocket.py --host factory-box-044517.local --ca-cert C:\\path\\to\\rootCA.pem.crt
     python test-https-and-websocket.py --host 192.168.1.50 --ca-cert rootCA.pem.crt
 """
 import argparse

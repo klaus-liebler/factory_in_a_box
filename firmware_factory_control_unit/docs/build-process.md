@@ -69,7 +69,7 @@ dotnet run --project builder -- PipelineLazy   -- --preset <rev1|rev1-debug|rev2
 dotnet run --project builder -- PipelineForced -- --preset <rev1|rev1-debug|rev2|rev2-debug|rev3|rev3-debug|nucleoH563>   # wie lazy, Zertifikat erzwungen
 dotnet run --project builder -- PipelineFlash  -- --preset <rev1|rev1-debug|rev2|rev2-debug|rev3|rev3-debug|nucleoH563>   # wie lazy, danach flashen
 dotnet run --project builder -- PipelineLastBoard -- --preset rev3   # ohne Hardware: das zuletzt angeschlossene Board
-dotnet run --project builder -- PipelineRenode -- --board 000001_000000000000000000000001 --preset rev3-renode   # das virtuelle Renode-Board (python tools/renode-demo.py)
+dotnet run --project builder -- PipelineRenode -- --board 000001_000000010000000000000000 --preset rev3-renode   # das virtuelle Renode-Board (python tools/renode-demo.py)
 ```
 
 `--preset` fehlt -> Default `rev1` (s. `Stm32BuildContext.DefaultPreset`); gueltig ist jedes
@@ -165,7 +165,7 @@ Schritten). Um explizit für ein anderes, gerade nicht angeschlossenes Board zu 
 Register-Map für ein Archiv nachziehen):
 
 ```
-dotnet run --project builder -- GenerateRegisterAccessFiles -- --board 363836_004500173434510434363836
+dotnet run --project builder -- GenerateRegisterAccessFiles -- --board 044517_004500173434510434363836
 ```
 
 ### Flash-Größe: LTO und das Image ohne Gerätesimulatoren
@@ -383,7 +383,11 @@ s. `.gitignore`). Ein frisches Checkout ist erst nach einmaligem Lauf der Build-
 ## 6. Board-Verwaltung (`board_info.json`/`flash_events.jsonl`) + Board-Type-/BOARD_NAME-Zuordnung
 
 Dateibasiert, kein zentrales DB-File -- jedes physische Board hat sein eigenes Archivverzeichnis
-`stm32_boards/<boardId>/` (`boardId` = `<shortId>_<volle96-Bit-Chip-UID>`, s. `Stm32HardwareIdentityService.ReadHardwareIds`),
+`stm32_boards/<boardId>/` (`boardId` = `<shortId>_<volle96-Bit-Chip-UID>`, s. `Stm32HardwareIdentityService.ReadHardwareIds`;
+`shortId` = Wafernummer + X + Y des Chips auf dem Wafer, je ein Byte, `ChipIdStm32.ShortId`: die UID ist laut
+RM0433/RM0481 W0 = X/Y, W1[7:0] = Wafer, Rest = Lot-Nummer in ASCII, die letzten 6 Hexstellen waeren also fuer alle
+Chips eines Lots gleich. ST garantiert nur die ganzen 96 Bit; deshalb bricht der Builder ab, wenn ein anderes Board im
+Archiv dieselbe Kurz-ID hat, ausser dieses Board hat `boardSettings.overrideHostname`),
 darin zwei Dateien (Zugriff über `BoardStateStore.cs` im Shared-Projekt), analog zum Vorbild
 `@klaus-liebler/espidf-vite` (Repo `npm-packages`, Commit "Generate everything in special
 'GENERATED'-Directory", 2025-01-26 -- dort wurde eine anfangs eingesetzte SQLite-Lösung exakt
@@ -398,7 +402,7 @@ das Einmalpasswort darin ablegt:
 ```json
 {
   "chipUid": "004500173434510434363836",
-  "hostname": "factory-box-363836",
+  "hostname": "factory-box-044517",
   "mcuType": "STM32H563ZI",
   "boardTypeName": "FactoryControlUnit",
   "boardTypeVersion": null,

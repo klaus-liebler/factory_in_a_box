@@ -25,7 +25,7 @@ public static class BoardArchiveLabels
                 .ToList()
             : [];
 
-    /// A board ID, or a unique prefix of one ("303537", or the hostname "factory-box-303537").
+    /// A board ID, or a unique prefix of one ("083434", or the hostname "factory-box-083434").
     public static string Resolve(string boardsDir, string idOrPrefix)
     {
         var key = idOrPrefix.StartsWith("factory-box-", StringComparison.OrdinalIgnoreCase) ? idOrPrefix[12..] : idOrPrefix;
@@ -75,7 +75,7 @@ public static class BoardArchiveLabels
             }
         }
         chipUid ??= Str(root, "chipUid") ?? (boardId.Contains('_') ? boardId.Split('_')[1] : boardId).ToUpperInvariant();
-        hostname ??= Str(root, "hostname") ?? $"factory-box-{chipUid[^6..].ToLowerInvariant()}";
+        hostname ??= Str(root, "hostname") ?? $"factory-box-{ChipIdStm32.ShortIdOfChipUidHex(chipUid)}";
 
         var typeName = Str(root, "boardTypeName") ?? defaultBoardTypeName;
         var version = Str(root, "boardTypeVersion") ?? defaultBoardTypeVersion;

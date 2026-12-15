@@ -26,7 +26,7 @@ CloseSecureChannel. Every MSG/CLO frame after the handshake is HMAC-SHA256 signe
 Sign, no AES encryption of ongoing traffic -- see the project's security-policy notes).
 
 Examples:
-    python test_opcua.py --host factory-box-363836.local --server-cert path\\to\\factory-box-363836.pem.crt
+    python test_opcua.py --host factory-box-044517.local --server-cert path\\to\\factory-box-044517.pem.crt
     python test_opcua.py --host 192.168.1.50 --server-cert server.pem.crt
     python test_opcua.py --host 192.168.77.2 --server-cert server.pem.crt --ca-cert rootCA.pem.crt --ca-key rootCA.pem.key
         (the first run: the test client's certificate is issued by the CA the firmware trusts)

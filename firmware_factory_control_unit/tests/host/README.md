@@ -23,3 +23,7 @@ GenerateBestBinaryBufferFiles` in `firmware_factory_control_unit/`).
 
 New tests: one `*_test.cpp` per unit, listed in `CMakeLists.txt` together with the `src/` files
 under test.
+
+`canopen_fcu_iut` (`canopen_fcu_iut.cpp`) is no test of its own: the FCU's CANopen slave (dictionary
+and PDO tables of `src/canopen_config.hpp`) as a CAN bus over stdin/stdout, so that the CANopen test
+suite `tools/canopen_suite` runs without hardware (`--iut-exe build/host-tests/canopen_fcu_iut.exe`).

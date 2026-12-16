@@ -7,3 +7,8 @@ websockets
 # tools/ethercat_master.py -- raw EtherCAT frames (EtherType 0x88A4) through Npcap (Windows: install
 # Npcap first; without scapy it uses Npcap's wpcap.dll directly).
 scapy
+# tools/canopen_suite -- CANopen test suite against the FCU over slcan (python-canopen as the master)
+python-can
+canopen
+pytest
+pyserial

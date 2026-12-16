@@ -70,6 +70,13 @@ target_link_libraries(fcu_host_tests PRIVATE rtos_kernel GTest::gtest_main)
 # the scenarios shared with the web UI's TypeScript twin (web/src/workspaces/scale/wt-core.test.ts)
 target_compile_definitions(fcu_host_tests PRIVATE WT_SCENARIOS="${FCU_DIR}/web/src/workspaces/scale/wt-scenarios.txt")
 
+# The FCU's CANopen slave over stdin/stdout, for the CANopen test suite without hardware
+# (tools/canopen_suite, --iut-exe build/host-tests/canopen_fcu_iut.exe)
+add_executable(canopen_fcu_iut canopen_fcu_iut.cpp)
+target_include_directories(canopen_fcu_iut PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${FCU_DIR}/src ${FCU_GENERATED})
+target_link_libraries(canopen_fcu_iut PRIVATE rtos_kernel)
+target_compile_options(canopen_fcu_iut PRIVATE -Wall -Wextra -Werror)
+
 enable_testing()
 include(GoogleTest)
 gtest_discover_tests(fcu_host_tests DISCOVERY_MODE PRE_TEST)

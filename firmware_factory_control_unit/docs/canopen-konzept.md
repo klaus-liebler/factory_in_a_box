@@ -250,6 +250,10 @@ nächste Revision.
   `tests/host/canopen_config_test.cpp`). Er fragt den RX-FIFO jede Millisekunde ab und schreibt einmal pro
   Sekunde die Zähler und den Buszustand in die Region „CAN-Bus“. Bei Bus-Off fährt er den Controller
   wieder hoch.
+- **Testsuite am Bus (16.12.2026):** `tools/canopen_suite` (pytest, python-canopen als Master über
+  slcan, rohe Frames für die Fehlerfälle, Dauerlauf), ohne Hardware gegen den FCU-Slave am PC
+  (`tests/host/canopen_fcu_iut.cpp`). Gegen den PC-Slave grün, am Bus noch nicht gelaufen. Befund: Die
+  EDS listet bei den PDO-Mappings nur die voreingestellten Einträge, der Slave bedient 8.
 - **Offen:** RX-Interrupt statt Abfrage, Hardware-Filter, Feldbus-Hoheit, Web-Anzeige, Speichern von
   1010h über einen Neustart hinaus (heute nur im RAM, wie in MatPerfekt), Test an der echten FCU gegen
   MatPerfekt.

@@ -21,7 +21,8 @@
       "name": "host",
       "configurePreset": "host",
       "targets": [
-        "fcu_host_tests"
+        "fcu_host_tests",
+        "canopen_fcu_iut"
       ]
     }
   ],

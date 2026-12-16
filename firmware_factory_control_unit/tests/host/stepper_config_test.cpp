@@ -41,7 +41,10 @@ TEST(StepperConfig, DefaultsPerAxis) {
     EXPECT_EQ(default_configs[0].settings.irun, 12);
     EXPECT_EQ(default_configs[0].homing.speed, -200);
     EXPECT_EQ(default_configs[0].homing.sgThrs, 100);
-    EXPECT_EQ(default_configs[0].homing.timeoutMs, 10'000);
+    EXPECT_EQ(default_configs[0].homing.timeoutMs, 20'000);
+    // 450 mm on a GT2 belt: 200 full steps/s = 1 rev/s = 32 mm/s even with a 16-tooth pulley
+    const double belt_s = 450.0 / 32.0 + 0.8 + 0.3;
+    EXPECT_LT(belt_s * 1000 * 1.3, default_configs[0].homing.timeoutMs);
     // stepper 2 (NEMA11 0.6 A, 100 mm at 6 mm/rev): (7+1)/32 x 1.92 A = 0.48 A
     EXPECT_EQ(default_configs[1].settings.irun, 7);
     EXPECT_EQ(default_configs[1].settings.ihold, 3);

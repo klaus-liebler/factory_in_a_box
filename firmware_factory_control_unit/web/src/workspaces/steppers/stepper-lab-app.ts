@@ -550,7 +550,9 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 				<li>Run the homing. If it reports “gefunden” mid-stroke, lower SGTHRS. If it runs into the timeout or the motor rattles at the
 					stop, raise SGTHRS or lower IRUN by 1.</li>
 				<li>Timeout &gt; stroke / speed + back-off + margin. Example: lead screw 6 mm pitch, 200 full steps per revolution:
-					200 full steps/s = 6 mm/s, 100 mm ≈ 17 s, so 20–25 s; at 250 full steps/s (7.5 mm/s) about 13 s, so 20 s.</li>
+					200 full steps/s = 6 mm/s, 100 mm ≈ 17 s, so 20–25 s; at 250 full steps/s (7.5 mm/s) about 13 s, so 20 s.
+				GT2 belt drive with a 20-tooth pulley (40 mm per revolution): 200 full steps/s = 40 mm/s, 450 mm ≈ 11 s (16 teeth: 14 s),
+				so 20 s.</li>
 				<li>Homing speed at least about 110 full steps/s (DIAG); faster gives more back-EMF and a clearer signal, but hits the stop
 					harder.</li>
 				<li>Press “Speichern”: the values of this axis are stored in the flash and used for the homing after every start.

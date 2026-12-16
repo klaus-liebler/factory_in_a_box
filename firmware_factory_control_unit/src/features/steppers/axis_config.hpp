@@ -27,7 +27,9 @@ struct AxisConfig {
 
 inline constexpr std::size_t axis_count = 2;
 
-/// Stepper 1 (sorter, NEMA17 on a belt): the values it homes with. Stepper 2 (slide of 100 mm, lead
+/// Stepper 1 (sorter, NEMA17 on a GT2 belt drive, 450 mm stroke): the values it homes with; 200 full
+/// steps/s = 1 rev/s = 40 mm/s with a 20-tooth pulley (32 mm/s with 16 teeth): 450 mm in 11 to 14 s,
+/// plus back-off and margin = 20 s. Stepper 2 (slide of 100 mm, lead
 /// screw 6 mm pitch, NEMA11 28HB30-401A, 0.6 A rated): IRUN 7 = 8/32 x 1.92 A = 0.48 A (about 80 % of
 /// the rated current; 12 would be 0.78 A), SGTHRS 40 as the start value to tune (a small motor gives
 /// a small SG_RESULT), 250 full steps/s = 7.5 mm/s: 100 mm in about 13 s, plus back-off and margin.
@@ -37,7 +39,7 @@ inline constexpr std::array<AxisConfig, axis_count> default_configs{{
                   .seup = 0, .sedn = 0, .seimin = false},
      // 100 -> 1000 micro steps/s, sigmoid (about 0.5 s)
      .profile = {.startHz = 100, .cruiseHz = 1000, .accel = 1800, .shape = wsp::RampShape::Sigmoid},
-     .homing = {.speed = -200, .sgThrs = 100, .timeoutMs = 10'000}},
+     .homing = {.speed = -200, .sgThrs = 100, .timeoutMs = 20'000}},
     {.settings = {.irun = 7, .ihold = 3, .iholdDelay = 6, .tpowerdown = 20, .spreadCycle = false, .tpwmThrs = 0, .pwmAutoscale = true,
                   .pwmAutograd = true, .microsteps = 16, .sgThrs = 40, .tcoolThrs = 0, .coolStep = false, .semin = 5, .semax = 2,
                   .seup = 0, .sedn = 0, .seimin = false},

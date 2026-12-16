@@ -55,7 +55,7 @@ inline constexpr std::array<AxisConfig, axis_count> default_configs{{
                   .pwmAutograd = true, .microsteps = 16, .sgThrs = 40, .tcoolThrs = 0, .coolStep = false, .semin = 5, .semax = 2,
                   .seup = 0, .sedn = 0, .seimin = false},
      .profile = {.startHz = 100, .cruiseHz = 1000, .accel = 1800, .shape = wsp::RampShape::Sigmoid},
-     .homing = {.speed = -250, .sgThrs = 40, .timeoutMs = 20'000}},
+     .homing = {.speed = -400, .sgThrs = 65, .timeoutMs = 20'000}},  // tested on the bench 2026-12-16
 }};
 
 /// The TMC2209 settings' ranges (datasheet 5); nullptr: valid.

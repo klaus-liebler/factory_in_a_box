@@ -50,11 +50,11 @@ TEST(StepperConfig, DefaultsPerAxis) {
     // stepper 2 (NEMA11 0.6 A, 100 mm at 12 mm/rev: two-start screw, 6 mm pitch): (7+1)/32 x 1.92 A = 0.48 A
     EXPECT_EQ(default_configs[1].settings.irun, 7);
     EXPECT_EQ(default_configs[1].settings.ihold, 3);
-    EXPECT_EQ(default_configs[1].homing.speed, -250);  // backwards: away from the motor
-    EXPECT_EQ(default_configs[1].homing.sgThrs, 40);
+    EXPECT_EQ(default_configs[1].homing.speed, -400);  // backwards: away from the motor
+    EXPECT_EQ(default_configs[1].homing.sgThrs, 65);
     EXPECT_EQ(default_configs[1].homing.timeoutMs, 20'000);
     // the stroke at the homing speed (200 full steps per revolution) fits into the timeout with margin
-    const double seconds = 100.0 / (250.0 / 200.0 * 12.0) + 0.8 + 0.3;
+    const double seconds = 100.0 / (400.0 / 200.0 * 12.0) + 0.8 + 0.3;
     EXPECT_LT(seconds * 1000 * 1.3, default_configs[1].homing.timeoutMs);
 }
 

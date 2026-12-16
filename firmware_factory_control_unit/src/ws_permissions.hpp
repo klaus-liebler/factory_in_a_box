@@ -89,7 +89,8 @@ namespace perm = rtos::auth::permission;
             break;
         case w::stepper::NAMESPACE_ID:
             switch (type) {
-                case w::stepper::StatusRequest::TYPE_ID: return perm::read;
+                case w::stepper::StatusRequest::TYPE_ID:
+                case w::stepper::TraceRequest::TYPE_ID: return perm::read;
                 case w::stepper::ManualRequest::TYPE_ID:
                 case w::stepper::MoveRequest::TYPE_ID:
                 case w::stepper::StopRequest::TYPE_ID:

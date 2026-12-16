@@ -65,6 +65,10 @@ enum class Homed : std::uint8_t { none = 0, done = 1, timeout = 2, error = 3, me
 /// Points of the SG_RESULT recording per axis (4 bytes each).
 inline constexpr std::size_t record_points = 500;
 
+/// The drivers' EN (one pin for both): on since enabled_at (cycle() keeps it).
+bool drivers_on = false;
+std::uint32_t drivers_on_at = 0;
+
 /// One axis: its step generator (timer + DMA), DIR pin, TMC2209 and registers, and its state.
 template <class Stepper, class Timer>
 struct Axis {
@@ -95,6 +99,7 @@ struct Axis {
     Homed last_homing = Homed::none;
     std::atomic<bool> diag_stall{false};  ///< DIAG rose (EXTI), taken by tick_homing()
     bool measure_next = false;   ///< the next homing started is a measurement (the web page)
+    bool boot_homing_waits = false;  ///< the boot homing of this axis starts after the other axis' (setup())
     bool measuring = false;      ///< the homing running (or the last one) is a measurement
     bool stall_stopped = false;  ///< the last move ended by a stall on DIAG
     std::uint32_t move_start = 0;
@@ -197,6 +202,8 @@ struct Axis {
         if (!homing) {
             check_stall(now);
             if (registers.holding(start_homing_reg) == 1 && !stepper.moving()) {
+                // drivers_enabled() switches them on for the requested homing; it starts once they stood on
+                if (!homing_may_start(drivers_on, drivers_on_at, now)) return;
                 diag_stall = false;
                 // the boot, the web page and Modbus all start here, with the axis' homing_config (loaded
                 // from the settings store by setup()); DIR at the level the sign was measured with
@@ -364,7 +371,9 @@ auto with_axis(std::size_t i, F f) noexcept {
 /// The drivers are on (ENN low): the register says so, or an axis homes or is under manual control.
 bool drivers_enabled() noexcept {
     bool any = rm::stepper_enable(registers) != 0;
-    for_each_axis([&](const auto& a) { any = any || a.homing || a.manual; });
+    for_each_axis([&](const auto& a) {
+        any = any || a.homing || a.manual || registers.holding(a.start_homing_reg) == 1;
+    });
     return any;
 }
 
@@ -622,7 +631,9 @@ void setup(bool supply_up) noexcept {
                           a.number());
         } else {
             (void)a.apply_settings(a.settings);
-            if (supply_up) registers.set_holding(a.start_homing_reg, 1);
+            // one after the other: stepper 2 first, stepper 1 when it is done (cycle())
+            if (supply_up && a.index == 0) a.boot_homing_waits = true;
+            else if (supply_up) registers.set_holding(a.start_homing_reg, 1);
         }
         a.stepper.init();
         if (const char* e = a.configure_profile(a.profile)) {  // a saved profile the step generator refuses
@@ -649,8 +660,14 @@ void cycle(std::uint32_t now) noexcept {
             RTOS_LOG_INFO("stepper %u: manual control ended (the PLC program is the control source)", a.number());
         });
     }
+    if (axis1.boot_homing_waits && !axis2.homing && registers.holding(axis2.start_homing_reg) != 1) {
+        axis1.boot_homing_waits = false;
+        registers.set_holding(axis1.start_homing_reg, 1);
+    }
     tick_homings(now);
     const bool enabled = drivers_enabled();
+    if (enabled && !drivers_on) drivers_on_at = now;
+    drivers_on = enabled;
     write(pins::stepper_enable, !enabled);  // active low
     for_each_axis([&](auto& a) { a.follow_target(enabled); });
 }

@@ -99,8 +99,28 @@ inline constexpr bool homing_dir_level = false;
 
 /// What a homing of the axis hands to the driver - the same for the homing at the start, one from the
 /// web page and one by Modbus: the homing's own SGTHRS, speed and timeout (not the TMC settings' SGTHRS).
+/// The stall detection starts after the back-off and this dead time: at least 300 ms and the time
+/// of homing_armed_full_steps at the homing speed, so that StealthChop has tuned its amplitude (AT#2)
+/// and SG_RESULT is valid - right after the driver was switched on SG_RESULT starts too low (stepper 1
+/// stopped at the start of the boot homing, 2026-12-16).
+inline constexpr std::uint32_t homing_armed_full_steps = 100;
+[[nodiscard]] constexpr std::uint32_t homing_dead_time_ms(std::int32_t speed) noexcept {
+    const std::uint32_t v = static_cast<std::uint32_t>(speed < 0 ? -speed : speed);
+    const std::uint32_t t = v == 0 ? 0 : (homing_armed_full_steps * 1000 + v - 1) / v;
+    return std::max<std::uint32_t>(300, t);
+}
+
 [[nodiscard]] constexpr rtos::devices::Tmc2209Homing homing_params(const wsp::Homing& h) noexcept {
-    return {.speed = homing_vactual_speed(h.speed), .stall_threshold = h.sgThrs, .timeout_ms = h.timeoutMs};
+    return {.speed = homing_vactual_speed(h.speed), .stall_threshold = h.sgThrs, .timeout_ms = h.timeoutMs,
+            .dead_time_ms = homing_dead_time_ms(h.speed)};
+}
+
+/// A homing starts only after the drivers (one EN for both) stood switched on this long: StealthChop's
+/// standstill tuning (AT#1) before the motor moves. A homing that finds them off switches them on and
+/// waits (the boot homing: the drivers are off until then).
+inline constexpr std::uint32_t homing_settle_ms = 500;
+[[nodiscard]] constexpr bool homing_may_start(bool enabled, std::uint32_t enabled_at, std::uint32_t now) noexcept {
+    return enabled && now - enabled_at >= homing_settle_ms;
 }
 
 /// The flags behind a DIAG that rose from a driver error, for the log: DRV_STATUS (TMC2209 datasheet

@@ -16,12 +16,12 @@
   },
   "dependencies": {
     "@fiab/plc": "*",
-    "@rto5s/ui-shell": "file:../../../rto5s/web/packages/ui-shell",
+    "@rto5s/ui-shell": "file:../rto5s/web/packages/ui-shell",
     "earcut": "^3.2.4",
     "lit": "^3.3.2"
   },
   "devDependencies": {
-    "@rto5s/vite-firmware-single-file": "file:../../../rto5s/web/packages/vite-firmware-single-file",
+    "@rto5s/vite-firmware-single-file": "file:../rto5s/web/packages/vite-firmware-single-file",
     "@types/node": "^22.0.0",
     "happy-dom": "^18.0.1",
     "rollup-plugin-visualizer": "^7.0.0",

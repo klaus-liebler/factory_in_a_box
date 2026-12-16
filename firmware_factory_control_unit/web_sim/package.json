@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@fiab/plc": "*",
-    "@rto5s/ui-shell": "file:../../../rto5s/web/packages/ui-shell",
+    "@rto5s/ui-shell": "file:../rto5s/web/packages/ui-shell",
     "lit": "^3.3.2"
   },
   "devDependencies": {

@@ -94,7 +94,9 @@ namespace perm = rtos::auth::permission;
                 case w::stepper::MoveRequest::TYPE_ID:
                 case w::stepper::StopRequest::TYPE_ID:
                 case w::stepper::HomeRequest::TYPE_ID: return perm::operate;
-                case w::stepper::SettingsRequest::TYPE_ID: return perm::program;
+                case w::stepper::SettingsRequest::TYPE_ID:
+                case w::stepper::SaveRequest::TYPE_ID:
+                case w::stepper::ResetRequest::TYPE_ID: return perm::program;
                 default: break;
             }
             break;

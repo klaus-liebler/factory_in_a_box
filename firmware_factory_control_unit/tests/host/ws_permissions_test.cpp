@@ -60,6 +60,8 @@ const Row rows[] = {
     {w::stepper::NAMESPACE_ID, w::stepper::MoveRequest::TYPE_ID, perm::operate, "move an axis"},
     {w::stepper::NAMESPACE_ID, w::stepper::StopRequest::TYPE_ID, perm::operate, "stop an axis"},
     {w::stepper::NAMESPACE_ID, w::stepper::SettingsRequest::TYPE_ID, perm::program, "axis settings"},
+    {w::stepper::NAMESPACE_ID, w::stepper::SaveRequest::TYPE_ID, perm::program, "save axis settings"},
+    {w::stepper::NAMESPACE_ID, w::stepper::ResetRequest::TYPE_ID, perm::program, "axis settings to the defaults"},
 };
 
 TEST(WsPermissions, EveryRequestHasTheRoleOfTheConcept) {

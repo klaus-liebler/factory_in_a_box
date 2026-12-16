@@ -193,3 +193,12 @@ stepper-lab-app[hidden] {
 	gap: 6px;
 	font-size: 13px;
 }
+.stepper-help p,
+.stepper-help li {
+	max-width: 100ch;
+	font-size: 13px;
+	line-height: 1.45;
+}
+.stepper-help ol {
+	padding-left: 20px;
+}

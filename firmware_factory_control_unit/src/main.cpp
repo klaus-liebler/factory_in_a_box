@@ -55,6 +55,7 @@ void log_main(void*) {
         }
         fcu::auth::store_pending_changes();  // between two log passes: may block for a flash erase
         fcu::mqtt::store_pending_changes();
+        fcu::steppers::store_pending_changes();
         if constexpr (fcu::build::device_simulators) {
             fcu::fu20::store_pending_changes();
             fcu::iolink_sensor::store_pending_changes();

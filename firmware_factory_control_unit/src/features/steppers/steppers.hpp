@@ -39,4 +39,8 @@ void stall_from_isr(std::size_t axis) noexcept;
 /// through the outbox; `reply` only for refusing it here (too large, queue full).
 void post(net::Server::SessionId session, WsProtocol::Responder& reply, std::span<const std::uint8_t> message) noexcept;
 
+/// Log thread: writes or erases the axes' records the test bench saved or reset (settings_store.hpp,
+/// axis_config.hpp). May block while the flash erases.
+void store_pending_changes() noexcept;
+
 }  // namespace fcu::steppers

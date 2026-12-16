@@ -114,3 +114,53 @@ export function profileProblem(p: MoveProfile, tickHz = 1_000_000, maxTicks = 0x
 	if (Math.round(tickHz / p.startHz) > maxTicks) return `Startfrequenz zu niedrig (mindestens ${Math.ceil(tickHz / maxTicks)} Mikroschritte/s)`;
 	return null;
 }
+
+// ---- sensorless homing (rto5s Tmc2209 start_homing/tick_homing, src/features/steppers/axis_config.hpp) ----
+
+/** Full scale RMS current of the FCU's TMC2209 (Rsense 100 mOhm, vsense 0): (IRUN+1)/32 of it. */
+export const FULL_SCALE_A = 1.92;
+/** TCOOLTHRS during the homing: StallGuard reaches DIAG only while TSTEP <= 450. */
+export const HOMING_TCOOLTHRS = 450;
+/** The homing speed from which DIAG reports the stall (below it only the UART poll does): about 104 full steps/s. */
+export const DIAG_MIN_SPEED = TMC_CLOCK_HZ / (HOMING_TCOOLTHRS * 256);
+/** The homing first backs off for this long, then ignores StallGuard for the dead time. */
+export const HOMING_BACK_OFF_MS = 800;
+export const HOMING_DEAD_TIME_MS = 300;
+
+/** RMS current of an IRUN/IHOLD value in A. */
+export const rmsCurrentA = (cs: number) => currentShare(cs) * FULL_SCALE_A;
+
+/** The IRUN for a share (default 75 %) of the motor's rated current, 0..31. */
+export function irunFor(ratedA: number, share = 0.75): number {
+	return Math.max(0, Math.min(31, Math.round((ratedA * share * 32) / FULL_SCALE_A - 1)));
+}
+
+/** SGTHRS between the free run and the end stop: the stall fires at SG_RESULT <= 2·SGTHRS, so the
+ *  threshold sits halfway between SG_free and SG_stall: 2·SGTHRS = (SG_free + SG_stall) / 2. */
+export function sgThrsSuggestion(sgFree: number, sgStall: number): number {
+	return Math.max(0, Math.min(255, Math.round((sgFree + sgStall) / 4)));
+}
+
+/** A homing timeout for a stroke: travel at the homing speed plus back-off and dead time, 30 % margin,
+ *  rounded up to 500 ms. */
+export function homingTimeoutMs(strokeMm: number, mmPerRev: number, speedFs: number, fullStepsPerRev = 200): number {
+	const mmPerS = (Math.abs(speedFs) / fullStepsPerRev) * mmPerRev;
+	if (!(mmPerS > 0)) return 0;
+	const ms = ((strokeMm / mmPerS) * 1000 + HOMING_BACK_OFF_MS + HOMING_DEAD_TIME_MS) * 1.3;
+	return Math.ceil(ms / 500) * 500;
+}
+
+export interface HomingParams {
+	speed: number;  // full steps/s, sign: direction
+	sgThrs: number;
+	timeoutMs: number;
+}
+
+/** What the firmware refuses (homing_problem in axis_config.hpp): null if fine. */
+export function homingProblem(h: HomingParams): string | null {
+	if (h.speed === 0) return "Geschwindigkeit 0";
+	if (Math.abs(h.speed) > 2000) return "Geschwindigkeit über 2000 VS/s";
+	if (h.timeoutMs < 500) return "Timeout unter 500 ms";
+	if (h.timeoutMs > 0xffff) return "Timeout über 65535 ms";
+	return null;
+}

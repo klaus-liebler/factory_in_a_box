@@ -47,7 +47,16 @@ public struct Profile
 	public RampShape shape;
 }
 
-/// <summary>Read (write false) or write and read the settings and the profile of an axis.</summary>
+/// <summary>The sensorless homing of one axis (the boot homing and StartHoming use it).</summary>
+[BinaryType]
+public struct Homing
+{
+	public short speed;          // full steps/s towards the end stop (sign: direction)
+	public byte sgThrs;          // SGTHRS while homing: stall when SG_RESULT <= 2 x sgThrs
+	public ushort timeoutMs;     // no stall within this time: timeout
+}
+
+/// <summary>Read (write false) or write and read the settings, the profile and the homing of an axis.</summary>
 [BinaryMessage(MessageKind.Request)]
 public class SettingsRequest
 {
@@ -55,8 +64,10 @@ public class SettingsRequest
 	public bool write;
 	public TmcSettings settings;
 	public Profile profile;
+	public Homing homing;
 }
 
+/// <summary>Also the answer to ResetRequest.</summary>
 [BinaryMessage(MessageKind.Response)]
 public class SettingsResponse
 {
@@ -64,6 +75,31 @@ public class SettingsResponse
 	[BinaryMaxEncodedByteLength(120)] public string message = "";
 	public TmcSettings settings;
 	public Profile profile;
+	public Homing homing;
+	public bool stored;          // the axis has saved values (else the firmware defaults apply at the start)
+	public bool unsaved;         // the values now differ from the saved ones (or, with none saved, from the defaults)
+}
+
+/// <summary>Save the axis' current settings, profile and homing in the flash (the start loads them).</summary>
+[BinaryMessage(MessageKind.Request)]
+public class SaveRequest
+{
+	public byte axis;
+}
+
+[BinaryMessage(MessageKind.Response)]
+public class SaveResponse
+{
+	public bool ok;
+	[BinaryMaxEncodedByteLength(120)] public string message = "";
+}
+
+/// <summary>Erase the axis' saved values and apply the firmware defaults at once; answered by
+/// SettingsResponse (the new values).</summary>
+[BinaryMessage(MessageKind.Request)]
+public class ResetRequest
+{
+	public byte axis;
 }
 
 /// <summary>Manual control of an axis: the register targets (Modbus, OPC UA, PLC) rest, this page
@@ -110,7 +146,8 @@ public class StopResponse
 	public bool ok;
 }
 
-/// <summary>Sensorless homing with these parameters (the axis' SGTHRS setting is not changed).</summary>
+/// <summary>Sensorless homing with these parameters; they become the axis' homing parameters (not
+/// saved until SaveRequest). The axis' SGTHRS setting is not changed.</summary>
 [BinaryMessage(MessageKind.Request)]
 public class HomeRequest
 {

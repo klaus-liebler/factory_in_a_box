@@ -16,7 +16,8 @@ import { Poller } from "../../core/poller.ts";
 import { DirectOperation, openControlSource } from "../../core/direct-operation.ts";
 import { drawLineChart } from "@rto5s/ui-shell/ui/line-chart.ts";
 import {
-	currentShare, decodeDrvStatus, decodePwmScale, delayUnitMs, fullStepsPerSecond, moveCurve, profileProblem, tstepOf, type Shape,
+	DIAG_MIN_SPEED, currentShare, decodeDrvStatus, decodePwmScale, delayUnitMs, fullStepsPerSecond, homingProblem, moveCurve, profileProblem,
+	rmsCurrentA, sgThrsSuggestion, tstepOf, type HomingParams, type Shape,
 } from "./stepper-lab-model.ts";
 
 const NS = stepper.NAMESPACE_ID;
@@ -53,7 +54,14 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	@state() private settings: stepper.TmcSettings | null = null;
 	@state() private status: stepper.StatusResponse.Payload | null = null;
 	@state() private move: MoveForm = { steps: 400, startFs: 20, cruiseFs: 200, accelFs: 400, shape: "sigmoid" };
-	@state() private home = { speed: -200, sgThrs: 100, timeoutMs: 10000 };
+	/** The homing of the selected axis (the firmware keeps it per axis, loaded with the settings). */
+	@state() private home: HomingParams = { speed: -200, sgThrs: 100, timeoutMs: 10000 };
+	/** The axis has saved values / the values differ from the saved ones (or the defaults). */
+	@state() private stored = false;
+	@state() private unsaved = false;
+	/** The SGTHRS calculator of the help text. */
+	@state() private sgFree = 0;
+	@state() private sgStall = 0;
 	@state() private message = "";
 	@state() private busy = false;
 	private history: Sample[][] = [[], []];
@@ -103,7 +111,9 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 					{ id: "home", label: "Referenzfahrt", icon: "home", disabled: !s || s.homing || locked, title: "Sensorlose Referenzfahrt (StallGuard) mit den Parametern der Seite", run: () => void this.startHoming() },
 				] },
 				{ label: "Parameter", commands: [
-					{ id: "apply", label: "Übernehmen", icon: "apply", disabled: !this.settings || this.busy, title: "TMC2209-Einstellungen und Fahrprofil schreiben", run: () => void this.apply() },
+					{ id: "apply", label: "Übernehmen", icon: "apply", disabled: !this.settings || this.busy, title: "TMC2209-Einstellungen, Fahrprofil und Referenzfahrt schreiben", run: () => void this.apply() },
+					{ id: "save", label: "Speichern", icon: "save", disabled: !this.settings || this.busy, title: "Werte dieser Achse übernehmen und im Flash speichern (gelten nach dem Neustart)", run: () => void this.save() },
+					{ id: "reset", label: "Werkseinstellung", icon: "reset", size: "small", disabled: !this.settings || this.busy, title: "Gespeicherte Werte dieser Achse löschen, Firmware-Defaults sofort anwenden", run: () => void this.resetToDefaults() },
 				] },
 			] },
 		]);
@@ -127,15 +137,37 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	}
 
 	// ---- device ----------------------------------------------------------------------------------
-	private async loadSettings(): Promise<void> {
+	/** The axis' values as the firmware answered them (settings, profile, homing, saved state). */
+	private take(r: stepper.SettingsResponse.Payload): void {
+		this.settings = r.settings;
+		const m = r.settings.microsteps || 16;
+		this.move = { ...this.move, startFs: r.profile.startHz / m, cruiseFs: r.profile.cruiseHz / m, accelFs: r.profile.accel / m,
+			shape: r.profile.shape === stepper.RampShape.Linear ? "linear" : "sigmoid" };
+		this.home = { speed: r.homing.speed, sgThrs: r.homing.sgThrs, timeoutMs: r.homing.timeoutMs };
+		this.stored = r.stored;
+		this.unsaved = r.unsaved;
+	}
+
+	private settingsRequest(write: boolean, profile: stepper.Profile) {
+		const axis = this.axis;
+		// a read sends placeholders (the firmware ignores them)
+		const settings = this.settings ?? PLACEHOLDER_SETTINGS;
+		return wsRequest(NS, (correlationId) => stepper.SettingsRequest.encode({ axis, write, settings, profile, homing: { ...this.home } }, correlationId),
+			stepper.SettingsResponse);
+	}
+
+	/** `stateOnly`: only whether the axis runs on saved values (the form keeps what is being edited). */
+	private async loadSettings(stateOnly = false): Promise<void> {
+		const axis = this.axis;
 		try {
-			const r = await wsRequest(NS, (correlationId) => stepper.SettingsRequest.encode({ axis: this.axis, write: false,
-				settings: this.settings ?? DEFAULT_SETTINGS, profile: this.profile() }, correlationId), stepper.SettingsResponse);
-			this.settings = r.settings;
-			const m = r.settings.microsteps || 16;
-			this.move = { ...this.move, startFs: r.profile.startHz / m, cruiseFs: r.profile.cruiseHz / m, accelFs: r.profile.accel / m,
-				shape: r.profile.shape === stepper.RampShape.Linear ? "linear" : "sigmoid" };
-			this.home = { ...this.home, sgThrs: r.settings.sgThrs };
+			const r = await this.settingsRequest(false, this.profile());
+			if (axis !== this.axis) return;
+			if (stateOnly) {
+				this.stored = r.stored;
+				this.unsaved = r.unsaved;
+			} else {
+				this.take(r);
+			}
 		} catch (e) {
 			this.say(`Einstellungen nicht gelesen: ${(e as Error).message}`);
 		}
@@ -147,17 +179,60 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			shape: this.move.shape === "linear" ? stepper.RampShape.Linear : stepper.RampShape.Sigmoid };
 	}
 
-	private async apply(): Promise<void> {
-		if (!this.settings) return;
+	/** What keeps the page's values from being written: null if fine. */
+	private formProblem(p: stepper.Profile): string | null {
+		return profileProblem({ startHz: p.startHz, cruiseHz: p.cruiseHz, accel: p.accel, shape: this.move.shape }) ?? homingProblem(this.home);
+	}
+
+	/** Writes the page's values to the axis; true: the firmware took them (an absent TMC2209 keeps them too). */
+	private async write(): Promise<boolean> {
+		if (!this.settings) return false;
 		const p = this.profile();
-		const problem = profileProblem({ startHz: p.startHz, cruiseHz: p.cruiseHz, accel: p.accel, shape: this.move.shape });
-		if (problem) return this.say(problem);
+		const problem = this.formProblem(p);
+		if (problem) {
+			this.say(problem);
+			return false;
+		}
+		const r = await this.settingsRequest(true, p);
+		this.take(r);
+		if (!r.ok) this.say(`Nicht übernommen: ${r.message}`);
+		return r.ok || r.message.includes("does not answer");
+	}
+
+	private async apply(): Promise<void> {
 		this.busy = true;
 		try {
-			const r = await wsRequest(NS, (correlationId) => stepper.SettingsRequest.encode({ axis: this.axis, write: true, settings: this.settings!, profile: p }, correlationId),
-				stepper.SettingsResponse);
-			this.settings = r.settings;
-			this.say(r.ok ? "Einstellungen und Profil übernommen" : `Nicht übernommen: ${r.message}`);
+			if (await this.write()) this.say("Einstellungen, Profil und Referenzfahrt übernommen");
+		} catch (e) {
+			this.say((e as Error).message);
+		}
+		this.busy = false;
+	}
+
+	/** The page's values to the axis, then into the flash: the start loads them. */
+	private async save(): Promise<void> {
+		this.busy = true;
+		try {
+			if (await this.write()) {
+				const r = await wsRequest(NS, (correlationId) => stepper.SaveRequest.encode({ axis: this.axis }, correlationId), stepper.SaveResponse);
+				this.say(r.ok ? `Stepper ${this.axis + 1}: gespeichert` : `Nicht gespeichert: ${r.message}`);
+				await this.loadSettings(true);
+			}
+		} catch (e) {
+			this.say((e as Error).message);
+		}
+		this.busy = false;
+	}
+
+	/** The saved values erased, the firmware defaults applied at once. */
+	private async resetToDefaults(): Promise<void> {
+		if (!window.confirm(`Stepper ${this.axis + 1}: gespeicherte Werte löschen und Firmware-Defaults anwenden?`)) return;
+		this.busy = true;
+		const axis = this.axis;
+		try {
+			const r = await wsRequest(NS, (correlationId) => stepper.ResetRequest.encode({ axis }, correlationId), stepper.SettingsResponse);
+			if (axis === this.axis) this.take(r);
+			this.say(r.ok || r.message.includes("does not answer") ? `Stepper ${axis + 1}: Firmware-Defaults` : `Nicht zurückgesetzt: ${r.message}`);
 		} catch (e) {
 			this.say((e as Error).message);
 		}
@@ -181,12 +256,11 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	private async drive(sign: number): Promise<void> {
 		// the profile first (it may have changed), then the move
 		if (!this.settings) return;
-		const p = this.profile();
-		const problem = profileProblem({ startHz: p.startHz, cruiseHz: p.cruiseHz, accel: p.accel, shape: this.move.shape });
-		if (problem) return this.say(problem);
-		const s = await wsRequest(NS, (correlationId) => stepper.SettingsRequest.encode({ axis: this.axis, write: true, settings: this.settings!, profile: p }, correlationId),
-			stepper.SettingsResponse).catch((e: Error) => ({ ok: false, message: e.message }));
-		if (!s.ok && !("settings" in s && s.message.includes("does not answer"))) return this.say(`Profil: ${s.message}`);
+		const ok = await this.write().catch((e: Error) => {
+			this.say(`Profil: ${e.message}`);
+			return false;
+		});
+		if (!ok) return;
 		const steps = Math.round(sign * this.move.steps * this.micro);
 		return this.command(`Fahrt ${sign * this.move.steps} Vollschritte`,
 			() => wsRequest(NS, (correlationId) => stepper.MoveRequest.encode({ axis: this.axis, steps }, correlationId), stepper.MoveResponse));
@@ -196,10 +270,14 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 		return this.command("Gestoppt", () => wsRequest(NS, (correlationId) => stepper.StopRequest.encode({ axis: this.axis }, correlationId), stepper.StopResponse));
 	}
 
-	private startHoming(): Promise<void> {
+	/** Homing with the page's parameters; the firmware keeps them as the axis' homing (unsaved). */
+	private async startHoming(): Promise<void> {
 		const h = this.home;
-		return this.command("Referenzfahrt gestartet", () => wsRequest(NS, (correlationId) => stepper.HomeRequest.encode({ axis: this.axis,
+		const problem = homingProblem(h);
+		if (problem) return this.say(problem);
+		await this.command("Referenzfahrt gestartet", () => wsRequest(NS, (correlationId) => stepper.HomeRequest.encode({ axis: this.axis,
 			speed: h.speed, sgThrs: h.sgThrs, timeoutMs: h.timeoutMs }, correlationId), stepper.HomeResponse));
+		await this.loadSettings(true);  // the saved state changed with the parameters
 	}
 
 	/** The speed axis [full steps/s]: the profile's cruise speed with a margin, rounded up to 1, 2 or 5 x 10^n -
@@ -325,6 +403,11 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 					<h3>TMC2209-Einstellungen (Stepper ${this.axis + 1})</h3>
 					${this.settings ? this.renderSettings(this.settings) : html`<p class="muted">werden gelesen …</p>`}
 				</section>
+
+				<section class="panel-section stepper-help" lang="en">
+					<h3>How to tune the sensorless homing</h3>
+					${this.renderHelp()}
+				</section>
 			</div>`;
 	}
 
@@ -370,10 +453,13 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			<p class="muted">Der Motor fährt mit dem internen Schrittgenerator (VACTUAL) gegen den Anschlag, bis StallGuard eine Blockade meldet: SG_RESULT ≤ 2·SGTHRS.
 				${s?.hasDiag === false ? "Diese Platine hat keine DIAG-Leitung: die Blockade wird alle 5 ms über UART abgefragt." : "DIAG meldet die Blockade sofort, UART-Abfrage alle 5 ms als Rückfall."}</p>
 			<div class="stepper-form">
-				${this.num("Geschwindigkeit", h.speed, (v) => set({ speed: Math.round(v) }), { unit: "VS/s", title: "Vorzeichen = Richtung zum Anschlag; StallGuard braucht etwa ≥ 100 VS/s" })}
+				${this.num("Geschwindigkeit", h.speed, (v) => set({ speed: Math.round(v) }), { unit: "VS/s", title: `Vorzeichen = Richtung zum Anschlag; DIAG meldet erst ab etwa ${Math.ceil(DIAG_MIN_SPEED)} VS/s` })}
 				${this.num("SGTHRS", h.sgThrs, (v) => set({ sgThrs: Math.max(0, Math.min(255, Math.round(v))) }), { min: 0, max: 255, title: "höher = empfindlicher" })}
-				${this.num("Timeout", h.timeoutMs, (v) => set({ timeoutMs: Math.max(500, Math.round(v)) }), { min: 500, step: 500, unit: "ms" })}
+				${this.num("Timeout", h.timeoutMs, (v) => set({ timeoutMs: Math.max(500, Math.min(65535, Math.round(v))) }), { min: 500, max: 65535, step: 500, unit: "ms", title: "länger als Hub / Geschwindigkeit + 1,1 s, mit Reserve" })}
 			</div>
+			${homingProblem(h) ? html`<p class="stp-bad">${homingProblem(h)}</p>`
+				: Math.abs(h.speed) < DIAG_MIN_SPEED ? html`<p class="muted">Unter ${Math.ceil(DIAG_MIN_SPEED)} VS/s meldet DIAG keine Blockade: nur die UART-Abfrage hält an.</p>` : nothing}
+			<p class="muted">Die Parameter gehören zu Stepper ${this.axis + 1}; „Speichern“ legt sie mit den Einstellungen im Flash ab.</p>
 			<div class="stepper-actions">
 				<button class="stp-primary" ?disabled=${!s || s.moving || s.homing || this.blocked} @click=${() => this.startHoming()}>⌂ Referenzfahrt starten</button>
 				<button class="stepper-stop" ?disabled=${!s?.homing} @click=${() => this.stop()}>■ Abbrechen</button>
@@ -382,7 +468,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 
 	private renderSettings(t: stepper.TmcSettings) {
 		const set = (c: Partial<stepper.TmcSettings>) => (this.settings = { ...t, ...c });
-		const pct = (v: number) => `${(currentShare(v) * 100).toFixed(0)} %`;
+		const amps = (v: number) => `${(currentShare(v) * 100).toFixed(0)} % · ${rmsCurrentA(v).toFixed(2)} A`;
 		const slider = (label: string, v: number, max: number, fmt: (v: number) => string, change: (v: number) => void, title: string) => html`
 			<label class="stepper-slider" title=${title}><span>${label}</span>
 				<input type="range" min="0" max=${max} .value=${String(v)} @input=${(e: Event) => change(Number((e.target as HTMLInputElement).value))} />
@@ -392,8 +478,8 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 		return html`
 			<div class="stepper-settings">
 				<fieldset><legend>Strom</legend>
-					${slider("IRUN", t.irun, 31, pct, (v) => set({ irun: v }), "Fahrstrom: (IRUN+1)/32 des Vollausschlags")}
-					${slider("IHOLD", t.ihold, 31, pct, (v) => set({ ihold: v }), "Haltestrom im Stillstand")}
+					${slider("IRUN", t.irun, 31, amps, (v) => set({ irun: v }), "Fahrstrom: (IRUN+1)/32 von 1,92 A eff.")}
+					${slider("IHOLD", t.ihold, 31, amps, (v) => set({ ihold: v }), "Haltestrom im Stillstand")}
 					${slider("IHOLDDELAY", t.iholdDelay, 15, (v) => `${(v * delayUnitMs).toFixed(0)} ms/Stufe`, (v) => set({ iholdDelay: v }), "wie schnell der Strom auf IHOLD absinkt")}
 					${slider("TPOWERDOWN", t.tpowerdown, 255, (v) => `${(v * delayUnitMs).toFixed(0)} ms`, (v) => set({ tpowerdown: v }), "Wartezeit nach dem Stillstand, bevor der Strom auf IHOLD absinkt (automatische Haltestromabsenkung)")}
 				</fieldset>
@@ -407,7 +493,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 						${MICROSTEPS.map((m) => html`<option value=${m} ?selected=${m === t.microsteps}>${m}</option>`)}</select></label>
 				</fieldset>
 				<fieldset><legend>StallGuard / CoolStep</legend>
-					${this.num("SGTHRS", t.sgThrs, (v) => set({ sgThrs: Math.max(0, Math.min(255, Math.round(v))) }), { min: 0, max: 255, title: "Stall-Schwelle der Referenzfahrt" })}
+					${this.num("SGTHRS", t.sgThrs, (v) => set({ sgThrs: Math.max(0, Math.min(255, Math.round(v))) }), { min: 0, max: 255, title: "StallGuard-Schwelle im Betrieb (Stall-Ausgang DIAG oberhalb TCOOLTHRS); die Referenzfahrt hat ihr eigenes SGTHRS" })}
 					${this.num("TCOOLTHRS", t.tcoolThrs, (v) => set({ tcoolThrs: Math.max(0, Math.round(v)) }), { min: 0, title: "CoolStep und Stall-Ausgang oberhalb dieser Geschwindigkeit (TSTEP ≤ TCOOLTHRS)" })}
 					${check("CoolStep (lastabhängiger Strom)", t.coolStep, (v) => set({ coolStep: v }))}
 					${t.coolStep ? html`
@@ -420,14 +506,70 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			</div>
 			<div class="stepper-actions">
 				<button class="stp-primary" ?disabled=${this.busy} @click=${() => this.apply()}>Übernehmen</button>
-				<span class="muted">Mikroschritte ändern verschiebt den Maßstab der Position: danach neu referenzieren.</span>
+				<button ?disabled=${this.busy} title="Werte dieser Achse (Einstellungen, Profil, Referenzfahrt) übernehmen und im Flash speichern" @click=${() => this.save()}>Speichern</button>
+				<button ?disabled=${this.busy} title="Gespeicherte Werte dieser Achse löschen, Firmware-Defaults sofort anwenden" @click=${() => this.resetToDefaults()}>Firmware-Defaults</button>
+				${this.savedChip()}
+			</div>
+			<p class="muted">Mikroschritte ändern verschiebt den Maßstab der Position: danach neu referenzieren.</p>`;
+	}
+
+	/** Whether the axis runs on saved values or on the firmware defaults (after a restart). */
+	private savedChip() {
+		const [cls, text] = this.unsaved ? ["chip-warn", "geändert, nicht gespeichert"]
+			: this.stored ? ["chip-ok", "gespeicherte Werte"] : ["", "Firmware-Defaults"];
+		const after = this.stored ? "gespeicherten Werten" : "den Firmware-Defaults";
+		return html`<span class="chip ${cls}" title="Nach einem Neustart läuft die Achse mit ${after}">${text}</span>`;
+	}
+
+	/** The tuning guide (English, static) with a small SGTHRS calculator. */
+	private renderHelp() {
+		const suggestion = sgThrsSuggestion(this.sgFree, this.sgStall);
+		const canUse = this.sgFree > this.sgStall;
+		return html`
+			<p>The homing drives the motor with the TMC2209's internal step generator (VACTUAL) towards the end stop until StallGuard4
+				reports a stall. Sequence: it first backs off for 800 ms (away from the stop), then drives towards the stop; for the first
+				300 ms StallGuard is ignored (the motor accelerates). A stall is detected when <b>SG_RESULT ≤ 2 · SGTHRS</b>, either by the
+				DIAG line (interrupt, revisions 2/3) or by polling SG_RESULT over UART every 5 ms. During the homing TCOOLTHRS is 450, so DIAG
+				only reports a stall above about ${Math.ceil(DIAG_MIN_SPEED)} full steps/s; below that only the UART poll stops the motor.
+				The homing uses its own SGTHRS, speed and timeout, kept per axis.</p>
+			<p><b>Current.</b> RMS run current = (IRUN + 1) / 32 · 1.92 A (Rsense 100 mΩ). Examples: IRUN 6 = 0.42 A, 7 = 0.48 A,
+				9 = 0.60 A, 12 = 0.78 A, 20 = 1.26 A.</p>
+			<p><b>What SG_RESULT depends on.</b> SG_RESULT measures the back-EMF the motor still produces against the load: high in free
+				running, dropping towards 0 when the motor is blocked. The back-EMF grows with speed and with the motor's size, so small motors
+				(NEMA11) and slow motion (lead screws) give low values and a small gap between free running and stall. Too much current makes
+				the motor stiff: the drop at the end stop gets small and the stall is detected late or not at all (the motor rattles). Too little
+				current lets the motor stall mid-stroke on friction.</p>
+			<p><b>Tuning procedure</b></p>
+			<ol>
+				<li>Set IRUN to about 70–80 % of the motor's rated current (NEMA11 28HB30-401A, 0.6 A: IRUN 6–7, never above 9) and press
+					“Übernehmen”.</li>
+				<li>Switch on manual control and move mid-stroke at the homing speed: cruise speed = homing speed in full steps/s (the page
+					multiplies by the micro steps). Read SG_RESULT in the live view: <b>SG_free</b>.</li>
+				<li>Move slowly into the end stop at the same speed and read the lowest SG_RESULT while the motor is blocked: <b>SG_stall</b>.</li>
+				<li>Set <b>SGTHRS ≈ (SG_free + SG_stall) / 4</b>: then 2 · SGTHRS lies halfway between the two values.</li>
+				<li>Run the homing. If it reports “gefunden” mid-stroke, lower SGTHRS. If it runs into the timeout or the motor rattles at the
+					stop, raise SGTHRS or lower IRUN by 1.</li>
+				<li>Timeout &gt; stroke / speed + back-off + margin. Example: lead screw 6 mm pitch, 200 full steps per revolution:
+					200 full steps/s = 6 mm/s, 100 mm ≈ 17 s, so 20–25 s; at 250 full steps/s (7.5 mm/s) about 13 s, so 20 s.</li>
+				<li>Homing speed at least about 110 full steps/s (DIAG); faster gives more back-EMF and a clearer signal, but hits the stop
+					harder.</li>
+				<li>Press “Speichern”: the values of this axis are stored in the flash and used for the homing after every start.
+					“Firmware-Defaults” erases them again.</li>
+			</ol>
+			<div class="stepper-form">
+				${this.num("SG_free", this.sgFree, (v) => (this.sgFree = Math.max(0, Math.round(v))), { min: 0, max: 510 })}
+				${this.num("SG_stall", this.sgStall, (v) => (this.sgStall = Math.max(0, Math.round(v))), { min: 0, max: 510 })}
+				<span>SGTHRS ≈ <b>${canUse ? suggestion : "-"}</b></span>
+				<button ?disabled=${!canUse} @click=${() => (this.home = { ...this.home, sgThrs: suggestion })}>Use for the homing</button>
 			</div>`;
 	}
 }
 
-const DEFAULT_SETTINGS: stepper.TmcSettings = {
-	irun: 12, ihold: 4, iholdDelay: 6, tpowerdown: 20, spreadCycle: false, tpwmThrs: 0, pwmAutoscale: true, pwmAutograd: true, microsteps: 16,
-	sgThrs: 100, tcoolThrs: 0, coolStep: false, semin: 5, semax: 2, seup: 0, sedn: 0, seimin: false,
+/** Sent with a read before the axis' values are known (the firmware ignores it; its defaults per axis live in
+ *  src/features/steppers/axis_config.hpp, not here). */
+const PLACEHOLDER_SETTINGS: stepper.TmcSettings = {
+	irun: 0, ihold: 0, iholdDelay: 0, tpowerdown: 0, spreadCycle: false, tpwmThrs: 0, pwmAutoscale: true, pwmAutograd: true, microsteps: 16,
+	sgThrs: 0, tcoolThrs: 0, coolStep: false, semin: 0, semax: 0, seup: 0, sedn: 0, seimin: false,
 };
 
 declare global {

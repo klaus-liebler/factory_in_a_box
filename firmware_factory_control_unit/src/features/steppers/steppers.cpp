@@ -11,6 +11,8 @@
 #include "hardware.hpp"
 #include "plc.hpp"
 #include "rtos/devices/tmc2209.hpp"
+#include "settings_store.hpp"
+#include "steppers/axis_config.hpp"
 #include "system.hpp"
 #include "web.hpp"
 
@@ -34,14 +36,26 @@ using HomingResult = Tmc::HomingResult;
 // TMC2209 x2 on UART5 (single wire with echo, nodes 0b10 and 0b00)
 hw::StepperUart uart;
 
-// The firmware keeps the TMC2209 settings (most of these registers cannot be read back) and the speed
-// profile of each axis; the test bench reads and changes them.
-constexpr wst::TmcSettings default_settings{
-    .irun = 12, .ihold = 4, .iholdDelay = 6, .tpowerdown = 20, .spreadCycle = false, .tpwmThrs = 0, .pwmAutoscale = true,
-    .pwmAutograd = true, .microsteps = 16, .sgThrs = 100, .tcoolThrs = 0, .coolStep = false, .semin = 5, .semax = 2,
-    .seup = 0, .sedn = 0, .seimin = false};
-/// 100 -> 1000 micro steps/s, sigmoid (about 0.5 s)
-constexpr wst::Profile default_profile{.startHz = 100, .cruiseHz = 1000, .accel = 1800, .shape = wst::RampShape::Sigmoid};
+// The firmware keeps the TMC2209 settings (most of these registers cannot be read back), the speed
+// profile and the homing of each axis (axis_config.hpp: defaults per axis, saved values in the
+// settings store); the test bench reads, changes, saves and resets them.
+
+/// What the log thread is to do with an axis' record (store_pending_changes()).
+enum class Pending : std::uint8_t { none, save, erase };
+struct Staged {
+    Pending action = Pending::none;
+    Record record{};
+};
+std::array<Staged, axis_count> staged{};  // under the kernel lock
+std::atomic<bool> store_pending{false};
+
+void stage(std::size_t axis, Pending action, const Record& record) noexcept {
+    {
+        const Kernel::Lock lock;
+        staged[axis] = {.action = action, .record = record};
+    }
+    store_pending = true;
+}
 
 /// The last homing (the test bench shows it).
 enum class Homed : std::uint8_t { none = 0, done = 1, timeout = 2, error = 3 };
@@ -61,9 +75,11 @@ struct Axis {
     /// The TMC2209 answered at the start (src/device_presence.hpp); otherwise only steps go out.
     DevicePresence driver{};
 
-    wst::TmcSettings settings = default_settings;
-    wst::Profile profile = default_profile;
-    dev::Tmc2209Homing home_params{};
+    // setup() loads them (saved values or the defaults)
+    wst::TmcSettings settings = default_configs[0].settings;
+    wst::Profile profile = default_configs[0].profile;
+    wst::Homing homing_config = default_configs[0].homing;
+    std::optional<Record> stored{};  ///< the record in the settings store (as staged last)
     bool manual = false;         ///< the test bench controls the axis (the register target rests)
     bool homing = false;         ///< a homing runs
     bool homed = false;          ///< the position is referenced: the last homing found the end stop
@@ -71,6 +87,12 @@ struct Axis {
     std::atomic<bool> diag_stall{false};  ///< DIAG rose (EXTI), taken by tick_homing()
 
     [[nodiscard]] unsigned number() const noexcept { return static_cast<unsigned>(index + 1); }
+
+    [[nodiscard]] AxisConfig config() const noexcept { return {.settings = settings, .profile = profile, .homing = homing_config}; }
+    /// The values differ from the saved ones (none saved: from the firmware defaults).
+    [[nodiscard]] bool unsaved() const noexcept {
+        return stored ? encode(config()) != *stored : !same(config(), default_configs[index]);
+    }
 
     void move(std::int32_t steps) noexcept {
         write(dir, steps > 0);
@@ -101,15 +123,10 @@ struct Axis {
 
     /// All settings into the TMC2209 (kept also if it does not answer: written when it does).
     const char* apply_settings(const wst::TmcSettings& s) noexcept {
-        const unsigned ms = s.microsteps;
-        if (ms == 0 || ms > 256 || (ms & (ms - 1)) != 0) return "micro steps: 1, 2, 4 ... 256";
-        if (s.irun > 31 || s.ihold > 31 || s.iholdDelay > 15 || s.semin > 15 || s.semax > 15 || s.seup > 3 || s.sedn > 3) {
-            return "a value is out of its range";
-        }
+        if (const char* e = settings_problem(s)) return e;
         unsigned mres = 0;
-        while ((256u >> mres) != ms) ++mres;
+        while ((256u >> mres) != s.microsteps) ++mres;
         settings = s;
-        home_params.stall_threshold = s.sgThrs;
         if (!driver.present()) return "the TMC2209 is not addressed (missing since the start or dropped out)";
         std::uint32_t pwm = tmc.read(tm::pwmconf).value_or(tm::pwmconf_reset);
         pwm = s.pwmAutoscale ? pwm | tm::pwmconf_autoscale : pwm & ~tm::pwmconf_autoscale;
@@ -140,7 +157,9 @@ struct Axis {
         if (!homing) {
             if (registers.holding(start_homing_reg) == 1 && !stepper.moving()) {
                 diag_stall = false;
-                homing = driver.present() && tmc.start_homing(home_params, now);
+                const dev::Tmc2209Homing h{.speed = homing_config.speed, .stall_threshold = homing_config.sgThrs,
+                                           .timeout_ms = homing_config.timeoutMs};
+                homing = driver.present() && tmc.start_homing(h, now);
                 homed = false;
                 last_homing = Homed::none;
                 if (!homing) {
@@ -252,7 +271,8 @@ void tick_homings(std::uint32_t now) noexcept {
 // ---- the test bench: WebSocket requests (queued by the network thread) -----------------------------
 constexpr std::size_t max_request = std::max({wst::SettingsRequest::SettingsRequest_MAX_SIZE, wst::ManualRequest::ManualRequest_MAX_SIZE,
                                               wst::MoveRequest::MoveRequest_MAX_SIZE, wst::StopRequest::StopRequest_MAX_SIZE,
-                                              wst::HomeRequest::HomeRequest_MAX_SIZE, wst::StatusRequest::StatusRequest_MAX_SIZE});
+                                              wst::HomeRequest::HomeRequest_MAX_SIZE, wst::StatusRequest::StatusRequest_MAX_SIZE,
+                                              wst::SaveRequest::SaveRequest_MAX_SIZE, wst::ResetRequest::ResetRequest_MAX_SIZE});
 web::FrameQueue<max_request, 4> requests{"steppers"};
 std::array<std::uint8_t, 256> answer;  // every response of ws::stepper is smaller
 
@@ -268,14 +288,46 @@ void dispatch(Responder& reply, std::span<const std::uint8_t> frame, bool (*deco
                          });
 }
 
+void send_settings(Responder& respond, const auto& a, const char* e) noexcept {
+    respond.Send(wst::SettingsResponse::Encode,
+                 wst::SettingsResponse::Payload{.ok = e == nullptr, .message = e ? e : "", .settings = a.settings, .profile = a.profile,
+                                                .homing = a.homing_config, .stored = a.stored.has_value(), .unsaved = a.unsaved()});
+}
+
 void on_settings(Responder& respond, auto& a, const wst::SettingsRequest::Payload& q) noexcept {
     const char* e = nullptr;
     if (q.write) {
-        e = a.configure_profile(q.profile);
-        if (e == nullptr) e = a.apply_settings(q.settings);
+        e = homing_problem(q.homing);
+        if (e == nullptr) e = a.configure_profile(q.profile);
+        if (e == nullptr) {
+            a.homing_config = q.homing;
+            e = a.apply_settings(q.settings);
+        }
     }
-    respond.Send(wst::SettingsResponse::Encode, wst::SettingsResponse::Payload{.ok = e == nullptr, .message = e ? e : "",
-                                                                               .settings = a.settings, .profile = a.profile});
+    send_settings(respond, a, e);
+}
+
+/// The current values into the settings store (the log thread writes them).
+void on_save(Responder& respond, auto& a, const wst::SaveRequest::Payload&) noexcept {
+    const Record r = encode(a.config());
+    a.stored = r;
+    stage(a.index, Pending::save, r);
+    RTOS_LOG_INFO("stepper %u: settings, profile and homing saved", a.number());
+    respond.Send(wst::SaveResponse::Encode, wst::SaveResponse::Payload{.ok = true, .message = ""});
+}
+
+/// The saved values erased, the firmware defaults applied at once.
+void on_reset(Responder& respond, auto& a, const wst::ResetRequest::Payload&) noexcept {
+    const AxisConfig& d = default_configs[a.index];
+    const char* e = a.stepper.moving() || a.homing ? "the axis is moving" : a.configure_profile(d.profile);
+    if (e == nullptr) {
+        a.homing_config = d.homing;
+        e = a.apply_settings(d.settings);  // kept also if the TMC2209 does not answer
+        a.stored.reset();
+        stage(a.index, Pending::erase, {});
+        RTOS_LOG_INFO("stepper %u: back to the firmware defaults (saved values erased)", a.number());
+    }
+    send_settings(respond, a, e);
 }
 
 /// Refusal of the test bench while the IEC 61131 program is the control source (docs/plc-iec61131.md 6.2):
@@ -310,12 +362,12 @@ void on_stop(Responder& respond, auto& a, const wst::StopRequest::Payload&) noex
 }
 
 void on_home(Responder& respond, auto& a, const wst::HomeRequest::Payload& q) noexcept {
+    const wst::Homing h{.speed = q.speed, .sgThrs = q.sgThrs, .timeoutMs = q.timeoutMs};
     const char* e = plc::iec_controls()                ? plc_owns_axes
                     : a.stepper.moving() || a.homing ? "the axis is moving"
-                    : q.speed == 0                     ? "speed 0"
-                                                       : nullptr;
+                                                       : homing_problem(h);
     if (e == nullptr) {
-        a.home_params = {.speed = q.speed, .stall_threshold = q.sgThrs, .timeout_ms = q.timeoutMs};
+        a.homing_config = h;                           // the axis' homing from now on (saved by SaveRequest)
         a.last_homing = Homed::none;                   // the result of this one, not of the last
         registers.set_holding(a.start_homing_reg, 1);  // tick_homing() starts it, as a write by Modbus would
     }
@@ -368,6 +420,10 @@ void handle(Responder& reply, const WsProtocol::FrameHeader& header, std::span<c
             return dispatch(reply, frame, wst::HomeRequest::Decode, [](auto& r, auto& a, const auto& q) { on_home(r, a, q); });
         case wst::StatusRequest::TYPE_ID:
             return dispatch(reply, frame, wst::StatusRequest::Decode, [](auto& r, auto& a, const auto& q) { on_status(r, a, q); });
+        case wst::SaveRequest::TYPE_ID:
+            return dispatch(reply, frame, wst::SaveRequest::Decode, [](auto& r, auto& a, const auto& q) { on_save(r, a, q); });
+        case wst::ResetRequest::TYPE_ID:
+            return dispatch(reply, frame, wst::ResetRequest::Decode, [](auto& r, auto& a, const auto& q) { on_reset(r, a, q); });
         default: return reply.Error(WsProtocol::ErrorCode::UnknownMessage, "unknown message");
     }
 }
@@ -389,6 +445,15 @@ void setup(bool supply_up) noexcept {
     // the motor supply: StallGuard could then report an end stop that is not there. An axis that is
     // not homed says so in its status (Bit5 clear); homing again: write 1 to StartHoming.
     for_each_axis([&](auto& a) {
+        const Record record = settings::get(config_keys[a.index]);
+        const Loaded loaded = load(a.index, record);
+        a.settings = loaded.config.settings;
+        a.profile = loaded.config.profile;
+        a.homing_config = loaded.config.homing;
+        if (loaded.stored) {
+            a.stored = record;
+            RTOS_LOG_INFO("stepper %u: saved settings loaded", a.number());
+        }
         const bool ok = a.tmc.init(dev::Tmc2209Microsteps::M16);
         a.driver.found(ok);
         if (!ok) {
@@ -399,7 +464,10 @@ void setup(bool supply_up) noexcept {
             if (supply_up) registers.set_holding(a.start_homing_reg, 1);
         }
         a.stepper.init();
-        (void)a.configure_profile(a.profile);
+        if (const char* e = a.configure_profile(a.profile)) {  // a saved profile the step generator refuses
+            RTOS_LOG_WARN("stepper %u: profile refused (%s), the default profile applies", a.number(), e);
+            (void)a.configure_profile(default_configs[a.index].profile);
+        }
     });
     if (!supply_up) {
         RTOS_LOG_WARN("steppers: no homing at the start (motor supply not up)");
@@ -436,6 +504,24 @@ void stall_from_isr(std::size_t axis) noexcept {
 
 void post(net::Server::SessionId session, WsProtocol::Responder& reply, std::span<const std::uint8_t> message) noexcept {
     requests.post(session, reply, message);
+}
+
+void store_pending_changes() noexcept {
+    if (!store_pending.exchange(false)) return;
+    for (std::size_t i = 0; i < axis_count; ++i) {
+        Staged s;
+        {
+            const Kernel::Lock lock;
+            s = staged[i];
+            staged[i].action = Pending::none;
+        }
+        if (s.action == Pending::none) continue;
+        const bool ok = s.action == Pending::save ? settings::set(config_keys[i], s.record) : settings::erase(config_keys[i]);
+        if (!ok) {
+            RTOS_LOG_ERROR("stepper %u: settings could not be %s the flash", static_cast<unsigned>(i + 1),
+                           s.action == Pending::save ? "written to" : "erased from");
+        }
+    }
 }
 
 }  // namespace fcu::steppers

@@ -1,6 +1,9 @@
 // The stepper test bench's logic: TMC2209 status decoding and the move profile (the firmware's formulas).
 import { describe, expect, it } from "vitest";
-import { decodeDrvStatus, decodePwmScale, fullStepsPerSecond, moveCurve, moveRate, profileProblem, rampRate, rampSteps, tstepOf, type MoveProfile } from "./stepper-lab-model.ts";
+import {
+	DIAG_MIN_SPEED, decodeDrvStatus, decodePwmScale, fullStepsPerSecond, homingProblem, homingTimeoutMs, irunFor, moveCurve, moveRate, profileProblem,
+	rampRate, rampSteps, rmsCurrentA, sgThrsSuggestion, tstepOf, type MoveProfile,
+} from "./stepper-lab-model.ts";
 
 describe("stepper test bench: TMC2209 status", () => {
 	it("DRV_STATUS: current, standstill, StealthChop, errors", () => {
@@ -49,5 +52,36 @@ describe("stepper test bench: the move profile (rto5s ProfileStepper)", () => {
 		expect(profileProblem({ ...lin, startHz: 10 })).toMatch(/Startfrequenz zu niedrig/);
 		expect(profileProblem({ ...lin, cruiseHz: 200_000 })).toMatch(/Zielfrequenz zu hoch/);
 		expect(profileProblem({ ...lin, accel: 0 })).toMatch(/Beschleunigung/);
+	});
+});
+
+describe("stepper test bench: sensorless homing", () => {
+	it("current: IRUN for a share of the rated current", () => {
+		expect(rmsCurrentA(12)).toBeCloseTo(0.78, 2);  // NEMA11's old default: above its 0.6 A
+		expect(rmsCurrentA(7)).toBeCloseTo(0.48, 2);
+		expect(irunFor(0.6)).toBe(6);  // 75 % of 0.6 A = 0.45 A: between IRUN 6 (0.42 A) and 7 (0.48 A)
+		expect(irunFor(0.6, 0.8)).toBe(7);  // 0.48 A
+		expect(irunFor(10)).toBe(31);
+	});
+
+	it("SGTHRS halfway between free run and end stop", () => {
+		expect(sgThrsSuggestion(200, 20)).toBe(55);  // stall at <= 110 = (200 + 20) / 2
+		expect(sgThrsSuggestion(2000, 1000)).toBe(255);
+		expect(sgThrsSuggestion(0, 0)).toBe(0);
+	});
+
+	it("DIAG speed and timeout for a stroke", () => {
+		expect(DIAG_MIN_SPEED).toBeCloseTo(104.2, 1);
+		// 100 mm at 6 mm/rev, 250 full steps/s = 7.5 mm/s: 13.3 s + 1.1 s, 30 % margin
+		expect(homingTimeoutMs(100, 6, -250)).toBe(19_000);
+		expect(homingTimeoutMs(100, 6, 200)).toBe(23_500);
+		expect(homingTimeoutMs(100, 6, 0)).toBe(0);
+	});
+
+	it("homing parameters the firmware refuses", () => {
+		expect(homingProblem({ speed: -250, sgThrs: 40, timeoutMs: 20_000 })).toBeNull();
+		expect(homingProblem({ speed: 0, sgThrs: 40, timeoutMs: 20_000 })).not.toBeNull();
+		expect(homingProblem({ speed: 2500, sgThrs: 40, timeoutMs: 20_000 })).not.toBeNull();
+		expect(homingProblem({ speed: -250, sgThrs: 40, timeoutMs: 100 })).not.toBeNull();
 	});
 });

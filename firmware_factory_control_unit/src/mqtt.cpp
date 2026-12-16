@@ -144,7 +144,7 @@ void collect_links(comm::Table& table, std::uint32_t now) noexcept {
                .tx = s.published,
                .errors = s.failures + s.oversized + s.refused_subscriptions,
                .idleMs = comm::idle_ms(s.connections != 0, s.last_rx_ms, now),
-               .peer = c != nullptr ? c->remote_address().value : 0};
+               .peer = c != nullptr ? c->remote_address().v4().value : 0};
     table.links.push_back(l);
     if (client.online() && c != nullptr) {
         table.clients.push_back({.protocol = l.protocol, .transport = l.transport, .port = c->remote_port(), .address = l.peer, .idleMs = l.idleMs});

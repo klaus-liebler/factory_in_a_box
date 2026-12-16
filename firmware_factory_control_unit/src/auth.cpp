@@ -128,6 +128,8 @@ Ip ip_text(rtos::net::Ipv4Address a) noexcept {
                   static_cast<unsigned>((a.value >> 8) & 0xFF), static_cast<unsigned>(a.value & 0xFF));
     return t;
 }
+/// The FCU serves IPv4 only: a peer is a v4-mapped address.
+Ip ip_text(const rtos::net::IpAddress& a) noexcept { return ip_text(a.v4()); }
 const char* via(bool local) noexcept { return local ? "usb" : "lan"; }
 
 // ---- JSON (the API's tiny bodies) -----------------------------------------------------------------------
@@ -332,7 +334,7 @@ using Name = std::array<char, ra::max_user_name + 1>;
 
 ApiResult login(const ApiRequest& r, ApiResponse& out) noexcept {
     const bool local = is_local(r);
-    if (const std::uint32_t wait = throttle.wait_ms(r.peer.value, local, now_ms()); wait != 0) {
+    if (const std::uint32_t wait = throttle.wait_ms(r.peer.v4().value, local, now_ms()); wait != 0) {
         RTOS_LOG_WARN("auth: login from %s (%s) throttled for %lu ms", ip_text(r.peer).text, via(local), static_cast<unsigned long>(wait));
         json_error(out, "429 Too Many Requests", "too many failed logins", (wait + 999) / 1000);
         return ApiResult::Done;
@@ -349,7 +351,7 @@ ApiResult login(const ApiRequest& r, ApiResponse& out) noexcept {
     if (const auto old = login_of(r)) sessions.remove(*old);
     Pending& p = pending[r.id];
     p.clear();
-    p.peer = r.peer;
+    p.peer = r.peer.v4();
     p.local = local;
     // An unknown user (or one whose password is not set yet) costs the same PBKDF2 as a known one -
     // no user enumeration by timing: a password that cannot match is checked against the record of
@@ -372,7 +374,7 @@ ApiResult login(const ApiRequest& r, ApiResponse& out) noexcept {
                                : p.check.start("\x01\x02 no such user \x02\x01", first->password);
     std::fill(pw_buf.begin(), pw_buf.end(), '\0');
     if (!started) {
-        throttle.failure(r.peer.value, local, now_ms());
+        throttle.failure(r.peer.v4().value, local, now_ms());
         json_error(out, "401 Unauthorized", "invalid user or password");
         p.clear();
         return ApiResult::Done;
@@ -437,7 +439,7 @@ ApiResult change_password(const ApiRequest& r, ApiResponse& out) noexcept {
     Pending& p = pending[r.id];
     p.clear();
     p.user = p.target = s.user;
-    p.peer = r.peer;
+    p.peer = r.peer.v4();
     p.local = is_local(r);
     p.login = h;
     p.must_change_after = false;
@@ -529,7 +531,7 @@ ApiResult manage_users(const ApiRequest& r, ApiResponse& out) noexcept {
         p.clear();
         p.user = me.user;
         p.target = *target;
-        p.peer = r.peer;
+        p.peer = r.peer.v4();
         p.local = local;
         p.login = h;
         p.must_change_after = *target != me.user;  // a password set by someone else is a one-time password

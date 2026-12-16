@@ -254,7 +254,7 @@ std::atomic<bool> link_up{false};
 std::atomic<std::uint32_t> eth_address{0}, eth_netmask{0};
 std::atomic<bool> usb_configured{false};
 
-void on_sntp_host(void*, std::string_view name, std::optional<rn::Ipv4Address> address) noexcept {
+void on_sntp_host(void*, std::string_view name, std::optional<rn::IpAddress> address) noexcept {
     if (!address) {
         RTOS_LOG_WARN("sntp: %.*s not resolved", RTOS_SV(name));
         return;
@@ -331,32 +331,12 @@ struct LinkTasks {
             RTOS_LOG_INFO("usb: VBUS %s", v ? "present, connected" : "gone, disconnected");
         }
         usb_configured = usb_device.state() == usb::DeviceState::Configured;
-        if constexpr (requires { usb_fs.stats().rx_late; }) {  // USB_DRD_FS (STM32H5)
-            log_late_descriptors(now);
-        }
         if (sntp.synchronized() && !synced) {
             synced = true;
             RTOS_LOG_INFO("net: sntp synchronized");
         }
     }
     [[nodiscard]] std::uint32_t next_deadline() const noexcept { return next_poll; }
-
-    /// USB_DRD_FS late buffer descriptor (erratum ES0565 2.20.1, rto5s usb_device.hpp): how often
-    /// the interrupt found COUNT_RX not yet written and had to wait for it - every 10 s, if changed.
-    rtos::Tick next_usb_log = 0;
-    std::uint32_t usb_late_logged = 0, usb_lost_logged = 0;
-    void log_late_descriptors(rtos::Tick now) noexcept {
-        const auto& s = usb_fs.stats();
-        if (!rtos::reached(now, next_usb_log) || (s.rx_late == usb_late_logged && s.rx_late_lost == usb_lost_logged)) {
-            return;
-        }
-        next_usb_log = now + 10'000;
-        usb_late_logged = s.rx_late;
-        usb_lost_logged = s.rx_late_lost;
-        RTOS_LOG_INFO("usb: %lu OUT packets waited for COUNT_RX (at most %lu reads), %lu never got it",
-                      static_cast<unsigned long>(s.rx_late), static_cast<unsigned long>(s.rx_late_max_polls),
-                      static_cast<unsigned long>(s.rx_late_lost));
-    }
 } link_tasks;
 
 /// Network Port Link_Speed: the negotiated Ethernet speed; USB full speed for CDC-NCM.
@@ -511,7 +491,7 @@ void collect_links(comm::Table& table, std::uint32_t now) noexcept {
         l.tx = a.sent;
         l.errors = a.errors;
         l.idleMs = comm::idle_ms(a.received != 0, a.last_ms, now);
-        l.peer = a.peer.value;
+        l.peer = a.peer.v4().value;
         return l;
     };
     // a TCP server: its clients, then a link per interface
@@ -521,7 +501,7 @@ void collect_links(comm::Table& table, std::uint32_t now) noexcept {
             const rn::InterfaceId i = c.arrival_interface();
             ++clients[i];
             table.clients.push_back({.protocol = protocol, .transport = transport_of(i), .port = c.remote_port(),
-                                     .address = c.remote_address().value, .idleMs = now - last_ms});
+                                     .address = c.remote_address().v4().value, .idleMs = now - last_ms});
         });
         for (rn::InterfaceId i = 0; i < Stack::max_interfaces; ++i) {
             wc::Link l = link(protocol, i, service.activity()[i]);

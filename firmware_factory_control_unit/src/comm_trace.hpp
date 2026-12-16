@@ -73,7 +73,7 @@ struct Text {
     e.code = op.code;
     e.count = op.count;
     e.timeMs = now;
-    e.peer = op.peer;
+    e.peer = op.peer.v4().value;  // the FCU serves IPv4 only
     e.target = op.object;
     e.item = op.item;
     e.value = op.value;

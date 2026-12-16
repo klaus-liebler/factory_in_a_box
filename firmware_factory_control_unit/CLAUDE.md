@@ -7,6 +7,7 @@ The firmware runs on rto5s (submodule `rto5s/`); its rules (`rto5s/CLAUDE.md`) a
 
 ## Which tests run (binding)
 - Changed packages run all their tests, unchanged ones only basic tests; everything runs only when the user asks for a full test.
+- Firmware builds and board tests: only the rev3 preset (Klaus, 2026-12-16); rev1, rev2 and nucleoH563 are no longer built or tested.
 - rto5s: `python rto5s/tools/test.py` selects them. Web: `npm run typecheck` for all workspaces, `npm test -w <workspace>` for the changed ones. `src/`: the host tests in `tests/host` (seconds).
 
 ## Regression tests (binding)

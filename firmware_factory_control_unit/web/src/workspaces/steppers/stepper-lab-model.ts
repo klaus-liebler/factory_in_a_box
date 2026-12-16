@@ -61,7 +61,7 @@ export type Shape = "linear" | "sigmoid";
 export interface MoveProfile {
 	startHz: number;
 	cruiseHz: number;
-	accel: number;  // steps/s^2 of the linear ramp; the sigmoid covers the same distance
+	accel: number;  // steps/s^2 of the linear ramp; the sigmoid takes the same time and distance
 	shape: Shape;
 	steepness?: number;
 }
@@ -76,10 +76,21 @@ export function rampRate(p: MoveProfile, s: number): number {
 	const S = rampSteps(p);
 	if (s >= S) return p.cruiseHz;
 	if (p.shape === "linear") return Math.sqrt(p.startHz ** 2 + 2 * p.accel * s);
+	// The sigmoid runs over the linear ramp's time T = (vc - v0) / a and covers the same S steps:
+	// find u = t/T at which s steps are done (Newton from the linear ramp's u), the rate there.
 	const k = p.steepness ?? 10;
+	const v0 = p.startHz, dv = p.cruiseHz - p.startHz, T = dv / p.accel;
 	const sig = (x: number) => 1 / (1 + Math.exp(-x));
+	const softplus = (x: number) => (x > 0 ? x + Math.log1p(Math.exp(-x)) : Math.log1p(Math.exp(x)));
 	const lo = sig(-k / 2), span = sig(k / 2) - lo;
-	return p.startHz + (p.cruiseHz - p.startHz) * ((sig((k * s) / S - k / 2) - lo) / span);
+	const share = (u: number) => (sig(k * u - k / 2) - lo) / span;
+	const integral = (u: number) => ((softplus(k * u - k / 2) - softplus(-k / 2)) / k - lo * u) / span;
+	let u = (Math.sqrt(v0 ** 2 + 2 * p.accel * s) - v0) / p.accel / T;
+	for (let i = 0; i < 6; i++) {
+		u -= (T * (v0 * u + dv * integral(u)) - s) / (T * (v0 + dv * share(u)));
+		u = Math.min(1, Math.max(0, u));
+	}
+	return v0 + dv * share(u);
 }
 
 /** The rate of every step of a move of n steps: up the ramp, cruise, down the same ramp (a

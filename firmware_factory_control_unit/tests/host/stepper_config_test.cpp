@@ -181,4 +181,13 @@ TEST(StepperConfig, SaveAndResetPerAxis) {
     EXPECT_TRUE(load(0, nvs.get(config_keys[0])).stored);
 }
 
+// The log names the flags of a driver error behind DIAG (TMC2209 DRV_STATUS, GSTAT).
+TEST(StepperConfig, DiagFlagsNameTheDriverError) {
+    EXPECT_STREQ(diag_flags(1u << 2, 0).text.data(), "s2ga");
+    EXPECT_STREQ(diag_flags((1u << 1) | (1u << 7), 1u << 2).text.data(), "ot olb uv_cp");
+    EXPECT_STREQ(diag_flags(0xC0000000u, 1u).text.data(), "reset") << "bits above 7: stst, stealth - no error";
+    EXPECT_STREQ(diag_flags(0, 0).text.data(), "none");
+    EXPECT_STREQ(diag_flags(0xFF, 0x7).text.data(), "otpw ot s2ga s2gb s2vsa s2vsb ola olb reset drv_err uv_cp");
+}
+
 }  // namespace

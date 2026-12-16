@@ -101,6 +101,29 @@ inline constexpr bool homing_dir_level = false;
     return {.speed = homing_vactual_speed(h.speed), .stall_threshold = h.sgThrs, .timeout_ms = h.timeoutMs};
 }
 
+/// The flags behind a DIAG that rose from a driver error, for the log: DRV_STATUS (TMC2209 datasheet
+/// 5.5.3: otpw, ot, s2ga, s2gb, s2vsa, s2vsb, ola, olb = bits 0..7) and GSTAT (5.1: reset, drv_err,
+/// uv_cp = bits 0..2), the names of the set bits separated by blanks; "none" if no bit is set.
+struct DiagText {
+    std::array<char, 96> text{};
+};
+[[nodiscard]] constexpr DiagText diag_flags(std::uint32_t drv_status, std::uint32_t gstat) noexcept {
+    constexpr std::array<const char*, 8> drv{"otpw", "ot", "s2ga", "s2gb", "s2vsa", "s2vsb", "ola", "olb"};
+    constexpr std::array<const char*, 3> gs{"reset", "drv_err", "uv_cp"};
+    DiagText d;
+    std::size_t n = 0;
+    const auto add = [&](const char* name) {
+        if (n != 0 && n + 1 < d.text.size()) d.text[n++] = ' ';
+        for (; *name != 0 && n + 1 < d.text.size(); ++name) d.text[n++] = *name;
+    };
+    for (std::size_t b = 0; b < drv.size(); ++b)
+        if ((drv_status >> b) & 1u) add(drv[b]);
+    for (std::size_t b = 0; b < gs.size(); ++b)
+        if ((gstat >> b) & 1u) add(gs[b]);
+    if (n == 0) add("none");
+    return d;
+}
+
 /// The profile's simple rules (the step generator checks the rest when it is configured).
 [[nodiscard]] constexpr bool profile_plausible(const wsp::Profile& p) noexcept {
     return p.startHz > 0 && p.cruiseHz >= p.startHz && p.accel > 0 &&

@@ -43,7 +43,7 @@ public struct Profile
 {
 	public uint startHz;         // micro steps/s at the start and the end
 	public uint cruiseHz;        // micro steps/s after the ramp
-	public uint accel;           // micro steps/s^2 of the linear ramp (the sigmoid: the same distance)
+	public uint accel;           // micro steps/s^2 of the linear ramp (the sigmoid: the same time and distance)
 	public RampShape shape;
 }
 
@@ -182,6 +182,10 @@ public class StatusResponse
 	public bool homed;
 	public byte homingResult;    // 0 none, 1 done, 2 timeout, 3 error
 	public bool stallByDiag;     // the last homing stopped by the DIAG signal (else: SG_RESULT over UART)
+	public ushort homingSgMin;   // SG_RESULT over the last homing's stall detection: lowest,
+	public ushort homingSgMax;   // highest
+	public ushort homingSgStop;  // and the last value (at the stop); all 0: none read
+	public byte homingSgThrs;    // the SGTHRS of the last homing (stall: SG_RESULT <= 2 x homingSgThrs)
 	public bool hasDiag;         // the board has the DIAG wires (revisions 2, 3)
 	public bool enabled;         // the drivers are enabled
 	public uint drvStatus;       // DRV_STATUS (cs_actual, stst, stealth, ot, s2g, ola ...)

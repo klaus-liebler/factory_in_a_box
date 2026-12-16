@@ -47,6 +47,19 @@ describe("stepper test bench: the move profile (rto5s ProfileStepper)", () => {
 		expect(c.at(-1)!.t).toBeCloseTo(0.19 * 2 + 1202 / 4000, 1);
 	});
 
+	// The sigmoid runs over the linear ramp's time (as rto5s ProfileStepper): over the distance it
+	// crawled at the start rate - 400 full steps at 6.25 -> 250 VS/s, 112.5 VS/s^2 took 17.13 s.
+	it("the sigmoid takes about the time of the linear ramp", () => {
+		const l: MoveProfile = { startHz: 100, cruiseHz: 4000, accel: 1800, shape: "linear" };  // x 16 microsteps
+		const s: MoveProfile = { ...l, shape: "sigmoid" };
+		const tLin = moveCurve(l, 6400).at(-1)!.t, tSig = moveCurve(s, 6400).at(-1)!.t;
+		expect(tLin).toBeCloseTo(3.7, 0);
+		expect(tSig).toBeLessThan(1.3 * tLin);
+		let ramp = 0;
+		for (let k = 0; k < rampSteps(s); k++) ramp += 1 / rampRate(s, k);
+		expect(ramp).toBeCloseTo((4000 - 100) / 1800, 1);
+	});
+
 	it("refuses what the step timer cannot make", () => {
 		expect(profileProblem(lin)).toBeNull();
 		expect(profileProblem({ ...lin, startHz: 10 })).toMatch(/Startfrequenz zu niedrig/);

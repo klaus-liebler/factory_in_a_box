@@ -83,6 +83,7 @@ struct Axis {
     bool manual = false;         ///< the test bench controls the axis (the register target rests)
     bool homing = false;         ///< a homing runs
     bool homed = false;          ///< the position is referenced: the last homing found the end stop
+    std::uint8_t homing_sg_thrs = 0;  ///< SGTHRS of the last homing (the status reports it with the SG trace)
     Homed last_homing = Homed::none;
     std::atomic<bool> diag_stall{false};  ///< DIAG rose (EXTI), taken by tick_homing()
 
@@ -162,6 +163,7 @@ struct Axis {
                 // (axis_config.hpp)
                 write(dir, homing_dir_level);
                 homing = driver.present() && tmc.start_homing(homing_params(homing_config), now);
+                homing_sg_thrs = homing_config.sgThrs;
                 homed = false;
                 last_homing = Homed::none;
                 if (!homing) {
@@ -173,7 +175,14 @@ struct Axis {
             }
             return;
         }
-        switch (tmc.tick_homing(now, diag_stall.exchange(false))) {
+        const HomingResult result = tmc.tick_homing(now, diag_stall.exchange(false));
+        if (result != HomingResult::InProgress) {
+            const auto& sg = tmc.sg_trace();
+            RTOS_LOG_INFO("stepper %u: homing SG_RESULT min %u, max %u, at the stop %u (%lu reads; stall at <= %u)", number(),
+                          unsigned{sg.min}, unsigned{sg.max}, unsigned{sg.last}, static_cast<unsigned long>(sg.count),
+                          2u * homing_sg_thrs);
+        }
+        switch (result) {
             case HomingResult::InProgress: return;
             case HomingResult::Done:
                 last_homing = Homed::done;
@@ -197,6 +206,16 @@ struct Axis {
                 registers.set_holding(start_homing_reg, 3);
                 RTOS_LOG_WARN("stepper %u: homing failed (%s)", number(),
                               tmc.stall_by_signal() ? "DIAG rose from a driver error" : "TMC2209 UART");
+                if (tmc.stall_by_signal()) {
+                    const auto& c = tmc.diag_cause();
+                    if (c.drv_status && c.gstat) {
+                        RTOS_LOG_WARN("stepper %u: DRV_STATUS 0x%08lx, GSTAT 0x%02lx: %s", number(),
+                                      static_cast<unsigned long>(*c.drv_status), static_cast<unsigned long>(*c.gstat),
+                                      diag_flags(*c.drv_status, *c.gstat).text.data());
+                    } else {
+                        RTOS_LOG_WARN("stepper %u: DRV_STATUS/GSTAT not read (TMC2209 does not answer)", number());
+                    }
+                }
                 break;
         }
         end_homing();
@@ -403,6 +422,10 @@ void on_status(Responder& respond, auto& a, const wst::StatusRequest::Payload&) 
     p.homed = a.homed;
     p.homingResult = static_cast<std::uint8_t>(a.last_homing);
     p.stallByDiag = a.tmc.stall_by_signal();
+    p.homingSgMin = a.tmc.sg_trace().min;
+    p.homingSgMax = a.tmc.sg_trace().max;
+    p.homingSgStop = a.tmc.sg_trace().last;
+    p.homingSgThrs = a.homing_sg_thrs;
     p.hasDiag = hw::has_stepper_diag;
     p.enabled = drivers_enabled();
     p.drvStatus = drv.value_or(0);

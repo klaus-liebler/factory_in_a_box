@@ -378,6 +378,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 								${drv.shortToGround || drv.shortLowSide ? html`<span class="chip chip-bad">Kurzschluss</span>` : nothing}
 								${drv.openLoad ? html`<span class="chip chip-warn" title="auch bei schneller Fahrt oder im Stillstand möglich">offene Last?</span>` : nothing}
 								${s && s.homingResult ? html`<span class="chip ${s.homingResult === 1 ? "chip-ok" : "chip-bad"}">Referenz: ${["", "gefunden", "Timeout", "Fehler"][s.homingResult]}${s.homingResult === 1 ? (s.stallByDiag ? " (DIAG)" : " (UART)") : ""}</span>` : nothing}
+								${s && s.homingResult && (s.homingSgMax || s.homingSgStop) ? html`<span class="chip" title="SG_RESULT während der Blockade-Erkennung der letzten Referenzfahrt (alle 5 ms über UART gelesen): kleinster, größter und letzter Wert; Blockade bei SG_RESULT ≤ 2·SGTHRS">SG min ${s.homingSgMin} / max ${s.homingSgMax} / Stopp ${s.homingSgStop} (Schwelle ${2 * s.homingSgThrs})</span>` : nothing}
 							</span>` : nothing}
 					</div>
 					<div class="stepper-charts">
@@ -429,7 +430,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 				${this.num("Schritte", m.steps, (v) => set({ steps: Math.max(1, Math.round(v)) }), { min: 1, unit: "Vollschritte" })}
 				${this.num("Start", m.startFs, (v) => set({ startFs: v }), { min: 0, step: 0.1, unit: "VS/s", title: "Geschwindigkeit beim Anfahren und Anhalten" })}
 				${this.num("Ziel", m.cruiseFs, (v) => set({ cruiseFs: v }), { min: 0, unit: "VS/s" })}
-				${this.num("Beschleunigung", m.accelFs, (v) => set({ accelFs: v }), { min: 1, unit: "VS/s²", title: "der Rampe; das Sigmoid legt dieselbe Strecke zurück, beschleunigt aber in der Mitte stärker und an den Enden sanft" })}
+				${this.num("Beschleunigung", m.accelFs, (v) => set({ accelFs: v }), { min: 1, unit: "VS/s²", title: "der Rampe; das Sigmoid braucht dieselbe Zeit und Strecke, beschleunigt aber in der Mitte stärker (etwa 2,5-fach) und an den Enden sanft" })}
 				<label class="stepper-field"><span>Form</span>
 					<select @change=${(e: Event) => set({ shape: (e.target as HTMLSelectElement).value as Shape })}>
 						<option value="linear" ?selected=${m.shape === "linear"}>Rampe (konstante Beschleunigung)</option>

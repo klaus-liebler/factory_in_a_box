@@ -1,4 +1,11 @@
 \documentclass[]{article}
+% aale.sty definiert \@tabular im alten Stil; ab LaTeX 2025-11 bricht das jede
+% tabular-Umgebung. Die Hooks behalten die Kernel-Definition und setzen nur \tablefont.
+\makeatletter
+\AddToHook{package/array/after}{\let\aalefix@tabular\@tabular}
+\AddToHook{package/aale/after}{\let\@tabular\aalefix@tabular}
+\AddToHook{env/tabular/begin}{\tablefont}
+\makeatother
 \usepackage{aale}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -87,7 +94,7 @@ Die Ebenen unterscheiden sich dabei signifikant in der Automatisierbarkeit, der 
 
 "Hardwareabstraktion": rto5s abstrahiert die Hardware der unterstützten Prozessorfamilien (STM32H5, H7, G4, F1 und ESP32-S3) und deren Peripherie. Der Hardwarezugriff erfolgt nur über Concepts (statischer Polymorphismus ohne Laufzeitkosten), sodass derselbe Code auf den unterschiedlichen Mikrocontroller-Familien und für die Host-basierten Test sogar auf dem PC läuft. Die KOnfigurationsparameter jeder Peripherie sind Template-Argumente; die vom Compiler vorab berechnet und per \texttt{static\_assert} gegen die Grenzen des Referenzhandbuchs geprüft werden können. RAM wird so nicht verbraucht Auch die Belegung der Pin mit Funktionen wird zur Übersetzungszeit gegen die Pin-Datenbank des Herstellers geprüft.
 
-"Buildsystem & Codeerzeugung": Das Buildsystem von rto5s erzeugt Code aus diversen Basismodellen.
+"Buildsystem \& Codeerzeugung": Das Buildsystem von rto5s erzeugt Code aus diversen Basismodellen.
  Aus einem mit annotierten Klassen erstellten Informationsmodell der Anlage. So werden die OPC-UA-Variablen, die Modbus-Register, die EtherCAT-Objekte und die WebSocket-Nachrichten automatisch aus dem Modell abgeleitet. Die Steuerungslogik der IEC-61131-3-Laufzeit wird ebenfalls aus dem Modell generiert,
 
 Sigmoidförmigen Beschleunigungsrampen der Schrittmotoren berechnet der Compiler. Vorbedingungen sind C++26-Contracts~\cite{p2900}.

@@ -53,6 +53,7 @@ add_executable(fcu_host_tests
     comm_trace_test.cpp  # src/comm_trace.hpp, header only
     gpio_spi_test.cpp  # src/gpio_spi.hpp, header only
     stepper_config_test.cpp  # src/features/steppers/axis_config.hpp, header only
+    watchdog_test.cpp  # src/watchdog.hpp, header only
     sim/storage_sim.cpp
     ${FCU_DIR}/src/features/roarm/missions.cpp
     ${FCU_DIR}/src/features/iolink_sensor/model.cpp

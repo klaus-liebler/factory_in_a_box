@@ -23,6 +23,7 @@
 #include "rtos/time.hpp"
 #include "system.hpp"
 #include "task_monitor.hpp"
+#include "watchdog.hpp"
 
 fcu::Kernel kernel;
 RTOS_BOARD_BIND_KERNEL(kernel)
@@ -88,8 +89,16 @@ void io_main(void*) {
     fcu::io::setup(supply_up);
     fcu::net::start();
     RTOS_LOG_INFO("I/O cycle every %u ms", static_cast<unsigned>(fcu::io::cycle_ms));
+    if constexpr (fcu::hw::has_watchdog) {  // watchdog.hpp: kicked below while the threads run
+        fcu::hw::watchdog_freeze_in_debug();
+        fcu::hw::Watchdog::start();
+        RTOS_LOG_INFO("watchdog on (IWDG1, %lu ms)", static_cast<unsigned long>(fcu::hw::Watchdog::registers.earliest_ms()));
+    }
     rtos::Tick next = kernel.now();
     for (;;) {
+        if (fcu::watchdog::supervisor.may_kick(kernel.now())) {
+            fcu::hw::Watchdog::kick();
+        }
         fcu::io::cycle(kernel.now());
         fcu::plc::io_cycle_done();  // the inputs are fresh: one cycle of the IEC program
         next += fcu::io::cycle_ms;

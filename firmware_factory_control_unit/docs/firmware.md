@@ -19,6 +19,7 @@ Stepper steps come from TIM2/TIM3 compare outputs, their periods from DMA (STM32
 2. Supply gate: if the INA226 measures less than 18 V, the board waits for 20 V from a USB-C supply. Revision 2: a CH224K negotiates 20 V by itself (CFG1 open), the firmware only waits; revision 3 likewise with a CH224Q (20 V by the resistor on CFG1), whose status the firmware reads over I2C3 (rto5s `rtos/devices/ch224q.hpp`, address 0x22 or 0x23: probed): the handshaken protocol (BC, QC2, QC3, PD, EPR) into `PWR_PD_PROTOCOL`, the PD contract's current into `PWR_PD_CURRENT_MA`, the status into `PWR_PD_STATUS` (dashboard tile "Versorgung"); revision 1: USB Power Delivery sink on UCPD1 (rto5s `usb_pd`).
 3. Power consumers: pins (`src/hal/<revision>/pins.hpp`), I2C bus scans, sensors, steppers (TMC2209), servos, LEDs, CAN, ADC.
 4. Network thread, then the I/O cycle.
+5. Revision 3: the independent watchdog IWDG1 starts with the I/O cycle (5 s, frozen while a debugger halts the core; `src/watchdog.hpp`, host test `tests/host/watchdog_test.cpp`). The I/O thread kicks it every cycle, but only while the network thread checks in from its loop (at least every 10 s; before its first check-in - TLS and OPC UA setup - it is not supervised). A hung I/O thread (or an interrupt that starves every thread, as the endless I2C3 event interrupt of 16.12.2026) resets the board within about 5 s, a hung network thread within about 15 s; the start banner and the system page ("Letzter Reset") then show "independent watchdog". Revisions 1/2 (STM32H563) have no watchdog yet.
 
 ## Sources
 
@@ -26,7 +27,8 @@ Stepper steps come from TIM2/TIM3 compare outputs, their periods from DMA (STM32
 |---|---|
 | `src/hal/<revision>/` | the board revision's HAL (rev1: first boards, rev2: STM32H563 with CH224K, rev3: STM32H743): `mcu.h`, `pins.hpp` (named by signal, checked against ST's pin database at compile time), `peripherals.hpp`, `power_delivery.cpp`, `hal.cmake`; common building blocks in `src/hal_types.hpp` |
 | `src/hardware.hpp` | all peripheral and chip types with their compile-time configuration |
-| `src/boot.*` | reset cause, identity, banner, supply gate, USB-PD |
+| `src/boot.*` | reset cause (RCC_RSR; on the H743 PORRSTF before BORRSTF: a power-on is no brown-out), identity, banner, supply gate, USB-PD |
+| `src/watchdog.hpp` | the watchdog's supervision: the I/O thread kicks while the network thread checks in |
 | `src/io.*` | the I/O cycle: inputs, sensors (INA226, TOFSense-F2 Mini x3 on the ToF bus, HX711, CPU temperature: DTS on the H563, ADC3's sensor on the H743), outputs (valves, vacuum, PWM), WS2812, CAN, health bits, heartbeat; runs the function modules of `src/features/` and owns every EXTI interrupt |
 | `src/features/steppers/*` | stepper 1 (sorter) and 2 (elevator): TMC2209 settings over UART, steps by timer + DMA, sensorless homing (StallGuard, DIAG on revisions 2/3), register targets, the web UI's stepper test bench (`ws::stepper`) |
 | `src/ws2812.hpp` | the WS2812 frames: pattern register (whole channel) or pixel command register (one LED: index and RGB565 in one 32-bit write, applied in the register bank's write hook `io::holding_written`, so no write between two cycles is lost; answers "ready" 0xFFFFFFFF, the pattern register then reads 0xFFFF). Host test `tests/host/ws2812_test.cpp` |

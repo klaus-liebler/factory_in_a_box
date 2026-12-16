@@ -110,6 +110,12 @@ inline constexpr std::string_view pd_controller = "CH224Q";
 /// contract's current and the adapter's power data (hw::UsbPd, boot.cpp update_pd_registers).
 inline constexpr bool pd_status_over_i2c = true;
 
+// ---- watchdog (src/watchdog.hpp) -----------------------------------------------------------------
+/// IWDG1: reset after 5 s (5.0 .. 5.2 s, LSI bounds) without a kick; frozen while the debugger halts.
+inline constexpr bool has_watchdog = true;
+using Watchdog = chip::Iwdg<{.pclk1_hz = clocks.pclk1_hz(), .timeout_ms = 5'000}>;
+inline void watchdog_freeze_in_debug() noexcept { chip::freeze_iwdg_in_debug(); }
+
 // ---- what only this revision adds to the resource checks (hardware.hpp) ----------------------------
 inline constexpr std::array<std::uintptr_t, 0> revision_timers{};
 inline constexpr std::array revision_dma_channels{LcdDma::id};

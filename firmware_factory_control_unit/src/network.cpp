@@ -41,6 +41,7 @@
 #include "rtos/usb/descriptors.hpp"
 #include "rtos/usb/device.hpp"
 #include "task_monitor.hpp"
+#include "watchdog.hpp"
 #include "web.hpp"
 
 namespace fcu::net {
@@ -474,6 +475,7 @@ void net_main(void*) {
     RTOS_LOG_INFO("net: https://%s.local/, opc.tcp://%s.local:4840, modbus tcp 502", DEVICE_HOSTNAME, DEVICE_HOSTNAME);
     RTOS_LOG_INFO("net: bacnet/ip udp 47808, device %lu", static_cast<unsigned long>(DEVICE_BACNET_INSTANCE));
     for (;;) {
+        watchdog::supervisor.net_alive(kernel.now());
         const std::uint32_t wake = runtime.run_once(kernel.now());
         (void)kernel.notify_wait(slot_wake, runtime.sleep_ms(wake, kernel.now()));
     }

@@ -56,6 +56,7 @@ void read_reset_cause() noexcept {
                     : (rsr & rsr_wwdgrstf) != 0 ? ResetCause::WindowWatchdog
                     : (rsr & rsr_sftrstf) != 0  ? ResetCause::Software
                     : (rsr & rsr_lpwrrstf) != 0 ? ResetCause::LowPower
+                    : (rsr & rsr_porrstf) != 0  ? ResetCause::PinOrPowerOn  // before BORRSTF (mcu.h)
                     : (rsr & rsr_borrstf) != 0  ? ResetCause::BrownOut
                     : (rsr & rsr_pinrstf) != 0  ? ResetCause::PinOrPowerOn
                                                 : ResetCause::Unknown;

@@ -115,7 +115,12 @@ inline constexpr bool ethercat_err_led = true;
 inline constexpr Pin i2c1_scl{GpioPort::B, 8}, i2c1_sda{GpioPort::B, 9};             ///< I2C1 (the AI camera later)
 inline constexpr Pin i2c_supply_scl{GpioPort::A, 8}, i2c_supply_sda{GpioPort::C, 9}; ///< I2C3: INA226
 
-/// Pins needed before the supply is up: the supply bus (INA226), PGOOD.
+/// Pins needed before the supply is up: the supply bus (INA226), PGOOD. Checked against the schematic
+/// (16.12.2026): I2C3 has 5k1 pull-ups to 3V3 (R2 SDA, R3 SCL), ALERT (INA226 U8, open drain) and PGOOD
+/// (U14, open drain) none - the internal pull-ups hold them. The other inputs: light barriers 10k (R116,
+/// R118), CAT_IRQ 10k (R82), STEPPER_RX 10k (R55), ROBOT_RX 10k (R57) to 3V3, plus the internal pull-up;
+/// ToF/RGB IRQs, MALIBOTTI_RX and HX711 DOUT only the internal one; DIAG, GPIO 1/2 and CAN RX driven
+/// push-pull.
 inline constexpr auto supply_pins = std::array{
     gpio::alternate(i2c_supply_scl, S::I2C3_SCL, gpio::Speed::Low, gpio::Pull::None, /*open_drain*/ true),
     gpio::alternate(i2c_supply_sda, S::I2C3_SDA, gpio::Speed::Low, gpio::Pull::None, true),

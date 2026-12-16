@@ -26,6 +26,8 @@ using RCC_RSR = chip::PReg<0x0402'0C00 + 0xF4>;
 inline constexpr std::uint32_t rsr_rmvf = 1u << 23, rsr_pinrstf = 1u << 26, rsr_borrstf = 1u << 27,
                                rsr_sftrstf = 1u << 28, rsr_iwdgrstf = 1u << 29, rsr_wwdgrstf = 1u << 30,
                                rsr_lpwrrstf = 1u << 31;
+/// No power-on flag of its own on the H5: BORRSTF stands for power-on and brown-out.
+inline constexpr std::uint32_t rsr_porrstf = 0;
 /// The 96-bit unique ID (RM0481 UID_BASE).
 inline constexpr std::uintptr_t uid_base = 0x08FF'F800;
 

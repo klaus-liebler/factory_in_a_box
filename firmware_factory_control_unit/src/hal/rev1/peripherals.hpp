@@ -76,6 +76,14 @@ inline constexpr bool test_rig = false;
 inline constexpr bool has_tof_bus = true;
 /// No display on this revision (revision 3: the ST7789 on J15, src/features/display).
 inline constexpr bool has_display = false;
+
+// ---- watchdog: none yet on the STM32H563 (no IWDG binding in rto5s) --------------------------
+inline constexpr bool has_watchdog = false;
+struct Watchdog {
+    static void start() noexcept {}
+    static void kick() noexcept {}
+};
+inline void watchdog_freeze_in_debug() noexcept {}
 /// HX711 on the SPI2 block (false: clocked in software, gpio_spi.hpp).
 inline constexpr bool hx711_on_spi_block = true;
 

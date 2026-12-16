@@ -42,7 +42,7 @@ TEST(StepperConfig, DefaultsPerAxis) {
     EXPECT_EQ(default_configs[0].settings.irun, 12);
     EXPECT_EQ(default_configs[0].homing.speed, 200);
     EXPECT_EQ(homing_params(default_configs[0].homing).speed, -200);
-    EXPECT_EQ(default_configs[0].homing.sgThrs, 100);
+    EXPECT_EQ(default_configs[0].homing.sgThrs, 120);
     EXPECT_EQ(default_configs[0].homing.timeoutMs, 20'000);
     // 450 mm on a GT2 belt: 200 full steps/s = 1 rev/s = 32 mm/s even with a 16-tooth pulley
     const double belt_s = 450.0 / 32.0 + 0.8 + 0.3;
@@ -265,4 +265,20 @@ TEST(StepperConfig, DriverCheckBeforeTheHomingFindsAResetDriver) {
     EXPECT_NE(driver_check_problem(expected_gconf(false), 0x1000'0053u, s), nullptr);
     EXPECT_NE(driver_check_problem(expected_gconf(true), chop16, s), nullptr);  // SpreadCycle not asked for
     EXPECT_NE(driver_check_problem(std::nullopt, chop16, s), nullptr);
+}
+
+// A missed end stop rattles at most for the stroke plus the back-off at the homing speed (+20 %), not
+// for the full timeout: stepper 1 rattled 20 s at the end stop (SGTHRS 100, SG_RESULT 206).
+TEST(StepperConfig, HomingTimeoutIsCappedByTheStroke) {
+    EXPECT_EQ(homing_stroke_timeout_ms(200, 2250), 14'460u);   // (11250 + 800) x 1.2
+    EXPECT_EQ(homing_stroke_timeout_ms(-400, 1660), 5'940u);   // (4150 + 800) x 1.2
+    EXPECT_EQ(homing_stroke_timeout_ms(200, 0), 0u);           // no stroke: no cap
+    EXPECT_EQ(homing_stroke_timeout_ms(2000, 10), 966u);    // (5 + 800) x 1.2
+    EXPECT_EQ(homing_params(default_configs[0].homing, default_limits[0].strokeFs).timeout_ms, 14'460u);
+    EXPECT_EQ(homing_params(default_configs[1].homing, default_limits[1].strokeFs).timeout_ms, 5'940u);
+    EXPECT_EQ(homing_params(default_configs[0].homing).timeout_ms, 20'000u);  // a measurement: its own
+    // a shorter timeout of its own stays
+    EXPECT_EQ(homing_params({.speed = 200, .sgThrs = 120, .timeoutMs = 5'000}, 2250).timeout_ms, 5'000u);
+    // at the start stepper 2 homes first, stepper 1 after it
+    EXPECT_EQ(boot_homing_first, 1u);
 }

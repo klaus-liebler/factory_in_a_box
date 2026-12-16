@@ -50,7 +50,7 @@ inline constexpr std::array<AxisConfig, axis_count> default_configs{{
                   .seup = 0, .sedn = 0, .seimin = false},
      // 100 -> 1000 micro steps/s, sigmoid (about 0.5 s)
      .profile = {.startHz = 100, .cruiseHz = 1000, .accel = 1800, .shape = wsp::RampShape::Sigmoid},
-     .homing = {.speed = 200, .sgThrs = 100, .timeoutMs = 20'000}},
+     .homing = {.speed = 200, .sgThrs = 120, .timeoutMs = 20'000}},  // 100: SG_RESULT 206 at the stop, missed (2026-12-16)
     {.settings = {.irun = 7, .ihold = 3, .iholdDelay = 6, .tpowerdown = 20, .spreadCycle = false, .tpwmThrs = 0, .pwmAutoscale = true,
                   .pwmAutograd = true, .microsteps = 16, .sgThrs = 40, .tcoolThrs = 0, .coolStep = false, .semin = 5, .semax = 2,
                   .seup = 0, .sedn = 0, .seimin = false},
@@ -99,9 +99,30 @@ inline constexpr bool homing_dir_level = false;
 
 /// What a homing of the axis hands to the driver - the same for the homing at the start, one from the
 /// web page and one by Modbus: the homing's own SGTHRS, speed and timeout (not the TMC settings' SGTHRS).
-[[nodiscard]] constexpr rtos::devices::Tmc2209Homing homing_params(const wsp::Homing& h) noexcept {
-    return {.speed = homing_vactual_speed(h.speed), .stall_threshold = h.sgThrs, .timeout_ms = h.timeoutMs};
+/// The longest a homing may look for the end stop (the driver's timeout counts from the start of the
+/// stall detection): the whole stroke plus the back-off at the homing speed, +20 %. An end stop the
+/// stall detection misses then rattles for at most this long, not for the full timeout (stepper 1
+/// rattled for 20 s, 2026-12-16). 0: no stroke known, no cap.
+inline constexpr std::uint32_t homing_back_off_ms = rtos::devices::Tmc2209Homing{}.back_off_ms;
+[[nodiscard]] constexpr std::uint32_t homing_stroke_timeout_ms(std::int32_t speed, std::uint16_t stroke_fs) noexcept {
+    const std::uint32_t v = static_cast<std::uint32_t>(speed < 0 ? -speed : speed);
+    if (v == 0 || stroke_fs == 0) return 0;
+    const std::uint32_t ms = std::uint32_t{stroke_fs} * 1000u / v + homing_back_off_ms;
+    return std::max<std::uint32_t>(min_homing_timeout_ms, ms + ms / 5);
 }
+
+/// `stroke_fs`: the axis' stroke (full steps) caps the timeout (homing_stroke_timeout_ms); 0 (a
+/// measurement, which runs until its timeout on purpose): the homing's own timeout only.
+[[nodiscard]] constexpr rtos::devices::Tmc2209Homing homing_params(const wsp::Homing& h, std::uint16_t stroke_fs = 0) noexcept {
+    const std::uint32_t cap = homing_stroke_timeout_ms(h.speed, stroke_fs);
+    return {.speed = homing_vactual_speed(h.speed), .stall_threshold = h.sgThrs,
+            .timeout_ms = cap != 0 ? std::min<std::uint32_t>(h.timeoutMs, cap) : std::uint32_t{h.timeoutMs}};
+}
+
+/// At the start the axes home one after the other: stepper 2 first, stepper 1 when it is done. When
+/// both homed at once, DIAG stopped them on the way (stepper 1 at SG_RESULT 78, stepper 2 at 304 -
+/// no stall) while each homed cleanly alone (2026-12-16). Index of the axis that homes first.
+inline constexpr std::size_t boot_homing_first = 1;
 
 // ---- before every homing: the driver's registers again ------------------------------------------------
 // The boot homing of stepper 1 stopped early while one started from the web page worked (2026-12-16):

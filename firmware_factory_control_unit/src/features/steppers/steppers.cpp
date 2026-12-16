@@ -95,6 +95,7 @@ struct Axis {
     Homed last_homing = Homed::none;
     std::atomic<bool> diag_stall{false};  ///< DIAG rose (EXTI), taken by tick_homing()
     bool measure_next = false;   ///< the next homing started is a measurement (the web page)
+    bool boot_homing_waits = false;  ///< its boot homing starts when the other axis' is done (cycle())
     bool measuring = false;      ///< the homing running (or the last one) is a measurement
     bool stall_stopped = false;  ///< the last move ended by a stall on DIAG
     std::uint32_t move_start = 0;
@@ -229,7 +230,7 @@ struct Axis {
                 // (axis_config.hpp)
                 write(dir, homing_dir_level);
                 measuring = std::exchange(measure_next, false);
-                rtos::devices::Tmc2209Homing params = homing_params(homing_config);
+                rtos::devices::Tmc2209Homing params = homing_params(homing_config, measuring ? 0 : limits.strokeFs);
                 params.stop_on_stall = !measuring;
                 const char* why = driver.present() ? refresh_driver() : "TMC2209 not addressed";
                 homing = why == nullptr && tmc.start_homing(params, now);
@@ -393,6 +394,20 @@ bool drivers_enabled() noexcept {
     bool any = rm::stepper_enable(registers) != 0;
     for_each_axis([&](const auto& a) { any = any || a.homing || a.manual; });
     return any;
+}
+
+/// The boot homing that waits (setup()) starts once the first axis' homing is over (done, failed or
+/// never started: its StartHoming is no longer 1 and it does not home).
+void start_waiting_boot_homing() noexcept {
+    for_each_axis([](auto& a) {
+        if (!a.boot_homing_waits) return;
+        const bool other_busy = with_axis(1 - a.index, [](const auto& o) {
+            return o.homing || registers.holding(o.start_homing_reg) == 1;
+        });
+        if (other_busy) return;
+        a.boot_homing_waits = false;
+        registers.set_holding(a.start_homing_reg, 1);
+    });
 }
 
 void tick_homings(std::uint32_t now) noexcept {
@@ -649,7 +664,9 @@ void setup(bool supply_up) noexcept {
                           a.number());
         } else {
             (void)a.apply_settings(a.settings);
-            if (supply_up) registers.set_holding(a.start_homing_reg, 1);
+            // one after the other (axis_config.hpp, boot_homing_first): the other one waits (cycle())
+            if (supply_up && a.index == boot_homing_first) registers.set_holding(a.start_homing_reg, 1);
+            else if (supply_up) a.boot_homing_waits = true;
         }
         a.stepper.init();
         if (const char* e = a.configure_profile(a.profile)) {  // a saved profile the step generator refuses
@@ -676,6 +693,7 @@ void cycle(std::uint32_t now) noexcept {
             RTOS_LOG_INFO("stepper %u: manual control ended (the PLC program is the control source)", a.number());
         });
     }
+    start_waiting_boot_homing();
     tick_homings(now);
     const bool enabled = drivers_enabled();
     write(pins::stepper_enable, !enabled);  // active low

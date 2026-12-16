@@ -157,9 +157,11 @@ struct Axis {
         if (!homing) {
             if (registers.holding(start_homing_reg) == 1 && !stepper.moving()) {
                 diag_stall = false;
-                const dev::Tmc2209Homing h{.speed = homing_config.speed, .stall_threshold = homing_config.sgThrs,
-                                           .timeout_ms = homing_config.timeoutMs};
-                homing = driver.present() && tmc.start_homing(h, now);
+                // the boot, the web page and Modbus all start here, with the axis' homing_config (loaded
+                // from the settings store by setup()); DIR at the level the sign was measured with
+                // (axis_config.hpp)
+                write(dir, homing_dir_level);
+                homing = driver.present() && tmc.start_homing(homing_params(homing_config), now);
                 homed = false;
                 last_homing = Homed::none;
                 if (!homing) {
@@ -197,7 +199,14 @@ struct Axis {
                               tmc.stall_by_signal() ? "DIAG rose from a driver error" : "TMC2209 UART");
                 break;
         }
-        apply_cool();  // the homing switched CoolStep off
+        end_homing();
+    }
+
+    /// The settings the homing changed back: CoolStep, TCOOLTHRS and the operating SGTHRS (the homing
+    /// wrote its own).
+    void end_homing() noexcept {
+        apply_cool();
+        (void)tmc.write(tm::sgthrs, settings.sgThrs);
         homing = false;
     }
 
@@ -205,10 +214,9 @@ struct Axis {
         stepper.stop();
         if (!homing) return;
         tmc.abort_homing();
-        homing = false;
         last_homing = Homed::error;
         registers.set_holding(start_homing_reg, 3);
-        apply_cool();
+        end_homing();
         RTOS_LOG_WARN("stepper %u: homing aborted (%s)", number(), by);
     }
 

@@ -770,7 +770,8 @@ try:
 
     def stp_settings(axis, write, profile, microsteps=16):
         settings = struct.pack("<BBBBBIBBHBIBBBBBB", 12, 4, 6, 20, 0, 0, 1, 1, microsteps, 100, 0, 0, 5, 2, 0, 0, 0)
-        r = ws.call(STP, 1, struct.pack("<BB", axis, 1 if write else 0) + settings + struct.pack("<IIIB", *profile), 2)
+        homing = struct.pack("<hBH", 200, 100, 20000)  # stepper 1's defaults (axis_config.hpp)
+        r = ws.call(STP, 1, struct.pack("<BB", axis, 1 if write else 0) + settings + struct.pack("<IIIB", *profile) + homing, 2)
         ok, msg = ok_message(r)
         return ok, msg
 
@@ -827,13 +828,26 @@ try:
     else:
         ok = ws.call(STP, 7, struct.pack("<B", 0), 8)[0] == 1
         check("steppers: stop answers", ok)
-    ok, msg = stp(9, struct.pack("<BhBH", 0, -200, 100, 2000), 10)
-    check("steppers: homing started", ok, msg)
-    r = until(lambda: (lambda s: s["result"] if not s["homing"] else None)(stp_status(0)), 20)
-    if TMC:
-        check("steppers: homing with the TMC2209 model reaches the end stop (result Done), homed", r == 1 and stp_status(0)["homed"], str(r))
-    else:
-        check("steppers: homing without a TMC2209 fails (result 3: error), not homed", r == 3 and not stp_status(0)["homed"], str(r))
+    # Homing in the direction of positive steps (the sign as in a manual move), 2 s timeout: the axis stands
+    # near the positive end stop (stepper 1 homes there, the moves above went that way), the negative one
+    # is ~9 s away - a homing the wrong way times out. Twice: after a move of positive steps (DIR high)
+    # and after one of negative steps (DIR low). Regression: VACTUAL's sign is opposite to the STEP/DIR
+    # direction on the board (the model as measured), and DIR was left as the last move set it - only the
+    # negated VACTUAL together with DIR low for every homing passes both.
+    for after_steps in (None, -1600):
+        if after_steps is not None:
+            ok, msg = stp(5, struct.pack("<Bi", 0, after_steps), 6)
+            until(lambda: not stp_status(0)["moving"], 20)
+        ok, msg = stp(9, struct.pack("<BhBH", 0, 200, 100, 2000), 10)
+        dir_was = "high" if after_steps is None else "low"
+        check(f"steppers: homing started (DIR {dir_was} before)", ok, msg)
+        r = until(lambda: (lambda s: s["result"] if not s["homing"] else None)(stp_status(0)), 20)
+        if TMC:
+            check(f"steppers: homing with the TMC2209 model reaches the end stop in the sign's direction (DIR {dir_was} before): Done, homed",
+                  r == 1 and stp_status(0)["homed"], str(r))
+        else:
+            check("steppers: homing without a TMC2209 fails (result 3: error), not homed", r == 3 and not stp_status(0)["homed"], str(r))
+            break
     pos = stp_status(0)["position"]
     ok, msg = stp(3, struct.pack("<BB", 0, 0), 4)
     check("steppers: manual control off; the register target is the position (no jump)",

@@ -453,7 +453,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			<p class="muted">Der Motor fährt mit dem internen Schrittgenerator (VACTUAL) gegen den Anschlag, bis StallGuard eine Blockade meldet: SG_RESULT ≤ 2·SGTHRS.
 				${s?.hasDiag === false ? "Diese Platine hat keine DIAG-Leitung: die Blockade wird alle 5 ms über UART abgefragt." : "DIAG meldet die Blockade sofort, UART-Abfrage alle 5 ms als Rückfall."}</p>
 			<div class="stepper-form">
-				${this.num("Geschwindigkeit", h.speed, (v) => set({ speed: Math.round(v) }), { unit: "VS/s", title: `Vorzeichen = Richtung zum Anschlag; DIAG meldet erst ab etwa ${Math.ceil(DIAG_MIN_SPEED)} VS/s` })}
+				${this.num("Geschwindigkeit", h.speed, (v) => set({ speed: Math.round(v) }), { unit: "VS/s", title: `Vorzeichen = Richtung zum Anschlag wie bei den Fahrt-Knöpfen (negativ = wie „zurück“); DIAG meldet erst ab etwa ${Math.ceil(DIAG_MIN_SPEED)} VS/s` })}
 				${this.num("SGTHRS", h.sgThrs, (v) => set({ sgThrs: Math.max(0, Math.min(255, Math.round(v))) }), { min: 0, max: 255, title: "höher = empfindlicher" })}
 				${this.num("Timeout", h.timeoutMs, (v) => set({ timeoutMs: Math.max(500, Math.min(65535, Math.round(v))) }), { min: 500, max: 65535, step: 500, unit: "ms", title: "länger als Hub / Geschwindigkeit + 1,1 s, mit Reserve" })}
 			</div>
@@ -531,7 +531,13 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 				300 ms StallGuard is ignored (the motor accelerates). A stall is detected when <b>SG_RESULT ≤ 2 · SGTHRS</b>, either by the
 				DIAG line (interrupt, revisions 2/3) or by polling SG_RESULT over UART every 5 ms. During the homing TCOOLTHRS is 450, so DIAG
 				only reports a stall above about ${Math.ceil(DIAG_MIN_SPEED)} full steps/s; below that only the UART poll stops the motor.
-				The homing uses its own SGTHRS, speed and timeout, kept per axis.</p>
+				The homing uses its own SGTHRS, speed and timeout, kept per axis; the homing after every start uses the saved values of
+				the axis, exactly like a homing started on this page.</p>
+			<p><b>Direction.</b> The sign of the homing speed is the direction of the manual move buttons: negative = the way
+				“zurück” (negative steps) goes, positive = “vorwärts”. The homing first backs off the other way, then drives in the
+				direction of the sign into the end stop. After the homing that end stop is position 0, so the positions of the axis grow
+				away from it (negative speed: positive positions). Example lead screw: “vorwärts” moves the slide towards the motor;
+				speed −250 homes at the end away from the motor.</p>
 			<p><b>Current.</b> RMS run current = (IRUN + 1) / 32 · 1.92 A (Rsense 100 mΩ). Examples: IRUN 6 = 0.42 A, 7 = 0.48 A,
 				9 = 0.60 A, 12 = 0.78 A, 20 = 1.26 A.</p>
 			<p><b>What SG_RESULT depends on.</b> SG_RESULT measures the back-EMF the motor still produces against the load: high in free

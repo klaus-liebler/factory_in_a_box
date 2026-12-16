@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "rtos/devices/tmc2209.hpp"
 #include "rtos/storage/nvs.hpp"
 #include "ws_protocol.hh"
 
@@ -27,20 +28,27 @@ struct AxisConfig {
 
 inline constexpr std::size_t axis_count = 2;
 
+/// The homing speed's sign is the direction as in a manual move: negative = the way a move of negative
+/// steps goes (homing_vactual_speed()).
+///
 /// Stepper 1 (sorter, NEMA17 on a GT2 belt drive, 450 mm stroke): the values it homes with; 200 full
 /// steps/s = 1 rev/s = 40 mm/s with a 20-tooth pulley (32 mm/s with 16 teeth): 450 mm in 11 to 14 s,
-/// plus back-off and margin = 20 s. Stepper 2 (slide of 100 mm, lead
+/// plus back-off and margin = 20 s. Its speed is +200: the firmware before the sign fix wrote -200
+/// straight into VACTUAL, which on the board goes the way of positive steps - the axis keeps the end
+/// stop it always homed against. Stepper 2 (slide of 100 mm, lead
 /// screw with 12 mm lead = two-start, 6 mm pitch, NEMA11 28HB30-401A, 0.6 A rated): IRUN 7 = 8/32 x
 /// 1.92 A = 0.48 A (about 80 % of the rated current; 12 would be 0.78 A), SGTHRS 40 as the start value
 /// to tune (a small motor gives a small SG_RESULT), 250 full steps/s = 15 mm/s: 100 mm in about 7 s,
-/// plus back-off (800 ms, about 12 mm) and a generous margin = 20 s.
+/// plus back-off (800 ms, about 12 mm) and a generous margin = 20 s. Its speed is -250: backwards,
+/// away from the motor (forwards = the slide towards the motor); the reference point is the end away
+/// from the motor, positions grow towards the motor.
 inline constexpr std::array<AxisConfig, axis_count> default_configs{{
     {.settings = {.irun = 12, .ihold = 4, .iholdDelay = 6, .tpowerdown = 20, .spreadCycle = false, .tpwmThrs = 0, .pwmAutoscale = true,
                   .pwmAutograd = true, .microsteps = 16, .sgThrs = 100, .tcoolThrs = 0, .coolStep = false, .semin = 5, .semax = 2,
                   .seup = 0, .sedn = 0, .seimin = false},
      // 100 -> 1000 micro steps/s, sigmoid (about 0.5 s)
      .profile = {.startHz = 100, .cruiseHz = 1000, .accel = 1800, .shape = wsp::RampShape::Sigmoid},
-     .homing = {.speed = -200, .sgThrs = 100, .timeoutMs = 20'000}},
+     .homing = {.speed = 200, .sgThrs = 100, .timeoutMs = 20'000}},
     {.settings = {.irun = 7, .ihold = 3, .iholdDelay = 6, .tpowerdown = 20, .spreadCycle = false, .tpwmThrs = 0, .pwmAutoscale = true,
                   .pwmAutograd = true, .microsteps = 16, .sgThrs = 40, .tcoolThrs = 0, .coolStep = false, .semin = 5, .semax = 2,
                   .seup = 0, .sedn = 0, .seimin = false},
@@ -71,6 +79,28 @@ inline constexpr unsigned min_homing_timeout_ms = 500;
     return nullptr;
 }
 
+// ---- the homing's direction -----------------------------------------------------------------------
+// Measured on the board (FCU revision 3, stepper 2, DIR low as after the reset): VACTUAL -200 drove the
+// way a manual move of positive steps (DIR high) goes. So VACTUAL's sign is opposite to the STEP/DIR
+// direction of moves. Whether the DIR pin also changes VACTUAL's direction (an XOR with the pin) is
+// not settled (the datasheet speaks of VACTUAL's sign only) and not measured: the homing therefore
+// always runs with DIR at the level of the measurement.
+// The firmware before this fix left DIR as the last move set it - after a move of positive steps the
+// homing could have gone the other way.
+
+/// The DIR pin's level during a homing (the level the sign mapping was measured with).
+inline constexpr bool homing_dir_level = false;
+
+/// The VACTUAL speed (full steps/s, the driver's Tmc2209Homing::speed: towards the end stop, the
+/// back-off the other way) for the axis' homing speed in the sense of manual moves.
+[[nodiscard]] constexpr std::int32_t homing_vactual_speed(std::int32_t speed) noexcept { return -speed; }
+
+/// What a homing of the axis hands to the driver - the same for the homing at the start, one from the
+/// web page and one by Modbus: the homing's own SGTHRS, speed and timeout (not the TMC settings' SGTHRS).
+[[nodiscard]] constexpr rtos::devices::Tmc2209Homing homing_params(const wsp::Homing& h) noexcept {
+    return {.speed = homing_vactual_speed(h.speed), .stall_threshold = h.sgThrs, .timeout_ms = h.timeoutMs};
+}
+
 /// The profile's simple rules (the step generator checks the rest when it is configured).
 [[nodiscard]] constexpr bool profile_plausible(const wsp::Profile& p) noexcept {
     return p.startHz > 0 && p.cruiseHz >= p.startHz && p.accel > 0 &&
@@ -78,7 +108,9 @@ inline constexpr unsigned min_homing_timeout_ms = 500;
 }
 
 // ---- the record in the settings store -------------------------------------------------------------
-inline constexpr std::uint8_t record_format = 1;  ///< raise when the meaning of a field changes
+/// Raise when the meaning of a field changes. 2: the homing speed's sign is the direction of manual
+/// moves (1: the raw VACTUAL sign) - records of format 1 are ignored, the axis runs on its defaults.
+inline constexpr std::uint8_t record_format = 2;
 inline constexpr std::size_t record_bytes = 1 + wsp::TmcSettings_SIZE + wsp::Profile_SIZE + wsp::Homing_SIZE;
 using Record = std::array<std::uint8_t, record_bytes>;
 

@@ -51,7 +51,7 @@ public struct Profile
 [BinaryType]
 public struct Homing
 {
-	public short speed;          // full steps/s towards the end stop (sign: direction)
+	public short speed;          // full steps/s towards the end stop (sign: direction as a manual move, negative = as negative steps)
 	public byte sgThrs;          // SGTHRS while homing: stall when SG_RESULT <= 2 x sgThrs
 	public ushort timeoutMs;     // no stall within this time: timeout
 }
@@ -152,7 +152,7 @@ public class StopResponse
 public class HomeRequest
 {
 	public byte axis;
-	public short speed;          // full steps/s towards the end stop (sign: direction)
+	public short speed;          // full steps/s towards the end stop (sign: direction as a manual move, negative = as negative steps)
 	public byte sgThrs;
 	public ushort timeoutMs;
 }

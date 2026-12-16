@@ -37,9 +37,10 @@ TEST(StepperConfig, DefaultsPerAxis) {
         EXPECT_EQ(homing_problem(c.homing), nullptr);
         EXPECT_TRUE(profile_plausible(c.profile));
     }
-    // stepper 1 (NEMA17, belt): as it always homed
+    // stepper 1 (NEMA17, belt): towards the end stop it always homed against (VACTUAL -200, as before)
     EXPECT_EQ(default_configs[0].settings.irun, 12);
-    EXPECT_EQ(default_configs[0].homing.speed, -200);
+    EXPECT_EQ(default_configs[0].homing.speed, 200);
+    EXPECT_EQ(homing_params(default_configs[0].homing).speed, -200);
     EXPECT_EQ(default_configs[0].homing.sgThrs, 100);
     EXPECT_EQ(default_configs[0].homing.timeoutMs, 20'000);
     // 450 mm on a GT2 belt: 200 full steps/s = 1 rev/s = 32 mm/s even with a 16-tooth pulley
@@ -48,7 +49,7 @@ TEST(StepperConfig, DefaultsPerAxis) {
     // stepper 2 (NEMA11 0.6 A, 100 mm at 12 mm/rev: two-start screw, 6 mm pitch): (7+1)/32 x 1.92 A = 0.48 A
     EXPECT_EQ(default_configs[1].settings.irun, 7);
     EXPECT_EQ(default_configs[1].settings.ihold, 3);
-    EXPECT_EQ(default_configs[1].homing.speed, -250);
+    EXPECT_EQ(default_configs[1].homing.speed, -250);  // backwards: away from the motor
     EXPECT_EQ(default_configs[1].homing.sgThrs, 40);
     EXPECT_EQ(default_configs[1].homing.timeoutMs, 20'000);
     // the stroke at the homing speed (200 full steps per revolution) fits into the timeout with margin
@@ -92,6 +93,59 @@ TEST(StepperConfig, InvalidRecordGivesTheDefaults) {
         r = encode(c);
     }));
     EXPECT_FALSE(refused([](Record&) {}));
+}
+
+// The homing speed's sign means the direction of manual moves (negative: the way negative steps go).
+// On the board VACTUAL's sign is the opposite of the STEP/DIR direction (with DIR low, as the homing
+// sets it): the driver gets the negated speed - towards the end stop, and the back-off the other way.
+TEST(StepperConfig, HomingSpeedSignIsTheDirectionOfManualMoves) {
+    EXPECT_FALSE(homing_dir_level);
+    EXPECT_EQ(homing_vactual_speed(-250), 250);
+    EXPECT_EQ(homing_vactual_speed(200), -200);
+    const auto p = homing_params({.speed = -250, .sgThrs = 40, .timeoutMs = 20'000});
+    EXPECT_EQ(p.speed, 250);
+    EXPECT_EQ(p.stall_threshold, 40);
+    EXPECT_EQ(p.timeout_ms, 20'000u);
+}
+
+// The homing at the start runs with what the web page saved for the axis: setup() loads the record,
+// applies its TMC settings, and tick_homing() hands homing_params(homing) to the driver - the homing's
+// own SGTHRS, speed and timeout, not the TMC settings' SGTHRS; the same path as a homing from the page.
+TEST(StepperConfig, BootHomingUsesTheStoredValues) {
+    Flash flash;
+    AxisConfig saved = default_configs[1];
+    saved.settings.irun = 5;
+    saved.settings.ihold = 2;
+    saved.settings.microsteps = 32;
+    saved.settings.spreadCycle = true;
+    saved.settings.sgThrs = 11;  // operating SGTHRS: not the homing's
+    saved.homing = {.speed = 180, .sgThrs = 33, .timeoutMs = 15'000};
+    {
+        Nvs nvs{flash};
+        nvs.mount();
+        ASSERT_EQ(nvs.set(config_keys[1], encode(saved)), rtos::storage::NvsStatus::Ok);
+    }
+    Nvs nvs{flash};  // the restart
+    nvs.mount();
+    const Loaded l = load(1, nvs.get(config_keys[1]));
+    ASSERT_TRUE(l.stored);
+    EXPECT_TRUE(same(l.config, saved));
+    EXPECT_EQ(l.config.settings.irun, 5);
+    EXPECT_EQ(l.config.settings.microsteps, 32);
+    const auto p = homing_params(l.config.homing);
+    EXPECT_EQ(p.speed, -180);
+    EXPECT_EQ(p.stall_threshold, 33);
+    EXPECT_EQ(p.timeout_ms, 15'000u);
+}
+
+// A record from before the sign fix (format 1: the speed was the raw VACTUAL sign) is not taken: the
+// axis runs on its firmware defaults instead of homing the other way.
+TEST(StepperConfig, RecordOfTheOldSignMeaningIsIgnored) {
+    Record r = encode(tuned());
+    r[0] = 1;
+    const Loaded l = load(1, r);
+    EXPECT_FALSE(l.stored);
+    EXPECT_TRUE(same(l.config, default_configs[1]));
 }
 
 TEST(StepperConfig, SaveAndResetPerAxis) {

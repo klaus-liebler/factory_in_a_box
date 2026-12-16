@@ -151,7 +151,7 @@ export function homingTimeoutMs(strokeMm: number, mmPerRev: number, speedFs: num
 }
 
 export interface HomingParams {
-	speed: number;  // full steps/s, sign: direction
+	speed: number;  // full steps/s, sign: direction as a manual move (negative: as negative steps)
 	sgThrs: number;
 	timeoutMs: number;
 }

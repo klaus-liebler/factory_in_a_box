@@ -13,6 +13,7 @@
 #include "rtos/devices/tmc2209.hpp"
 #include "settings_store.hpp"
 #include "steppers/axis_config.hpp"
+#include "steppers/sg_record.hpp"
 #include "system.hpp"
 #include "web.hpp"
 
@@ -45,20 +46,24 @@ enum class Pending : std::uint8_t { none, save, erase };
 struct Staged {
     Pending action = Pending::none;
     Record record{};
+    LimitsRecord limits{};
 };
 std::array<Staged, axis_count> staged{};  // under the kernel lock
 std::atomic<bool> store_pending{false};
 
-void stage(std::size_t axis, Pending action, const Record& record) noexcept {
+void stage(std::size_t axis, Pending action, const Record& record, const LimitsRecord& limits) noexcept {
     {
         const Kernel::Lock lock;
-        staged[axis] = {.action = action, .record = record};
+        staged[axis] = {.action = action, .record = record, .limits = limits};
     }
     store_pending = true;
 }
 
 /// The last homing (the test bench shows it).
-enum class Homed : std::uint8_t { none = 0, done = 1, timeout = 2, error = 3 };
+enum class Homed : std::uint8_t { none = 0, done = 1, timeout = 2, error = 3, measured = 4 };
+
+/// Points of the SG_RESULT recording per axis (4 bytes each).
+inline constexpr std::size_t record_points = 500;
 
 /// One axis: its step generator (timer + DMA), DIR pin, TMC2209 and registers, and its state.
 template <class Stepper, class Timer>
@@ -79,25 +84,57 @@ struct Axis {
     wst::TmcSettings settings = default_configs[0].settings;
     wst::Profile profile = default_configs[0].profile;
     wst::Homing homing_config = default_configs[0].homing;
+    wst::Limits limits = default_limits[0];
     std::optional<Record> stored{};  ///< the record in the settings store (as staged last)
+    std::optional<LimitsRecord> stored_limits{};
     bool manual = false;         ///< the test bench controls the axis (the register target rests)
     bool homing = false;         ///< a homing runs
     bool homed = false;          ///< the position is referenced: the last homing found the end stop
+    std::int32_t homed_speed = 0;  ///< the homing speed of the referencing homing (its sign: which end is 0)
     std::uint8_t homing_sg_thrs = 0;  ///< SGTHRS of the last homing (the status reports it with the SG trace)
     Homed last_homing = Homed::none;
     std::atomic<bool> diag_stall{false};  ///< DIAG rose (EXTI), taken by tick_homing()
+    bool measure_next = false;   ///< the next homing started is a measurement (the web page)
+    bool measuring = false;      ///< the homing running (or the last one) is a measurement
+    bool stall_stopped = false;  ///< the last move ended by a stall on DIAG
+    std::uint32_t move_start = 0;
+    SgRecord<record_points> sg_record{};
+    std::uint32_t record_reads = 0, record_t0 = 0;
 
     [[nodiscard]] unsigned number() const noexcept { return static_cast<unsigned>(index + 1); }
 
     [[nodiscard]] AxisConfig config() const noexcept { return {.settings = settings, .profile = profile, .homing = homing_config}; }
     /// The values differ from the saved ones (none saved: from the firmware defaults).
     [[nodiscard]] bool unsaved() const noexcept {
-        return stored ? encode(config()) != *stored : !same(config(), default_configs[index]);
+        const bool cfg = stored ? encode(config()) != *stored : !same(config(), default_configs[index]);
+        const bool lim = encode_limits(limits) != (stored_limits ? *stored_limits : encode_limits(default_limits[index]));
+        return cfg || lim;
+    }
+
+    /// The software limits now (micro steps), nothing: none.
+    [[nodiscard]] std::optional<SoftRange> range() const noexcept {
+        return soft_range(homed, homed_speed, limits.strokeFs, settings.microsteps);
     }
 
     void move(std::int32_t steps) noexcept {
         write(dir, steps > 0);
+        diag_stall = false;  // an edge from before the move is not its stall
+        stall_stopped = false;
+        move_start = kernel.now();
         (void)stepper.start(steps);
+    }
+
+    /// DIAG rose while no homing runs: a stall during a move stops it (the end stop) - not in the ramp's
+    /// first stall_stop_dead_ms. The steps lost against the stop make the position wrong: not referenced.
+    void check_stall(std::uint32_t now) noexcept {
+        if (!diag_stall.exchange(false)) return;
+        if (!limits.stallStop || !stepper.moving() || now - move_start < stall_stop_dead_ms) return;
+        stepper.stop();
+        stall_stopped = true;
+        const bool was_homed = homed;
+        homed = false;
+        RTOS_LOG_WARN("stepper %u: stall on DIAG during the move - stopped at %ld%s", number(),
+                      static_cast<long>(stepper.position()), was_homed ? ", no longer referenced" : "");
     }
 
     const char* configure_profile(const wst::Profile& p) noexcept {
@@ -111,14 +148,16 @@ struct Axis {
         return nullptr;
     }
 
-    /// CoolStep and TCOOLTHRS as set (a homing switches CoolStep off and TCOOLTHRS to 450).
+    /// CoolStep and TCOOLTHRS as set (a homing switches CoolStep off and TCOOLTHRS to 450); with the
+    /// stall stop TCOOLTHRS at least stall_stop_tcoolthrs, so that DIAG shows a stall during moves.
     void apply_cool() noexcept {
         const wst::TmcSettings& s = settings;
         const std::uint32_t coolconf =
             !s.coolStep ? 0u  // semin 0: CoolStep off
                         : (s.semin & 0xFu) | ((s.seup & 3u) << 5) | ((s.semax & 0xFu) << 8) | ((s.sedn & 3u) << 13) |
                               (s.seimin ? 1u << 15 : 0u);
-        (void)tmc.write(tm::tcoolthrs, s.tcoolThrs & 0xFFFFFu);
+        const std::uint32_t tcool = s.tcoolThrs & 0xFFFFFu;
+        (void)tmc.write(tm::tcoolthrs, limits.stallStop ? std::max(tcool, stall_stop_tcoolthrs) : tcool);
         (void)tmc.write(tm::coolconf, coolconf);
     }
 
@@ -156,31 +195,51 @@ struct Axis {
     /// StartHoming: 1 starts a homing (Modbus, the test bench, the boot), the result 0 done, 2 timeout, 3 error.
     void tick_homing(std::uint32_t now) noexcept {
         if (!homing) {
+            check_stall(now);
             if (registers.holding(start_homing_reg) == 1 && !stepper.moving()) {
                 diag_stall = false;
                 // the boot, the web page and Modbus all start here, with the axis' homing_config (loaded
                 // from the settings store by setup()); DIR at the level the sign was measured with
                 // (axis_config.hpp)
                 write(dir, homing_dir_level);
-                homing = driver.present() && tmc.start_homing(homing_params(homing_config), now);
+                measuring = std::exchange(measure_next, false);
+                rtos::devices::Tmc2209Homing params = homing_params(homing_config);
+                params.stop_on_stall = !measuring;
+                homing = driver.present() && tmc.start_homing(params, now);
                 homing_sg_thrs = homing_config.sgThrs;
                 homed = false;
+                stall_stopped = false;
                 last_homing = Homed::none;
+                sg_record.reset();
+                record_reads = 0;
                 if (!homing) {
                     last_homing = Homed::error;
                     registers.set_holding(start_homing_reg, 3);
                     RTOS_LOG_WARN("stepper %u: homing not started (TMC2209 %s)", number(),
                                   driver.present() ? "does not answer" : "not addressed");
+                } else if (measuring) {
+                    RTOS_LOG_INFO("stepper %u: SG_RESULT measurement (%d full steps/s, %u ms, no stop at a stall)", number(),
+                                  int{homing_config.speed}, unsigned{homing_config.timeoutMs});
                 }
             }
             return;
         }
-        const HomingResult result = tmc.tick_homing(now, diag_stall.exchange(false));
+        const HomingResult result = tmc.tick_homing(now, diag_stall);
+        record_sg(now);
         if (result != HomingResult::InProgress) {
+            sg_record.finish();
             const auto& sg = tmc.sg_trace();
             RTOS_LOG_INFO("stepper %u: homing SG_RESULT min %u, max %u, at the stop %u (%lu reads; stall at <= %u)", number(),
                           unsigned{sg.min}, unsigned{sg.max}, unsigned{sg.last}, static_cast<unsigned long>(sg.count),
                           2u * homing_sg_thrs);
+        }
+        if (measuring && (result == HomingResult::Timeout || result == HomingResult::Done)) {
+            last_homing = Homed::measured;
+            registers.set_holding(start_homing_reg, 2);
+            RTOS_LOG_INFO("stepper %u: measurement done (%u points), the axis is not referenced", number(),
+                          static_cast<unsigned>(sg_record.size()));
+            end_homing();
+            return;
         }
         switch (result) {
             case HomingResult::InProgress: return;
@@ -190,6 +249,7 @@ struct Axis {
                 registers.set_holding(start_homing_reg, 0);
                 set_target(registers, 0);  // no move right after it to a target written before
                 homed = true;
+                homed_speed = homing_config.speed;
                 RTOS_LOG_INFO("stepper %u: homed (StallGuard at the end stop, seen %s), position 0", number(),
                               tmc.stall_by_signal() ? "on DIAG" : "over UART");
                 if (hw::has_stepper_diag && !tmc.stall_by_signal()) {
@@ -229,10 +289,27 @@ struct Axis {
         homing = false;
     }
 
+    /// A new SG_RESULT read of the stall detection into the recording (the driver counts its reads).
+    void record_sg(std::uint32_t now) noexcept {
+        const auto& tr = tmc.sg_trace();
+        if (tr.count == record_reads) return;
+        if (record_reads == 0 || tr.count < record_reads) record_t0 = now;  // the stall detection began
+        record_reads = tr.count;
+        sg_record.add(now - record_t0, tr.last);
+    }
+
     void abort_homing(const char* by) noexcept {
         stepper.stop();
         if (!homing) return;
         tmc.abort_homing();
+        sg_record.finish();
+        if (measuring) {
+            last_homing = Homed::measured;
+            registers.set_holding(start_homing_reg, 2);
+            end_homing();
+            RTOS_LOG_INFO("stepper %u: measurement stopped (%s), %u points", number(), by, static_cast<unsigned>(sg_record.size()));
+            return;
+        }
         last_homing = Homed::error;
         registers.set_holding(start_homing_reg, 3);
         end_homing();
@@ -242,7 +319,7 @@ struct Axis {
     /// A new register target starts when the current move is done (no change of plan mid-ramp); only on
     /// a referenced axis: without homing the position means nothing, the target waits.
     void follow_target(bool enabled) noexcept {
-        const std::int32_t t = target(registers);
+        const std::int32_t t = clamp_to(range(), target(registers));  // within the software limits
         if (enabled && homed && !manual && !homing && !stepper.moving() && stepper.position() != t) {
             move(t - stepper.position());
         }
@@ -299,9 +376,12 @@ void tick_homings(std::uint32_t now) noexcept {
 constexpr std::size_t max_request = std::max({wst::SettingsRequest::SettingsRequest_MAX_SIZE, wst::ManualRequest::ManualRequest_MAX_SIZE,
                                               wst::MoveRequest::MoveRequest_MAX_SIZE, wst::StopRequest::StopRequest_MAX_SIZE,
                                               wst::HomeRequest::HomeRequest_MAX_SIZE, wst::StatusRequest::StatusRequest_MAX_SIZE,
-                                              wst::SaveRequest::SaveRequest_MAX_SIZE, wst::ResetRequest::ResetRequest_MAX_SIZE});
+                                              wst::SaveRequest::SaveRequest_MAX_SIZE, wst::ResetRequest::ResetRequest_MAX_SIZE,
+                                              wst::TraceRequest::TraceRequest_MAX_SIZE});
 web::FrameQueue<max_request, 4> requests{"steppers"};
-std::array<std::uint8_t, 256> answer;  // every response of ws::stepper is smaller
+constexpr std::size_t max_answer = std::max({wst::SettingsResponse::SettingsResponse_MAX_SIZE, wst::StatusResponse::StatusResponse_MAX_SIZE,
+                                             wst::TraceResponse::TraceResponse_MAX_SIZE, std::size_t{256}});
+std::array<std::uint8_t, max_answer> answer;
 
 using WsProtocol::Responder;
 
@@ -318,7 +398,8 @@ void dispatch(Responder& reply, std::span<const std::uint8_t> frame, bool (*deco
 void send_settings(Responder& respond, const auto& a, const char* e) noexcept {
     respond.Send(wst::SettingsResponse::Encode,
                  wst::SettingsResponse::Payload{.ok = e == nullptr, .message = e ? e : "", .settings = a.settings, .profile = a.profile,
-                                                .homing = a.homing_config, .stored = a.stored.has_value(), .unsaved = a.unsaved()});
+                                                .homing = a.homing_config, .limits = a.limits, .stored = a.stored.has_value(),
+                                                .unsaved = a.unsaved()});
 }
 
 void on_settings(Responder& respond, auto& a, const wst::SettingsRequest::Payload& q) noexcept {
@@ -328,6 +409,7 @@ void on_settings(Responder& respond, auto& a, const wst::SettingsRequest::Payloa
         if (e == nullptr) e = a.configure_profile(q.profile);
         if (e == nullptr) {
             a.homing_config = q.homing;
+            a.limits = q.limits;  // before the settings: apply_cool() sets TCOOLTHRS for the stall stop
             e = a.apply_settings(q.settings);
         }
     }
@@ -337,9 +419,11 @@ void on_settings(Responder& respond, auto& a, const wst::SettingsRequest::Payloa
 /// The current values into the settings store (the log thread writes them).
 void on_save(Responder& respond, auto& a, const wst::SaveRequest::Payload&) noexcept {
     const Record r = encode(a.config());
+    const LimitsRecord l = encode_limits(a.limits);
     a.stored = r;
-    stage(a.index, Pending::save, r);
-    RTOS_LOG_INFO("stepper %u: settings, profile and homing saved", a.number());
+    a.stored_limits = l;
+    stage(a.index, Pending::save, r, l);
+    RTOS_LOG_INFO("stepper %u: settings, profile, homing and limits saved", a.number());
     respond.Send(wst::SaveResponse::Encode, wst::SaveResponse::Payload{.ok = true, .message = ""});
 }
 
@@ -349,9 +433,11 @@ void on_reset(Responder& respond, auto& a, const wst::ResetRequest::Payload&) no
     const char* e = a.stepper.moving() || a.homing ? "the axis is moving" : a.configure_profile(d.profile);
     if (e == nullptr) {
         a.homing_config = d.homing;
+        a.limits = default_limits[a.index];
         e = a.apply_settings(d.settings);  // kept also if the TMC2209 does not answer
         a.stored.reset();
-        stage(a.index, Pending::erase, {});
+        a.stored_limits.reset();
+        stage(a.index, Pending::erase, {}, {});
         RTOS_LOG_INFO("stepper %u: back to the firmware defaults (saved values erased)", a.number());
     }
     send_settings(respond, a, e);
@@ -374,13 +460,25 @@ void on_manual(Responder& respond, auto& a, const wst::ManualRequest::Payload& q
     respond.Send(wst::ManualResponse::Encode, wst::ManualResponse::Payload{.ok = true, .message = ""});
 }
 
+/// A referenced axis stays within its stroke: a move beyond it goes to the limit (the answer says so),
+/// one at the limit outwards is refused.
 void on_move(Responder& respond, auto& a, const wst::MoveRequest::Payload& q) noexcept {
     const char* e = !a.manual                          ? "manual control is off"
                     : a.stepper.moving() || a.homing ? "the axis is moving"
                     : q.steps == 0                     ? "0 steps"
                                                        : nullptr;
-    if (e == nullptr) a.move(q.steps);
-    respond.Send(wst::MoveResponse::Encode, wst::MoveResponse::Payload{.ok = e == nullptr, .message = e ? e : ""});
+    const char* note = "";
+    if (e == nullptr) {
+        const std::int32_t from = a.stepper.position();
+        const std::int32_t to = clamp_to(a.range(), from + q.steps);
+        if (to == from) {
+            e = "at the software limit (stroke of the axis)";
+        } else {
+            if (to != from + q.steps) note = "limited to the software limit (stroke of the axis)";
+            a.move(to - from);
+        }
+    }
+    respond.Send(wst::MoveResponse::Encode, wst::MoveResponse::Payload{.ok = e == nullptr, .message = e ? e : note});
 }
 
 void on_stop(Responder& respond, auto& a, const wst::StopRequest::Payload&) noexcept {
@@ -395,6 +493,7 @@ void on_home(Responder& respond, auto& a, const wst::HomeRequest::Payload& q) no
                                                        : homing_problem(h);
     if (e == nullptr) {
         a.homing_config = h;                           // the axis' homing from now on (saved by SaveRequest)
+        a.measure_next = q.measure;
         a.last_homing = Homed::none;                   // the result of this one, not of the last
         registers.set_holding(a.start_homing_reg, 1);  // tick_homing() starts it, as a write by Modbus would
     }
@@ -434,7 +533,27 @@ void on_status(Responder& respond, auto& a, const wst::StatusRequest::Payload&) 
     p.pwmScale = pwm.value_or(0);
     p.gstat = static_cast<std::uint8_t>(gs.value_or(0));
     p.uptimeMs = kernel.now();
+    p.stallStopped = a.stall_stopped;
+    p.traceCount = static_cast<std::uint16_t>(a.sg_record.size());
+    if (const auto r = a.range()) {
+        p.limited = true;
+        p.strokeMin = r->min;
+        p.strokeMax = r->max;
+    }
     respond.Send(wst::StatusResponse::Encode, p);
+}
+
+void on_trace(Responder& respond, auto& a, const wst::TraceRequest::Payload& q) noexcept {
+    constexpr std::size_t per_answer = 100;  // [BinaryMaxItemCount(100)]
+    const auto t = a.sg_record.t_ms();
+    const auto sg = a.sg_record.sg();
+    const std::size_t from = std::min<std::size_t>(q.offset, t.size());
+    const std::size_t n = std::min(per_answer, t.size() - from);
+    respond.Send(wst::TraceResponse::Encode,
+                 wst::TraceResponse::Payload{.total = static_cast<std::uint16_t>(t.size()), .offset = static_cast<std::uint16_t>(from),
+                                             .sgThrs = a.homing_sg_thrs, .measure = a.measuring,
+                                             .tMsData = reinterpret_cast<const std::uint8_t*>(t.data() + from), .tMsCount = n,
+                                             .sgData = reinterpret_cast<const std::uint8_t*>(sg.data() + from), .sgCount = n});
 }
 
 void handle(Responder& reply, const WsProtocol::FrameHeader& header, std::span<const std::uint8_t> frame) noexcept {
@@ -455,6 +574,8 @@ void handle(Responder& reply, const WsProtocol::FrameHeader& header, std::span<c
             return dispatch(reply, frame, wst::SaveRequest::Decode, [](auto& r, auto& a, const auto& q) { on_save(r, a, q); });
         case wst::ResetRequest::TYPE_ID:
             return dispatch(reply, frame, wst::ResetRequest::Decode, [](auto& r, auto& a, const auto& q) { on_reset(r, a, q); });
+        case wst::TraceRequest::TYPE_ID:
+            return dispatch(reply, frame, wst::TraceRequest::Decode, [](auto& r, auto& a, const auto& q) { on_trace(r, a, q); });
         default: return reply.Error(WsProtocol::ErrorCode::UnknownMessage, "unknown message");
     }
 }
@@ -485,6 +606,15 @@ void setup(bool supply_up) noexcept {
             a.stored = record;
             RTOS_LOG_INFO("stepper %u: saved settings loaded", a.number());
         }
+        const LimitsRecord limits = settings::get(limits_keys[a.index]);
+        if (const auto l = decode_limits(limits)) {
+            a.limits = *l;
+            a.stored_limits = limits;
+        } else {
+            a.limits = default_limits[a.index];
+        }
+        RTOS_LOG_INFO("stepper %u: stroke %u full steps%s, stall stop %s", a.number(), unsigned{a.limits.strokeFs},
+                      a.stored_limits ? " (saved)" : "", a.limits.stallStop ? "on" : "off");
         const bool ok = a.tmc.init(dev::Tmc2209Microsteps::M16);
         a.driver.found(ok);
         if (!ok) {
@@ -547,7 +677,9 @@ void store_pending_changes() noexcept {
             staged[i].action = Pending::none;
         }
         if (s.action == Pending::none) continue;
-        const bool ok = s.action == Pending::save ? settings::set(config_keys[i], s.record) : settings::erase(config_keys[i]);
+        const bool ok = s.action == Pending::save
+                            ? settings::set(config_keys[i], s.record) && settings::set(limits_keys[i], s.limits)
+                            : settings::erase(config_keys[i]) && settings::erase(limits_keys[i]);
         if (!ok) {
             RTOS_LOG_ERROR("stepper %u: settings could not be %s the flash", static_cast<unsigned>(i + 1),
                            s.action == Pending::save ? "written to" : "erased from");

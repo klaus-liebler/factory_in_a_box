@@ -90,7 +90,9 @@ inline constexpr bool test_rig = false;
 inline constexpr bool has_tof_bus = false;
 
 // ---- display: ST7789 on the UEXT jack J15 (pins::display_pins), src/features/display ---------------
-inline constexpr bool has_display = true;
+/// Off: no panel is connected on this board (Klaus, 2026-12-16) - the display thread is not started
+/// and its button (GPIO 2) stays a plain input. true starts it again (display.cpp is still built).
+inline constexpr bool has_display = false;
 /// HX711 in software on PC3/PC2 (gpio_spi.hpp): this chip's SPI2 never clocks a frame.
 inline constexpr bool hx711_on_spi_block = false;
 /// ST7789 without CSX: SPI mode 3; SCL cycle >= 66 ns: PCLK2 100 MHz / 8 = 12.5 MHz.

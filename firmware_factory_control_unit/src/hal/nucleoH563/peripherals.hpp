@@ -84,6 +84,10 @@ inline constexpr bool has_watchdog = false;
 struct Watchdog {
     static void start() noexcept {}
     static void kick() noexcept {}
+    struct Registers {
+        static constexpr std::uint32_t earliest_ms() noexcept { return 0; }
+    };
+    static constexpr Registers registers{};  ///< as the IWDG binding's (main.cpp logs the timeout)
 };
 inline void watchdog_freeze_in_debug() noexcept {}
 /// HX711 on the SPI2 block (false: clocked in software, gpio_spi.hpp).

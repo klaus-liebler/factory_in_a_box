@@ -175,3 +175,30 @@ export function homingProblem(h: HomingParams): string | null {
 	if (h.timeoutMs > 0xffff) return "Timeout über 65535 ms";
 	return null;
 }
+
+/** What a SG_RESULT recording of a homing (or measurement) shows: the lowest value, when it first fell to
+ *  the stall threshold (SG_RESULT <= 2·SGTHRS; null: never), and how many points were at or below it. */
+export interface TraceSummary {
+	min: number;
+	max: number;
+	firstStallMs: number | null;
+	stallPoints: number;
+}
+export function traceSummary(tMs: readonly number[], sg: readonly number[], sgThrs: number): TraceSummary {
+	const limit = 2 * sgThrs;
+	let min = Infinity, max = -Infinity, firstStallMs: number | null = null, stallPoints = 0;
+	sg.forEach((v, i) => {
+		min = Math.min(min, v);
+		max = Math.max(max, v);
+		if (v <= limit) {
+			stallPoints++;
+			if (firstStallMs === null) firstStallMs = tMs[i];
+		}
+	});
+	return sg.length ? { min, max, firstStallMs, stallPoints } : { min: 0, max: 0, firstStallMs: null, stallPoints: 0 };
+}
+
+/** The software limits in full steps for the page, from the status (micro steps). */
+export function strokeText(limited: boolean, minUs: number, maxUs: number, micro: number): string {
+	return limited ? `${Math.round(minUs / micro)} … ${Math.round(maxUs / micro)} VS` : "keine";
+}

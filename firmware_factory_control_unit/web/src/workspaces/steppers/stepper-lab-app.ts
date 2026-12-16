@@ -17,7 +17,7 @@ import { DirectOperation, openControlSource } from "../../core/direct-operation.
 import { drawLineChart } from "@rto5s/ui-shell/ui/line-chart.ts";
 import {
 	DIAG_MIN_SPEED, currentShare, decodeDrvStatus, decodePwmScale, delayUnitMs, fullStepsPerSecond, homingProblem, moveCurve, profileProblem,
-	rmsCurrentA, sgThrsSuggestion, tstepOf, type HomingParams, type Shape,
+	rmsCurrentA, sgThrsSuggestion, strokeText, traceSummary, tstepOf, type HomingParams, type Shape,
 } from "./stepper-lab-model.ts";
 
 const NS = stepper.NAMESPACE_ID;
@@ -58,6 +58,11 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	@state() private home: HomingParams = { speed: -200, sgThrs: 100, timeoutMs: 10000 };
 	/** The axis has saved values / the values differ from the saved ones (or the defaults). */
 	@state() private stored = false;
+	/** The protection of the axis' moves: stroke (full steps, 0: none) and the stall stop. */
+	@state() private limits: stepper.Limits = { strokeFs: 0, stallStop: true };
+	/** The SG_RESULT recording of the axis' last homing or measurement (read when it ended). */
+	@state() private trace: { axis: number; tMs: number[]; sg: number[]; sgThrs: number; measure: boolean } | null = null;
+	private traceKey = "";
 	@state() private unsaved = false;
 	/** The SGTHRS calculator of the help text. */
 	@state() private sgFree = 0;
@@ -73,6 +78,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	@query("#c-pwm") private cPwm?: HTMLCanvasElement;
 	@query("#c-speed") private cSpeed?: HTMLCanvasElement;
 	@query("#c-profile") private cProfile?: HTMLCanvasElement;
+	@query("#c-trace") private cTrace?: HTMLCanvasElement;
 
 	protected createRenderRoot() {
 		return this;
@@ -144,6 +150,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 		this.move = { ...this.move, startFs: r.profile.startHz / m, cruiseFs: r.profile.cruiseHz / m, accelFs: r.profile.accel / m,
 			shape: r.profile.shape === stepper.RampShape.Linear ? "linear" : "sigmoid" };
 		this.home = { speed: r.homing.speed, sgThrs: r.homing.sgThrs, timeoutMs: r.homing.timeoutMs };
+		this.limits = { ...r.limits };
 		this.stored = r.stored;
 		this.unsaved = r.unsaved;
 	}
@@ -152,7 +159,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 		const axis = this.axis;
 		// a read sends placeholders (the firmware ignores them)
 		const settings = this.settings ?? PLACEHOLDER_SETTINGS;
-		return wsRequest(NS, (correlationId) => stepper.SettingsRequest.encode({ axis, write, settings, profile, homing: { ...this.home } }, correlationId),
+		return wsRequest(NS, (correlationId) => stepper.SettingsRequest.encode({ axis, write, settings, profile, homing: { ...this.home }, limits: { ...this.limits } }, correlationId),
 			stepper.SettingsResponse);
 	}
 
@@ -242,7 +249,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	private async command(what: string, run: () => Promise<{ ok: boolean; message?: string }>): Promise<void> {
 		try {
 			const r = await run();
-			this.say(r.ok ? what : `${what}: ${r.message ?? "abgelehnt"}`);
+			this.say(r.ok ? (r.message ? `${what} - ${r.message}` : what) : `${what}: ${r.message ?? "abgelehnt"}`);
 		} catch (e) {
 			this.say(`${what}: ${(e as Error).message}`);
 		}
@@ -270,14 +277,32 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 		return this.command("Gestoppt", () => wsRequest(NS, (correlationId) => stepper.StopRequest.encode({ axis: this.axis }, correlationId), stepper.StopResponse));
 	}
 
-	/** Homing with the page's parameters; the firmware keeps them as the axis' homing (unsaved). */
-	private async startHoming(): Promise<void> {
+	/** Homing with the page's parameters; the firmware keeps them as the axis' homing (unsaved). `measure`: no stop
+	 *  at a stall, SG_RESULT recorded until the timeout or Abbrechen (the axis is not referenced afterwards). */
+	private async startHoming(measure = false): Promise<void> {
 		const h = this.home;
 		const problem = homingProblem(h);
 		if (problem) return this.say(problem);
-		await this.command("Referenzfahrt gestartet", () => wsRequest(NS, (correlationId) => stepper.HomeRequest.encode({ axis: this.axis,
-			speed: h.speed, sgThrs: h.sgThrs, timeoutMs: h.timeoutMs }, correlationId), stepper.HomeResponse));
+		if (measure && !window.confirm(`Stepper ${this.axis + 1}: Messfahrt ohne Blockade-Stopp - der Motor drückt bis zum Timeout (${h.timeoutMs} ms) gegen den Anschlag. Starten?`)) return;
+		await this.command(measure ? "Messfahrt gestartet" : "Referenzfahrt gestartet", () => wsRequest(NS, (correlationId) => stepper.HomeRequest.encode({ axis: this.axis,
+			speed: h.speed, sgThrs: h.sgThrs, timeoutMs: h.timeoutMs, measure }, correlationId), stepper.HomeResponse));
 		await this.loadSettings(true);  // the saved state changed with the parameters
+	}
+
+	/** The SG_RESULT recording of the axis, in chunks of 100 points. */
+	private async loadTrace(axis: number): Promise<void> {
+		const tMs: number[] = [], sg: number[] = [];
+		let sgThrs = 0, measure = false;
+		for (let offset = 0; ;) {
+			const r = await wsRequest(NS, (correlationId) => stepper.TraceRequest.encode({ axis, offset }, correlationId), stepper.TraceResponse);
+			tMs.push(...r.tMs);
+			sg.push(...r.sg);
+			sgThrs = r.sgThrs;
+			measure = r.measure;
+			offset = r.offset + r.sg.length;
+			if (r.sg.length === 0 || offset >= r.total) break;
+		}
+		if (axis === this.axis) this.trace = { axis, tMs, sg, sgThrs, measure };
 	}
 
 	/** The speed axis [full steps/s]: the profile's cruise speed with a margin, rounded up to 1, 2 or 5 x 10^n -
@@ -300,6 +325,13 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			const s = await wsRequest(NS, (correlationId) => stepper.StatusRequest.encode({ axis }, correlationId), stepper.StatusResponse);
 			if (axis === this.axis) {
 				this.status = s;
+				// a homing or measurement ended (or another axis): its recording
+				const key = `${axis}:${s.homing}:${s.homingResult}:${s.traceCount}`;
+				if (!s.homing && key !== this.traceKey) {
+					this.traceKey = key;
+					if (s.traceCount > 0) void this.loadTrace(axis).catch(() => (this.traceKey = ""));
+					else this.trace = null;
+				}
 				const drv = decodeDrvStatus(s.drvStatus);
 				const h = this.history[axis];
 				h.push({ t: Date.now() / 1000, cs: s.tmcOk ? currentShare(drv.csActual) * 100 : 0, sg: s.sgResult, pwm: decodePwmScale(s.pwmScale).sum,
@@ -323,6 +355,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 		if (this.cSg) drawLineChart(this.cSg, series((s) => s.sg), { color: "#2563eb", unit: "", decimals: 0, min: 0, max: SG_RESULT_MAX, windowMs });
 		if (this.cPwm) drawLineChart(this.cPwm, series((s) => s.pwm), { color: "#7c3aed", unit: "", decimals: 0, min: 0, max: PWM_SCALE_SUM_MAX, windowMs });
 		if (this.cSpeed) drawLineChart(this.cSpeed, series((s) => s.speed), { color: "#16a34a", unit: "VS/s", decimals: 0, min: 0, max: speedMax, windowMs });
+		if (this.cTrace) this.drawTrace(this.cTrace);
 		if (this.cProfile) {
 			const p = this.profile();
 			const ok = profileProblem({ startHz: p.startHz, cruiseHz: p.cruiseHz, accel: p.accel, shape: this.move.shape }) === null;
@@ -330,6 +363,55 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			drawLineChart(this.cProfile, curve.map((c) => ({ t: c.t, v: c.v / this.micro })),
 				{ color: "#0f766e", unit: "VS/s", decimals: 0, min: 0, max: speedMax, formatTime: (t) => `${t.toFixed(2)} s`, showLast: false });
 		}
+	}
+
+	/** SG_RESULT over the time of the stall detection, with the stall threshold 2·SGTHRS (dashed). */
+	private drawTrace(canvas: HTMLCanvasElement): void {
+		const tr = this.trace && this.trace.axis === this.axis ? this.trace : null;
+		const dpr = window.devicePixelRatio || 1;
+		const w = canvas.clientWidth, hgt = canvas.clientHeight;
+		if (w === 0 || hgt === 0) return;
+		canvas.width = Math.round(w * dpr);
+		canvas.height = Math.round(hgt * dpr);
+		const g = canvas.getContext("2d");
+		if (!g) return;
+		g.setTransform(dpr, 0, 0, dpr, 0, 0);
+		g.clearRect(0, 0, w, hgt);
+		const ink = getComputedStyle(canvas).color || "#444";
+		const left = 40, right = 8, top = 8, bottom = 20;
+		const pw = w - left - right, ph = hgt - top - bottom;
+		const tMax = Math.max(1000, tr?.tMs.at(-1) ?? 0);
+		const x = (t: number) => left + (t / tMax) * pw;
+		const y = (v: number) => top + ph - (Math.min(v, SG_RESULT_MAX) / SG_RESULT_MAX) * ph;
+		g.font = "11px system-ui, sans-serif";
+		g.fillStyle = ink;
+		g.strokeStyle = "rgba(128,128,128,0.35)";
+		g.lineWidth = 1;
+		for (const v of [0, 128, 255, 383, 510]) {
+			g.beginPath();
+			g.moveTo(left, y(v));
+			g.lineTo(left + pw, y(v));
+			g.stroke();
+			g.fillText(String(v), 4, y(v) + 4);
+		}
+		const step = [0.5, 1, 2, 5, 10, 20].map((v) => v * 1000).find((v) => tMax / v <= 8) ?? 20000;
+		for (let t = 0; t <= tMax; t += step) g.fillText(`${(t / 1000).toFixed(step < 1000 ? 1 : 0)} s`, x(t) - 8, hgt - 4);
+		if (!tr || tr.sg.length === 0) return;
+		const limit = 2 * tr.sgThrs;
+		g.strokeStyle = "#dc2626";
+		g.setLineDash([5, 4]);
+		g.beginPath();
+		g.moveTo(left, y(limit));
+		g.lineTo(left + pw, y(limit));
+		g.stroke();
+		g.setLineDash([]);
+		g.fillStyle = "#dc2626";
+		g.fillText(`Schwelle ${limit}`, left + pw - 80, y(limit) - 4);
+		g.strokeStyle = "#2563eb";
+		g.lineWidth = 1.5;
+		g.beginPath();
+		tr.sg.forEach((v, i) => (i === 0 ? g.moveTo(x(tr.tMs[i]), y(v)) : g.lineTo(x(tr.tMs[i]), y(v))));
+		g.stroke();
 	}
 
 	// ---- view --------------------------------------------------------------------------------------
@@ -377,7 +459,9 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 								${drv.overtemp ? html`<span class="chip chip-bad">Übertemperatur: abgeschaltet</span>` : nothing}
 								${drv.shortToGround || drv.shortLowSide ? html`<span class="chip chip-bad">Kurzschluss</span>` : nothing}
 								${drv.openLoad ? html`<span class="chip chip-warn" title="auch bei schneller Fahrt oder im Stillstand möglich">offene Last?</span>` : nothing}
-								${s && s.homingResult ? html`<span class="chip ${s.homingResult === 1 ? "chip-ok" : "chip-bad"}">Referenz: ${["", "gefunden", "Timeout", "Fehler"][s.homingResult]}${s.homingResult === 1 ? (s.stallByDiag ? " (DIAG)" : " (UART)") : ""}</span>` : nothing}
+								${s && s.homingResult ? html`<span class="chip ${s.homingResult === 1 ? "chip-ok" : s.homingResult === 4 ? "" : "chip-bad"}">${s.homingResult === 4 ? "Messfahrt beendet" : `Referenz: ${["", "gefunden", "Timeout", "Fehler"][s.homingResult]}`}${s.homingResult === 1 ? (s.stallByDiag ? " (DIAG)" : " (UART)") : ""}</span>` : nothing}
+								${s?.stallStopped ? html`<span class="chip chip-bad" title="DIAG meldete während der Fahrt eine Blockade: Fahrt sofort gestoppt, die Position stimmt nicht mehr (Referenzfahrt nötig)">Anschlag erreicht - gestoppt</span>` : nothing}
+								${s ? html`<span class="chip" title="Software-Endlagen: nach der Referenzfahrt fährt die Achse nur innerhalb des Hubs">Endlagen ${strokeText(s.limited, s.strokeMin, s.strokeMax, this.micro)}</span>` : nothing}
 								${s && s.homingResult && (s.homingSgMax || s.homingSgStop) ? html`<span class="chip" title="SG_RESULT während der Blockade-Erkennung der letzten Referenzfahrt (alle 5 ms über UART gelesen): kleinster, größter und letzter Wert; Blockade bei SG_RESULT ≤ 2·SGTHRS">SG min ${s.homingSgMin} / max ${s.homingSgMax} / Stopp ${s.homingSgStop} (Schwelle ${2 * s.homingSgThrs})</span>` : nothing}
 							</span>` : nothing}
 					</div>
@@ -463,8 +547,35 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			<p class="muted">Die Parameter gehören zu Stepper ${this.axis + 1}; „Speichern“ legt sie mit den Einstellungen im Flash ab.</p>
 			<div class="stepper-actions">
 				<button class="stp-primary" ?disabled=${!s || s.moving || s.homing || this.blocked} @click=${() => this.startHoming()}>⌂ Referenzfahrt starten</button>
+				<button ?disabled=${!s || s.moving || s.homing || this.blocked} title="Wie die Referenzfahrt, aber ohne Stopp bei einer Blockade: SG_RESULT wird bis zum Timeout (oder Abbrechen) aufgezeichnet - zeigt den Wert im freien Lauf und am Anschlag. Danach ist die Achse nicht referenziert." @click=${() => this.startHoming(true)}>∿ Messfahrt</button>
 				<button class="stepper-stop" ?disabled=${!s?.homing} @click=${() => this.stop()}>■ Abbrechen</button>
-			</div>`;
+			</div>
+			${this.renderTrace()}
+			${this.renderLimits()}`;
+	}
+
+	private renderTrace() {
+		const tr = this.trace && this.trace.axis === this.axis ? this.trace : null;
+		const sum = tr ? traceSummary(tr.tMs, tr.sg, tr.sgThrs) : null;
+		return html`
+			<figure class="stepper-profile"><figcaption>SG_RESULT der letzten ${tr?.measure ? "Messfahrt" : "Referenzfahrt"} (ab Beginn der Blockade-Erkennung; rot: Schwelle 2·SGTHRS)${sum
+				? ` - min ${sum.min}, max ${sum.max}, ${sum.firstStallMs === null ? "nie unter der Schwelle" : `erstmals unter der Schwelle nach ${(sum.firstStallMs / 1000).toFixed(2)} s`}`
+				: " - noch keine"}</figcaption>
+				<canvas id="c-trace"></canvas></figure>`;
+	}
+
+	private renderLimits() {
+		const l = this.limits;
+		const set = (c: Partial<stepper.Limits>) => (this.limits = { ...l, ...c });
+		return html`
+			<h4>Schutz der Fahrten</h4>
+			<div class="stepper-form">
+				${this.num("Hub", l.strokeFs, (v) => set({ strokeFs: Math.max(0, Math.min(65535, Math.round(v))) }), { min: 0, max: 65535, unit: "VS",
+					title: "Weg zwischen den Anschlägen in Vollschritten (0: keine Software-Endlage). Nach der Referenzfahrt fahren Hand- und Register-Fahrten nur innerhalb des Hubs, von der Referenz-Seite aus" })}
+				<label class="stepper-check" title="Meldet DIAG während einer Fahrt eine Blockade (ab etwa 104 VS/s, nicht in den ersten 200 ms), stoppt die Fahrt sofort; die Schwelle ist SGTHRS der TMC2209-Einstellungen (Blockade bei SG_RESULT ≤ 2·SGTHRS). TCOOLTHRS wird dafür auf mindestens 450 gesetzt.">
+					<input type="checkbox" .checked=${l.stallStop} @change=${(e: Event) => set({ stallStop: (e.target as HTMLInputElement).checked })} /> Blockade-Stopp (Anschlag)</label>
+			</div>
+			<p class="muted">Gilt nach „Übernehmen“; „Speichern“ legt es im Flash ab.</p>`;
 	}
 
 	private renderSettings(t: stepper.TmcSettings) {

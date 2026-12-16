@@ -1,12 +1,14 @@
 // The configuration of one stepper axis - TMC2209 settings, speed profile, homing -, its firmware
 // defaults per axis and its record in the settings store (settings_store.hpp; NVS keys
-// "stepper1.config" and "stepper2.config"). Pure functions: tests/host/stepper_config_test.cpp.
+// "stepper1.config" and "stepper2.config"), and the protection of its moves (stroke, stall stop;
+// "stepper1.limits", "stepper2.limits"). Pure functions: tests/host/stepper_config_test.cpp.
 //
 // The record is the protocol's wire encoding (ws_protocol.hh: no padding, fixed byte order) behind a
 // format byte: a record of another size or format, or with a value out of its range, counts as not
 // there - the axis runs on its firmware defaults.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -179,5 +181,56 @@ struct Loaded {
 }
 
 [[nodiscard]] inline bool same(const AxisConfig& a, const AxisConfig& b) noexcept { return encode(a) == encode(b); }
+
+// ---- the protection of the moves (a record of its own: the axis record above stays as it is) ------
+/// Stepper 1: 450 mm of GT2 belt at 40 mm per revolution (20-tooth pulley assumed) = 2250 full steps;
+/// stepper 2: 100 mm at 12 mm lead = 1666 full steps, 1660 leaves a margin. The stall stop on for both.
+inline constexpr std::array<wsp::Limits, axis_count> default_limits{{
+    {.strokeFs = 2250, .stallStop = true},
+    {.strokeFs = 1660, .stallStop = true},
+}};
+
+inline constexpr std::uint8_t limits_format = 1;
+using LimitsRecord = std::array<std::uint8_t, 1 + wsp::Limits_SIZE>;
+inline constexpr std::array<rtos::storage::NvsKey<LimitsRecord>, axis_count> limits_keys{{
+    rtos::storage::NvsKey<LimitsRecord>{"stepper1.limits"},
+    rtos::storage::NvsKey<LimitsRecord>{"stepper2.limits"},
+}};
+
+[[nodiscard]] inline LimitsRecord encode_limits(const wsp::Limits& l) noexcept {
+    LimitsRecord r{};
+    r[0] = limits_format;
+    (void)wsp::LimitsEncode(l, r.data(), 1, r.size());
+    return r;
+}
+[[nodiscard]] inline std::optional<wsp::Limits> decode_limits(const LimitsRecord& r) noexcept {
+    if (r[0] != limits_format) return std::nullopt;
+    wsp::Limits l{};
+    std::size_t pos = 1;
+    if (!wsp::LimitsDecode(r.data(), r.size(), pos, l) || pos != r.size()) return std::nullopt;
+    return l;
+}
+
+/// The positions (micro steps) a referenced axis may go to: the homing puts 0 at the end stop it ran
+/// against - with a negative homing speed the stroke lies on the positive side, with a positive one on
+/// the negative side. Nothing: no limit (not referenced, or stroke 0).
+struct SoftRange {
+    std::int32_t min, max;
+};
+[[nodiscard]] constexpr std::optional<SoftRange> soft_range(bool homed, std::int32_t homing_speed, std::uint16_t stroke_fs,
+                                                            std::uint16_t microsteps) noexcept {
+    if (!homed || stroke_fs == 0 || homing_speed == 0) return std::nullopt;
+    const std::int32_t span = static_cast<std::int32_t>(stroke_fs) * microsteps;
+    return homing_speed < 0 ? SoftRange{0, span} : SoftRange{-span, 0};
+}
+[[nodiscard]] constexpr std::int32_t clamp_to(const std::optional<SoftRange>& r, std::int32_t target) noexcept {
+    return r ? std::clamp(target, r->min, r->max) : target;
+}
+
+/// A stall on DIAG stops a move only after this time from its start (the ramp's load) - and DIAG
+/// itself shows a stall only above TCOOLTHRS' speed, which a move with the stall stop sets to at
+/// least stall_stop_tcoolthrs (about 104 full steps/s; TSTEP = 12 MHz / (256 x full steps/s)).
+inline constexpr std::uint32_t stall_stop_dead_ms = 200;
+inline constexpr std::uint32_t stall_stop_tcoolthrs = 450;
 
 }  // namespace fcu::steppers

@@ -5,6 +5,7 @@
 #include "nor_flash.hpp"
 #include "rtos/storage/nvs.hpp"
 #include "steppers/axis_config.hpp"
+#include "steppers/sg_record.hpp"
 
 namespace {
 
@@ -188,6 +189,63 @@ TEST(StepperConfig, DiagFlagsNameTheDriverError) {
     EXPECT_STREQ(diag_flags(0xC0000000u, 1u).text.data(), "reset") << "bits above 7: stst, stealth - no error";
     EXPECT_STREQ(diag_flags(0, 0).text.data(), "none");
     EXPECT_STREQ(diag_flags(0xFF, 0x7).text.data(), "otpw ot s2ga s2gb s2vsa s2vsb ola olb reset drv_err uv_cp");
+}
+
+// The software limits: 0 at the end stop the homing ran against, the stroke on the side it came from.
+TEST(StepperConfig, SoftRangeLiesOnTheSideAwayFromTheEndStop) {
+    EXPECT_FALSE(soft_range(false, -250, 1660, 16)) << "not referenced: no limit";
+    EXPECT_FALSE(soft_range(true, -250, 0, 16)) << "stroke 0: no limit";
+    const auto back = soft_range(true, -250, 1660, 16);  // stepper 2: homes backwards
+    ASSERT_TRUE(back);
+    EXPECT_EQ(back->min, 0);
+    EXPECT_EQ(back->max, 1660 * 16);
+    const auto fwd = soft_range(true, 200, 2250, 16);  // stepper 1: homes forwards
+    ASSERT_TRUE(fwd);
+    EXPECT_EQ(fwd->min, -2250 * 16);
+    EXPECT_EQ(fwd->max, 0);
+    EXPECT_EQ(clamp_to(back, -400), 0);
+    EXPECT_EQ(clamp_to(back, 30'000), 1660 * 16);
+    EXPECT_EQ(clamp_to(back, 800), 800);
+    EXPECT_EQ(clamp_to(std::nullopt, -400), -400);
+}
+
+TEST(StepperConfig, LimitsRecordRoundTrip) {
+    const wsp::Limits l{.strokeFs = 1234, .stallStop = false};
+    const auto d = decode_limits(encode_limits(l));
+    ASSERT_TRUE(d);
+    EXPECT_EQ(d->strokeFs, 1234);
+    EXPECT_FALSE(d->stallStop);
+    EXPECT_FALSE(decode_limits(LimitsRecord{})) << "nothing stored: the defaults";
+    EXPECT_EQ(default_limits[1].strokeFs, 1660);
+    EXPECT_TRUE(default_limits[0].stallStop);
+}
+
+// The recording keeps every read until it is full, then merges pairs (the lower SG_RESULT stays) and
+// covers twice as many reads per point: a stall (a minimum) never drops out.
+TEST(StepperConfig, SgRecordKeepsTheMinimumWhenItMerges) {
+    SgRecord<8> r;
+    for (std::uint32_t i = 0; i < 8; ++i) r.add(i * 10, static_cast<std::uint16_t>(300 + i));
+    EXPECT_EQ(r.size(), 8u);
+    EXPECT_EQ(r.stride(), 1u);
+    r.add(80, 50);  // the stall
+    EXPECT_EQ(r.stride(), 2u);
+    EXPECT_EQ(r.size(), 5u) << "merged to 4, then the new read";
+    r.finish();
+    ASSERT_EQ(r.size(), 5u);
+    EXPECT_EQ(r.sg()[0], 300u);
+    EXPECT_EQ(r.t_ms()[0], 0u);
+    EXPECT_EQ(r.sg()[3], 306u);
+    EXPECT_EQ(r.sg()[4], 50u);
+    EXPECT_EQ(r.t_ms()[4], 80u);
+    for (std::uint32_t i = 0; i < 1000; ++i) r.add(100 + i, i == 500 ? 7 : 400);
+    r.finish();
+    EXPECT_LE(r.size(), 8u);
+    EXPECT_EQ(*std::min_element(r.sg().begin(), r.sg().end()), 7u) << "the stall is still there";
+    r.add(70'000, 1);
+    r.finish();
+    EXPECT_EQ(r.t_ms().back(), 0xFFFFu) << "the time saturates";
+    r.reset();
+    EXPECT_EQ(r.size(), 0u);
 }
 
 }  // namespace

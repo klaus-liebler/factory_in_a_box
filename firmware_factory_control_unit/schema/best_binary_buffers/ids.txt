@@ -114,3 +114,5 @@ message comm.TraceResponse 4
 message stepper.SaveRequest 13
 message stepper.SaveResponse 14
 message stepper.ResetRequest 15
+message stepper.TraceRequest 16
+message stepper.TraceResponse 17

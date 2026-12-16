@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	DIAG_MIN_SPEED, decodeDrvStatus, decodePwmScale, fullStepsPerSecond, homingProblem, homingTimeoutMs, irunFor, moveCurve, moveRate, profileProblem,
-	rampRate, rampSteps, rmsCurrentA, sgThrsSuggestion, tstepOf, type MoveProfile,
+	rampRate, rampSteps, rmsCurrentA, sgThrsSuggestion, strokeText, traceSummary, tstepOf, type MoveProfile,
 } from "./stepper-lab-model.ts";
 
 describe("stepper test bench: TMC2209 status", () => {
@@ -98,5 +98,22 @@ describe("stepper test bench: sensorless homing", () => {
 		expect(homingProblem({ speed: 0, sgThrs: 40, timeoutMs: 20_000 })).not.toBeNull();
 		expect(homingProblem({ speed: 2500, sgThrs: 40, timeoutMs: 20_000 })).not.toBeNull();
 		expect(homingProblem({ speed: -250, sgThrs: 40, timeoutMs: 100 })).not.toBeNull();
+	});
+});
+
+describe("stepper test bench: SG_RESULT recording and limits", () => {
+	it("finds the first stall and the minimum", () => {
+		const s = traceSummary([0, 10, 20, 30], [300, 120, 90, 80], 50);
+		expect(s.min).toBe(80);
+		expect(s.max).toBe(300);
+		expect(s.firstStallMs).toBe(20);
+		expect(s.stallPoints).toBe(2);
+		expect(traceSummary([], [], 50).firstStallMs).toBeNull();
+		expect(traceSummary([0], [200], 50).firstStallMs).toBeNull();
+	});
+	it("shows the software limits in full steps", () => {
+		expect(strokeText(true, 0, 1660 * 16, 16)).toBe("0 … 1660 VS");
+		expect(strokeText(true, -2250 * 16, 0, 16)).toBe("-2250 … 0 VS");
+		expect(strokeText(false, 0, 0, 16)).toBe("keine");
 	});
 });

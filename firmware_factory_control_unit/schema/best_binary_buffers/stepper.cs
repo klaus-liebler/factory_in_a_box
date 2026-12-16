@@ -56,6 +56,14 @@ public struct Homing
 	public ushort timeoutMs;     // no stall within this time: timeout
 }
 
+/// <summary>The protection of an axis' STEP/DIR moves (manual and by the registers).</summary>
+[BinaryType]
+public struct Limits
+{
+	public ushort strokeFs;      // full steps between the end stops; a referenced axis moves only within the stroke from the reference end (0: no software limit)
+	public bool stallStop;       // a stall on DIAG during a move (from about 104 full steps/s, after 200 ms) stops it at once
+}
+
 /// <summary>Read (write false) or write and read the settings, the profile and the homing of an axis.</summary>
 [BinaryMessage(MessageKind.Request)]
 public class SettingsRequest
@@ -65,6 +73,7 @@ public class SettingsRequest
 	public TmcSettings settings;
 	public Profile profile;
 	public Homing homing;
+	public Limits limits;
 }
 
 /// <summary>Also the answer to ResetRequest.</summary>
@@ -76,7 +85,8 @@ public class SettingsResponse
 	public TmcSettings settings;
 	public Profile profile;
 	public Homing homing;
-	public bool stored;          // the axis has saved values (else the firmware defaults apply at the start)
+	public Limits limits;
+	public bool stored;         // the axis has saved values (else the firmware defaults apply at the start)
 	public bool unsaved;         // the values now differ from the saved ones (or, with none saved, from the defaults)
 }
 
@@ -155,6 +165,7 @@ public class HomeRequest
 	public short speed;          // full steps/s towards the end stop (sign: direction as a manual move, negative = as negative steps)
 	public byte sgThrs;
 	public ushort timeoutMs;
+	public bool measure;         // a measurement: no stop at a stall, SG_RESULT recorded until the timeout (or Stop); the axis is not referenced after it
 }
 
 [BinaryMessage(MessageKind.Response)]
@@ -180,7 +191,7 @@ public class StatusResponse
 	public bool manual;
 	public bool homing;
 	public bool homed;
-	public byte homingResult;    // 0 none, 1 done, 2 timeout, 3 error
+	public byte homingResult;    // 0 none, 1 done, 2 timeout, 3 error, 4 measured
 	public bool stallByDiag;     // the last homing stopped by the DIAG signal (else: SG_RESULT over UART)
 	public ushort homingSgMin;   // SG_RESULT over the last homing's stall detection: lowest,
 	public ushort homingSgMax;   // highest
@@ -194,4 +205,29 @@ public class StatusResponse
 	public uint pwmScale;        // PWM_SCALE (pwm_scale_sum, pwm_scale_auto)
 	public byte gstat;           // GSTAT (reset, drv_err, uv_cp)
 	public uint uptimeMs;        // when the values were read
+	public bool stallStopped;    // the last move was stopped by a stall on DIAG (end stop): the axis is no longer referenced
+	public ushort traceCount;    // points of the SG_RESULT recording of the last homing (TraceRequest)
+	public bool limited;         // software limits apply (referenced, stroke set): moves stay within strokeMin..strokeMax
+	public int strokeMin;        // micro steps
+	public int strokeMax;
+}
+
+/// <summary>The SG_RESULT recording of the last homing or measurement of an axis, from `offset` on (at most 100
+/// points per answer). A point is the lowest SG_RESULT of its span of time.</summary>
+[BinaryMessage(MessageKind.Request)]
+public class TraceRequest
+{
+	public byte axis;
+	public ushort offset;
+}
+
+[BinaryMessage(MessageKind.Response)]
+public class TraceResponse
+{
+	public ushort total;         // points recorded
+	public ushort offset;
+	public byte sgThrs;          // the SGTHRS of that homing (stall: SG_RESULT <= 2 x sgThrs)
+	public bool measure;         // it was a measurement
+	[BinaryMaxItemCount(100)] public ushort[] tMs = [];  // ms since the stall detection began
+	[BinaryMaxItemCount(100)] public ushort[] sg = [];
 }

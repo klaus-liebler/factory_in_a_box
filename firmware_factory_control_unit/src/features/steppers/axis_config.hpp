@@ -30,9 +30,10 @@ inline constexpr std::size_t axis_count = 2;
 /// Stepper 1 (sorter, NEMA17 on a GT2 belt drive, 450 mm stroke): the values it homes with; 200 full
 /// steps/s = 1 rev/s = 40 mm/s with a 20-tooth pulley (32 mm/s with 16 teeth): 450 mm in 11 to 14 s,
 /// plus back-off and margin = 20 s. Stepper 2 (slide of 100 mm, lead
-/// screw 6 mm pitch, NEMA11 28HB30-401A, 0.6 A rated): IRUN 7 = 8/32 x 1.92 A = 0.48 A (about 80 % of
-/// the rated current; 12 would be 0.78 A), SGTHRS 40 as the start value to tune (a small motor gives
-/// a small SG_RESULT), 250 full steps/s = 7.5 mm/s: 100 mm in about 13 s, plus back-off and margin.
+/// screw with 12 mm lead = two-start, 6 mm pitch, NEMA11 28HB30-401A, 0.6 A rated): IRUN 7 = 8/32 x
+/// 1.92 A = 0.48 A (about 80 % of the rated current; 12 would be 0.78 A), SGTHRS 40 as the start value
+/// to tune (a small motor gives a small SG_RESULT), 250 full steps/s = 15 mm/s: 100 mm in about 7 s,
+/// plus back-off (800 ms, about 12 mm) and a generous margin = 20 s.
 inline constexpr std::array<AxisConfig, axis_count> default_configs{{
     {.settings = {.irun = 12, .ihold = 4, .iholdDelay = 6, .tpowerdown = 20, .spreadCycle = false, .tpwmThrs = 0, .pwmAutoscale = true,
                   .pwmAutograd = true, .microsteps = 16, .sgThrs = 100, .tcoolThrs = 0, .coolStep = false, .semin = 5, .semax = 2,

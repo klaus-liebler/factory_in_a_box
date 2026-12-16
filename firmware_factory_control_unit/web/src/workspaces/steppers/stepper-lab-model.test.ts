@@ -72,10 +72,12 @@ describe("stepper test bench: sensorless homing", () => {
 
 	it("DIAG speed and timeout for a stroke", () => {
 		expect(DIAG_MIN_SPEED).toBeCloseTo(104.2, 1);
-		// 100 mm at 6 mm/rev, 250 full steps/s = 7.5 mm/s: 13.3 s + 1.1 s, 30 % margin
+		// stepper 2: 100 mm at 12 mm/rev (two-start, 6 mm pitch), 250 full steps/s = 15 mm/s: 6.7 s + 1.1 s, 30 % margin
+		expect(homingTimeoutMs(100, 12, -250)).toBe(10_500);
+		expect(homingTimeoutMs(100, 12, 200)).toBe(12_500);
+		expect(homingTimeoutMs(100, 12, 0)).toBe(0);
+		// a single-start 6 mm screw would need twice the stroke time
 		expect(homingTimeoutMs(100, 6, -250)).toBe(19_000);
-		expect(homingTimeoutMs(100, 6, 200)).toBe(23_500);
-		expect(homingTimeoutMs(100, 6, 0)).toBe(0);
 	});
 
 	it("homing parameters the firmware refuses", () => {

@@ -109,6 +109,20 @@ TEST(StepperConfig, HomingSpeedSignIsTheDirectionOfManualMoves) {
     EXPECT_EQ(p.timeout_ms, 20'000u);
 }
 
+// The boot homing of stepper 1 stopped right at its start (SG_RESULT 78 <= 200): the drivers had just
+// been switched on, StealthChop was not tuned. A homing starts only after 500 ms of switched-on drivers.
+// The stall detection keeps the driver's 300 ms dead time: with 500 ms (100 full steps at 200 full
+// steps/s) stepper 1 rattled at the end stop - from position 0 the slide reached it before the
+// detection started, and a motor that already loses steps shows no low SG_RESULT (2026-12-16).
+TEST(StepperConfig, HomingWaitsForTheSwitchedOnDrivers) {
+    EXPECT_EQ(homing_params(default_configs[0].homing).dead_time_ms, 300u);
+    EXPECT_EQ(homing_params(default_configs[1].homing).dead_time_ms, 300u);
+    EXPECT_FALSE(homing_may_start(false, 0, 10'000));
+    EXPECT_FALSE(homing_may_start(true, 1'000, 1'499));
+    EXPECT_TRUE(homing_may_start(true, 1'000, 1'500));
+    EXPECT_TRUE(homing_may_start(true, 0xFFFF'FF00u, 0x0000'0200u));  // across the wrap of the ms counter
+}
+
 // The homing at the start runs with what the web page saved for the axis: setup() loads the record,
 // applies its TMC settings, and tick_homing() hands homing_params(homing) to the driver - the homing's
 // own SGTHRS, speed and timeout, not the TMC settings' SGTHRS; the same path as a homing from the page.

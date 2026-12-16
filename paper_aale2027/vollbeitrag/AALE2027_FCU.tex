@@ -108,6 +108,8 @@ Diese Testkette hatte eine bemerkenswerte Folge: Der Autor konnte mit dem vollst
 
 Die vierte Stufe läuft auf der realen FCU. Ein C\#-Programm auf dem PC flasht eine eigene Testfirmware und die Netzwerk-Firmware über den ST-LINK, stellt DHCP, DNS, SNTP und einen MQTT-Broker bereit und prüft Kernel, Peripherie der Platine (SD-Karte, Sensoren, Schrittmotoren), USB und alle Protokolle von außen, darunter OPC UA mit dem .NET-Referenzstack der OPC Foundation; nur ein vollständig bestandener Lauf erzeugt einen Prüfbericht im PDF-Format. Darüber hinaus laufen etablierte Konformitätssuiten anderer Projekte gegen die Platine: tlsfuzzer und testssl.sh für TLS, die Autobahn-Testsuite für WebSocket, der MQTT-Testbroker von Eclipse Paho und ssh-audit. Sie deckten Fehler auf, die keine eigene Stufe zeigte, etwa Verbindungsplätze, die nach dem Schließen in TIME\_WAIT blockiert blieben, fehlende UTF-8-Prüfung in WebSocket-Textnachrichten und TLS-Fehler, die ohne Alert endeten; alle sind behoben und mit Regressionstests abgesichert. Tabelle~\ref{tab:tests} fasst die Testkette zusammen.
 
+Für CANopen gibt es mit dem Conformance Test Tool der CiA ein offizielles Prüfwerkzeug, das den Prüfplan CiA~310-1 für Geräte nach CiA~301 umsetzt~\cite{ciactt}. Es setzt einen COTI-Treiber des CAN-Adapters voraus, den es für den im Labor verwendeten slcan-Adapter nicht gibt, und der Prüfplan steht nur CiA-Mitgliedern zur Verfügung. Deshalb entstand eine eigene Testsuite in Anlehnung an dieses Werkzeug. Sie übernimmt dessen öffentlich beschriebene Prüfbereiche: EDS-Prüfung nach CiA~306, Objektverzeichnis gegen EDS, NMT, Heartbeat, SDO, PDO, SYNC, EMCY sowie Speichern und Laden. Jeder der 122 Testfälle trägt eine ID aus Bereich und Nummer, und ein Lauf erzeugt wie das CiA-Werkzeug ein Prüfprotokoll mit der Identität des Prüflings und der Prüfsumme der EDS. Als Master dient die unabhängige Bibliothek python-canopen~\cite{pythoncanopen}. Was ein korrekter Master nie sendet, also falsche Toggle-Bits, verlorene Blocksegmente, falsche CRC oder abgebrochene Transfers, erzeugt die Suite mit rohen Frames. Ein zusätzlicher Bereich geht über den Prüfplan hinaus und prüft die Robustheit mit Zufallsframes, Volllast und Dauerlauf. Dieselbe Suite läuft ohne Hardware gegen den Slave-Code der FCU auf dem PC. Sie fand einen Fehler in der generierten EDS: Die PDO-Mappings listen nur die voreingestellten Einträge, obwohl der Slave acht bedient. Ein Master, der sich nach der EDS richtet, sieht deshalb nicht, wie viele Objekte er abbilden darf.
+
 \begin{table}[htbp]
 \centering
 \small
@@ -125,6 +127,7 @@ Hardware (FCU Rev.~3) & C\#-Testprogramm und Testfirmware, 83 Prüfungen: Kernel
 TLS-Konformität & tlsfuzzer (57 Skripte, 2677 Verbindungen), testssl.sh & Note A+; Abweichungen nur bei bewusst nicht angebotenen Verfahren \\[2pt]
 WebSocket & Autobahn-Testsuite, 247 Fälle & 240 bestanden, 7 abgelehnte 64-KiB-Nachrichten \\[2pt]
 MQTT, SSH & Paho-MQTT-Testbroker; ssh-audit & 6/6 ohne Verstoß; Hinweise zu P-256 \\[2pt]
+CANopen & eigene Suite in Anlehnung an CiA~310-1, 122 Fälle in 10 Bereichen, Master python-canopen & am PC 118 bestanden, 1 Befund (EDS); am Bus ausstehend \\[2pt]
 \bottomrule
 \end{tabular}
 \end{table}

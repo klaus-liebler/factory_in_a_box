@@ -1,4 +1,4 @@
-"""Robustness: random frames on every identifier the node listens to, SDO bursts, foreign traffic at full
+"""B1 Robustheit (ueber CiA 310-1 hinaus): random frames on every identifier the node listens to, SDO bursts, foreign traffic at full
 load, and a soak test over minutes or hours. Afterwards the node must answer correctly, keep its
 heartbeat and must not have rebooted (a boot-up nobody asked for).
 
@@ -15,8 +15,9 @@ import time
 import pytest
 
 from fcu_can import NMT_RESET_COMM, NMT_RESET_NODE, NMT_START, STATE_BOOTUP
+from steps import HB_MS
 
-HB_MS = 100
+pytestmark = pytest.mark.area("B1")
 
 
 class Fuzzer:
@@ -134,6 +135,19 @@ def test_foreign_traffic_at_full_load(node):
     hb = [m.timestamp for m in node.rec.since(mark, node.heartbeat_id)]
     gaps = [(b - a) * 1000 for a, b in zip(hb, hb[1:])]
     assert reads > 50 and gaps and max(gaps) < 1.5 * HB_MS, (reads, sent[0], max(gaps, default=None))
+
+
+@pytest.mark.hardware
+def test_can_counters_count(node):
+    """6032h (the region "CAN-Bus"): the FCU counts what it receives; the bus is error-free."""
+    sdo = node.node.sdo
+    rx0 = sdo[0x6032][2].raw
+    for _ in range(20):
+        sdo.upload(0x1000, 0)
+    time.sleep(1.2)  # the firmware takes the counters once a second
+    rx1, state = sdo[0x6032][2].raw, sdo[0x6032][5].raw
+    assert rx1 - rx0 >= 20, (rx0, rx1)
+    assert state == 0, f"bus state {state} (1 error passive, 2 bus-off)"
 
 
 @pytest.mark.hardware

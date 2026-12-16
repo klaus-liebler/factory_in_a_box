@@ -1,5 +1,10 @@
-"""SDO server, error cases with raw frames: abort codes, wrong toggle bits, wrong lengths, lost and
-repeated block segments, wrong CRC, timeouts, client aborts. After each, the server serves again."""
+"""A5 SDO, Fehlerfaelle mit rohen Frames: abort codes, wrong toggle bits, wrong lengths, lost and repeated
+block segments, wrong CRC, timeouts, client aborts. After each, the server serves again."""
+
+
+
+
+
 from __future__ import annotations
 
 import struct
@@ -7,17 +12,14 @@ import time
 
 import pytest
 
-from fcu_can import Abort, NMT_PRE_OP, NMT_START, crc16
-
-CYCLE = 0x1006
-
-
-def u32(b: bytes) -> int:
-    return struct.unpack("<I", b)[0]
+from fcu_can import (LOAD, NMT_PRE_OP, NMT_RESET_COMM, NMT_RESET_NODE, NMT_START, NMT_STOP, SAVE, STATE_BOOTUP,
+                     STATE_OPERATIONAL, STATE_PRE_OP, STATE_STOPPED, Abort, crc16)
+from steps import (CAN_TX_COUNT, CYCLE, ERROR_REGISTER, FIXED, FREE_TPDO, HB_MS, INVALID, MONITORED, alive, emcy,
+                   entries, is_mapping, map_tpdo, operational, pdo_frames, set_heartbeat, short_rpdo, state_after,
+                   state_now, still_serves, syncs, tpdo_ids, u32, watch)
 
 
-def still_serves(node) -> None:
-    assert u32(node.node.sdo.upload(0x1018, 2)) == node.od.device_information.product_number
+pytestmark = pytest.mark.area("A5")
 
 
 @pytest.mark.parametrize("index,sub,data,code", [
@@ -230,15 +232,4 @@ def test_block_upload_start_twice(node):
     node.raw.responses(mark, 1)
     a = node.raw.request(bytes([0xA3]) + bytes(7))
     assert node.raw.abort_code(a) == Abort.COMMAND
-    still_serves(node)
-
-
-# ---- access by NMT state -------------------------------------------------------------------------
-def test_pdo_parameters_in_operational(node):
-    """The inhibit time of a valid TPDO cannot change; in OPERATIONAL, as in PRE-OPERATIONAL."""
-    node.nmt(NMT_START)
-    time.sleep(0.05)
-    assert node.raw.download_expedited(0x1800, 3, struct.pack("<H", 10)) == Abort.UNSUPPORTED_ACCESS
-    node.nmt(NMT_PRE_OP)
-    time.sleep(0.05)
     still_serves(node)

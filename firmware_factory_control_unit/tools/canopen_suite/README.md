@@ -28,6 +28,7 @@ python -m pytest tools/canopen_suite --channel COM15
 | `--node 0x20` | Node-ID der FCU |
 | `--allow-outputs` | auch Tests, die Ventile über RPDO schalten (Ventil 1 kurz an). Ohne den Schalter erreicht kein Test einen Ausgang |
 | `--soak-minutes N` | Dauerlauf über N Minuten (zufällige Frames, SDO, PDO in OPERATIONAL) |
+| `--report datei.md` | Prüfprotokoll schreiben (siehe unten) |
 | `--iut-exe PFAD` | statt Bus der FCU-Slave am PC (siehe unten) |
 | `-k sdo`, `-x`, `-v` | pytest wie üblich |
 
@@ -40,17 +41,28 @@ Kommunikationsobjekte (1005h–1029h, PDO-Parameter); 1010h „save“ hält die
 Ausschalten, die Suite nimmt es am Ende mit 1011h „load“ zurück. Die zufälligen Frames senden ohne
 `--allow-outputs` keine RPDOs, kein NMT-Start und keine SDO-Schreibzugriffe außerhalb von 1000h–1FFFh.
 
-## Was geprüft wird
+## Was geprüft wird: Prüfbereiche in Anlehnung an CiA 310-1
 
-| Datei | Inhalt |
-|---|---|
-| `test_eds.py` | Identität (1000h, 1008h–100Ah, 1018h, 1200h); jeder der rund 1200 Einträge der EDS lesbar und mit der Länge seines Datentyps; alle Voreinstellungen des Kommunikationsbereichs wie in der EDS; Sub-Index 0 der Records; Sub-Index hinter dem letzten → 06090011; jeder nicht gelistete Index in 1000h–1FFFh und jeder 16. dahinter → 06020000; jeder ro-Eintrag lehnt Schreiben ab (06010002) und bleibt unverändert; Zähler in 6032h (nur Hardware) |
-| `test_nmt.py` | Boot-up nach beiden Resets, alle Zustandsübergänge mit sofortigem Heartbeat, Befehl an alle, fremde und kaputte NMT-Befehle ignoriert, STOPPED ohne SDO, Heartbeat-Periode (Mittel ±5 ms, keine Lücke über 1,5 Perioden), 1017h = 0 |
-| `test_sdo.py` | beschleunigt, segmentiert und Block hoch und runter (mit und ohne CRC, Unterblöcke von 2 Segmenten, Protokollwechsel unter der Schwelle), Größe angegeben oder nicht, SDO in OPERATIONAL, 500 Anfragen hintereinander |
-| `test_sdo_faults.py` | 15 Abort-Codes beim Schreiben, Lesen unbekannter Objekte, unbekannter Befehl, Segment ohne Transfer, falsches Toggle-Bit hoch und runter, Länge passt nicht zur Ankündigung, Server-Timeout (05040000), Client-Abbruch, neuer Transfer ersetzt alten, zu kurze SDO-Frames, Block: falsche CRC, verlorenes Segment wird wiederholt, zu viele Daten, ungültige Blockgröße, weniger/zu viel quittiert, doppelter Start |
-| `test_pdo.py` | Pre-defined Connection Set, keine PDOs außerhalb OPERATIONAL, alle TPDOs beim Eintritt, Event-Timer, Master bildet TPDO selbst ab (von Hand und mit `tpdo.save()`), Mapping-Regeln, 8 Mapping-Plätze und der 9. (06040042), COB-ID-Regeln, SYNC mit Übertragungsart 0/1/3, SYNC in PRE-OP, geänderte SYNC-COB-ID; RPDO schaltet Ventil und Verlassen von OP setzt es zurück (`--allow-outputs`) |
-| `test_emcy_store.py` | kurzes RPDO → EMCY 8210h, 1001h, 1003h (8 Einträge, Löschen mit 0), EMCY aus mit Bit 31, kein EMCY in STOPPED, Reset Node löscht Fehler; Heartbeat-Überwachung: wartet auf den ersten Heartbeat, Ausfall → EMCY 8130h und 1029h (PRE-OP, bleiben, STOPPED), Rückkehr → EMCY 0000h, Ausgänge auf 0 (`--allow-outputs`), Knoten doppelt → 06040043; 1010h/1011h mit Heartbeat und umgemapptem PDO |
-| `test_robustness.py` | 3 × 3000 zufällige Frames auf alle Kennungen des Knotens, 64 SDO-Anfragen ohne Warten, 5 s Fremdverkehr bei voller Last mit laufendem SDO, danach kein ungewollter Neustart und Bus fehleraktiv; Dauerlauf (`--soak-minutes`) |
+Das offizielle CANopen Conformance Test Tool der CiA setzt den Prüfplan CiA 310-1 v1.1.0 um („lower
+test“ eines NMT-Slaves nach CiA 301 v4.2.0). Der Prüfplan selbst ist nur für CiA-Mitglieder
+erhältlich. Übernommen sind deshalb die Prüfbereiche, die die CiA für ihr Werkzeug öffentlich nennt
+(EDS, Objektverzeichnis gegen EDS, Dienste, NMT, Fehlerüberwachung, Speichern und Laden), nicht seine
+einzelnen Testfälle. Jeder Test trägt eine ID aus Bereich und laufender Nummer (A5.12). Mit
+`--report datei.md` entsteht wie beim CiA-Werkzeug ein Prüfprotokoll: Prüfling mit Identität aus 1008h
+bis 1018h, EDS mit Prüfsumme, Übersicht je Bereich und jede Prüfung mit Ergebnis.
+
+| Bereich | Datei | Inhalt |
+|---|---|---|
+| A1 EDS-Prüfung (CiA 306) | `test_a1_eds_file.py` | nur die Datei, ohne Bus: Abschnitte und Schlüssel, Objektlisten (jedes Objekt genau einmal, in der richtigen Liste, beschrieben), ObjectType/SubNumber/Sub-Index 0, Datentypen, Zugriff, PDOMapping, Voreinstellungen im Wertebereich ihres Typs, PDO-Anzahl und -Paare, voreingestellte Mappings, COB-IDs nach CiA 301 |
+| A2 Objektverzeichnis gegen EDS | `test_a2_object_dictionary.py` | Identität; jeder der rund 1200 Einträge lesbar und mit der Länge seines Typs; Voreinstellungen des Kommunikationsbereichs; Sub-Index 0; hinter dem letzten Sub-Index 06090011; jeder nicht gelistete Index in 1000h–1FFFh und jeder 16. dahinter 06020000; ro-Einträge lehnen Schreiben ab |
+| A3 NMT-Zustandsmaschine | `test_a3_nmt.py` | Boot-up nach beiden Resets, alle Übergänge mit sofortigem Heartbeat, Befehl an alle, fremde und kaputte Befehle, STOPPED ohne SDO |
+| A4 Fehlerüberwachung | `test_a4_error_control.py` | Heartbeat-Periode (Mittel ±5 ms, keine Lücke über 1,5 Perioden), 1017h = 0; Heartbeat-Consumer: wartet auf den ersten Heartbeat, Ausfall → EMCY 8130h und 1029h (PRE-OP, bleiben, STOPPED), Rückkehr → EMCY 0000h, Knoten doppelt → 06040043, Ausgänge auf 0 (`--allow-outputs`) |
+| A5 SDO | `test_a5_sdo.py`, `test_a5_sdo_errors.py` | beschleunigt, segmentiert, Block hoch und runter (mit/ohne CRC, kleine Unterblöcke, Protokollwechsel); 15 Abort-Codes, falsches Toggle-Bit, Länge passt nicht, Server-Timeout, Client-Abbruch, kurze Frames, Block: falsche CRC, verlorenes Segment, zu viele Daten, ungültige Blockgröße, falsch quittiert |
+| A6 PDO | `test_a6_pdo.py` | Pre-defined Connection Set, keine PDOs außerhalb OPERATIONAL, alle TPDOs beim Eintritt, Event-Timer, eigenes Mapping (von Hand und mit `tpdo.save()`), Mapping-Regeln und -Plätze, COB-ID-Regeln, Inhibit-Zeit (PC-Slave), RPDO schaltet Ventil (`--allow-outputs`) |
+| A7 SYNC | `test_a7_sync.py` | Übertragungsart 0, 1, 3; kein SYNC-PDO in PRE-OP; 1005h |
+| A8 EMCY | `test_a8_emcy.py` | kurzes RPDO → 8210h, 1001h, 1003h (8 Einträge, Löschen mit 0), 1014h Bit 31, nicht in STOPPED, Reset Node löscht |
+| A9 Speichern und Laden | `test_a9_store_restore.py` | 1010h „save“ über beide Resets, mit umgemapptem PDO; 1011h „load“ |
+| B1 Robustheit (über CiA 310-1 hinaus) | `test_b1_robustness.py` | 3 × 3000 Zufallsframes, SDO-Salve, Volllast mit Fremdverkehr, danach kein ungewollter Neustart; Zähler und Buszustand (nur Hardware); Dauerlauf (`--soak-minutes`) |
 
 Die Suite ohne Hardware prüfen (der Slave-Code der FCU mit ihrem Objektverzeichnis und ihren
 PDO-Tabellen am PC, `tests/host/canopen_fcu_iut.cpp`, Zeit läuft mit der echten Zeit mit):
@@ -60,14 +72,14 @@ cd tests/host; cmake --preset host; cmake --build --preset host; cd ../..
 python -m pytest tools/canopen_suite --allow-outputs --iut-exe build/host-tests/canopen_fcu_iut.exe
 ```
 
-Stand 16.12.2026 gegen den PC-Slave: 111 bestanden, 3 übersprungen (nur Hardware, Dauerlauf),
+Stand 16.12.2026 gegen den PC-Slave: 118 bestanden, 3 übersprungen (nur Hardware, Dauerlauf),
 1 erwarteter Fehlschlag (Befund unten). Am Bus ist die Suite noch nicht gelaufen.
 
 ## Befunde
 
 - **EDS:** Die PDO-Mappings 1600h/1A00h listen nur die voreingestellten Einträge, der Slave bedient
   aber immer 8 (dynamisches Mapping). Ein Master, der sich nach der EDS richtet, sieht nicht, wie viel
-  er abbilden darf. `test_the_eds_lists_all_eight_entries_of_a_pdo_mapping` steht deshalb auf xfail.
+  er abbilden darf. A1.08 steht deshalb auf xfail.
 - **python-canopen 2.4.1:** Beim Block-Upload prüft es die CRC, sobald der Server sie kann, auch wenn
   es selbst keine angefordert hat. Nach CiA 301 gilt die CRC nur, wenn beide sie wollen; der Slave
   schickt dann 0. Der Fall ohne CRC wird deshalb von Hand geprüft.

@@ -1,28 +1,25 @@
-"""NMT slave and heartbeat producer (CiA 301 7.2.8): boot-up, the state machine, commands to this node,
-to all and to others, STOPPED serves no SDO, the heartbeat period."""
+"""A3 NMT-Zustandsmaschine (CiA 301 7.2.8.2.1, 7.3.2): boot-up after both resets, every transition with its
+immediate heartbeat, commands to all, to others and broken ones, STOPPED serves no SDO."""
+
+
+
+
+
 from __future__ import annotations
 
-import statistics
+import struct
 import time
 
 import pytest
 
-from fcu_can import (NMT_PRE_OP, NMT_RESET_COMM, NMT_RESET_NODE, NMT_START, NMT_STOP, STATE_BOOTUP,
-                     STATE_OPERATIONAL, STATE_PRE_OP, STATE_STOPPED)
-
-HB_MS = 100
-
-
-def set_heartbeat(node, ms: int) -> None:
-    node.node.sdo[0x1017].raw = ms
+from fcu_can import (LOAD, NMT_PRE_OP, NMT_RESET_COMM, NMT_RESET_NODE, NMT_START, NMT_STOP, SAVE, STATE_BOOTUP,
+                     STATE_OPERATIONAL, STATE_PRE_OP, STATE_STOPPED, Abort, crc16)
+from steps import (CAN_TX_COUNT, CYCLE, ERROR_REGISTER, FIXED, FREE_TPDO, HB_MS, INVALID, MONITORED, alive, emcy,
+                   entries, is_mapping, map_tpdo, operational, pdo_frames, set_heartbeat, short_rpdo, state_after,
+                   state_now, still_serves, syncs, tpdo_ids, u32, watch)
 
 
-def state_after(node, command: int, target: int | None = None, timeout: float = 0.3) -> int | None:
-    """The NMT command; the state of the first heartbeat after it (the slave sends one at once)."""
-    mark = node.rec.mark()
-    node.nmt(command, target)
-    m = node.rec.wait(node.heartbeat_id, timeout, mark)
-    return None if m is None else m.data[0]
+pytestmark = pytest.mark.area("A3")
 
 
 @pytest.mark.parametrize("command", [NMT_RESET_COMM, NMT_RESET_NODE], ids=["reset_comm", "reset_node"])
@@ -75,23 +72,3 @@ def test_stopped_serves_no_sdo(node):
     assert set(node.heartbeats(mark)) == {STATE_STOPPED}  # the heartbeat goes on
     assert state_after(node, NMT_PRE_OP) == STATE_PRE_OP
     assert node.node.sdo.upload(0x1000, 0) is not None
-
-
-def test_heartbeat_period(node):
-    """1017h = 100 ms: the heartbeats 100 ms apart on average, none later than 1.5 periods."""
-    set_heartbeat(node, HB_MS)
-    frames = node.rec.collect(node.heartbeat_id, 3.0)
-    t = [m.timestamp for m in frames]
-    gaps = [(b - a) * 1000 for a, b in zip(t, t[1:])]
-    assert len(gaps) >= 25, len(gaps)
-    assert abs(statistics.mean(gaps) - HB_MS) < 5, statistics.mean(gaps)
-    assert max(gaps) < 1.5 * HB_MS, max(gaps)
-
-
-def test_heartbeat_off_and_on_again(node):
-    set_heartbeat(node, 0)
-    assert not node.rec.collect(node.heartbeat_id, 1.5), "heartbeat with 1017h = 0"
-    mark = node.rec.mark()
-    set_heartbeat(node, 200)
-    first = node.rec.wait(node.heartbeat_id, 0.5, mark)
-    assert first is not None and first.data[0] == STATE_PRE_OP

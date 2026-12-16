@@ -1,19 +1,26 @@
-"""SDO server, good cases (CiA 301 7.2.4): every transfer type up and down, through python-canopen's
-client. Downloads go to 1006h (communication cycle period), which only stores the value; the
-application has no SDO-writable entry longer than 4 bytes, so segmented and block downloads carry 4."""
+"""A5 SDO, Gutfaelle (CiA 301 7.2.4): every transfer type up and down. Downloads go to 1006h (communication
+cycle period), which only stores the value; the application has no SDO-writable entry longer than 4
+bytes, so segmented and block downloads carry 4."""
+
+
+
+
+
 from __future__ import annotations
 
 import struct
+import time
 
 import pytest
 
-from fcu_can import NMT_START, crc16
+from fcu_can import (LOAD, NMT_PRE_OP, NMT_RESET_COMM, NMT_RESET_NODE, NMT_START, NMT_STOP, SAVE, STATE_BOOTUP,
+                     STATE_OPERATIONAL, STATE_PRE_OP, STATE_STOPPED, Abort, crc16)
+from steps import (CAN_TX_COUNT, CYCLE, ERROR_REGISTER, FIXED, FREE_TPDO, HB_MS, INVALID, MONITORED, alive, emcy,
+                   entries, is_mapping, map_tpdo, operational, pdo_frames, set_heartbeat, short_rpdo, state_after,
+                   state_now, still_serves, syncs, tpdo_ids, u32, watch)
 
-CYCLE = 0x1006
 
-
-def u32(b: bytes) -> int:
-    return struct.unpack("<I", b)[0]
+pytestmark = pytest.mark.area("A5")
 
 
 def test_expedited_uploads(node):

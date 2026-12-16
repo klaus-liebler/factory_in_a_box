@@ -1,25 +1,28 @@
-"""The object dictionary against the EDS: identity, every entry readable with the right length, the
-defaults of the communication area, nothing that the EDS does not list, read-only stays read-only."""
+"""A2 Objektverzeichnis gegen EDS (in Anlehnung an CiA 310-1): identity, every entry of the EDS readable
+with its length, the defaults of the communication area, nothing the EDS does not list, read-only stays
+read-only."""
+
+
+
+
+
 from __future__ import annotations
 
 import struct
+import time
 
 import pytest
 from canopen import objectdictionary as odm
 from canopen.objectdictionary import datatypes as dt
 
-from fcu_can import Abort
+from fcu_can import (LOAD, NMT_PRE_OP, NMT_RESET_COMM, NMT_RESET_NODE, NMT_START, NMT_STOP, SAVE, STATE_BOOTUP,
+                     STATE_OPERATIONAL, STATE_PRE_OP, STATE_STOPPED, Abort, crc16)
+from steps import (CAN_TX_COUNT, CYCLE, ERROR_REGISTER, FIXED, FREE_TPDO, HB_MS, INVALID, MONITORED, alive, emcy,
+                   entries, is_mapping, map_tpdo, operational, pdo_frames, set_heartbeat, short_rpdo, state_after,
+                   state_now, still_serves, syncs, tpdo_ids, u32, watch)
 
-FIXED = {dt.BOOLEAN: 1, dt.INTEGER8: 1, dt.INTEGER16: 2, dt.INTEGER32: 4, dt.UNSIGNED8: 1, dt.UNSIGNED16: 2,
-         dt.UNSIGNED32: 4, dt.REAL32: 4, dt.INTEGER64: 8, dt.UNSIGNED64: 8, dt.REAL64: 8}
 
-
-def entries(od):
-    for obj in od.values():
-        if isinstance(obj, odm.ODVariable):
-            yield obj
-        else:
-            yield from obj.values()
+pytestmark = pytest.mark.area("A2")
 
 
 def test_identity(node):
@@ -81,10 +84,6 @@ def test_sub_index_zero_of_records_and_arrays_matches_the_eds(node):
     assert not failures, "\n".join(failures)
 
 
-def is_mapping(index: int) -> bool:
-    return 0x1600 <= index < 0x1800 or 0x1A00 <= index < 0x1C00
-
-
 def test_a_sub_index_past_the_last_is_no_sub_index(node):
     """Past the EDS's last sub-index: abort 06090011. PDO mappings always have 8 entries (sub-index 9)."""
     failures = []
@@ -94,15 +93,6 @@ def test_a_sub_index_past_the_last_is_no_sub_index(node):
         if got != Abort.NO_SUBINDEX:
             failures.append(f"{obj.index:04X}h:{last + 1}: {got!r}")
     assert not failures, "\n".join(failures)
-
-
-@pytest.mark.xfail(strict=True, reason="finding 16.12.2026: the generated EDS lists only the default entries "
-                   "of a PDO mapping, the slave serves 8 (dynamic mapping)")
-def test_the_eds_lists_all_eight_entries_of_a_pdo_mapping(node):
-    """A master that configures PDOs from the EDS sees how many objects it may map."""
-    short = [f"{obj.index:04X}h: {max(obj.subindices)}" for obj in node.od.values()
-             if is_mapping(obj.index) and max(obj.subindices) < 8]
-    assert not short, f"{len(short)} mappings with fewer than 8 entries, e.g. " + ", ".join(short[:5])
 
 
 def test_objects_the_eds_does_not_list_do_not_exist(node):
@@ -142,17 +132,3 @@ def test_read_only_entries_refuse_writes(node):
             if after != before and v.index < 0x6000:  # inputs (6000h-) may move on their own
                 failures.append(f"{v.index:04X}h:{v.subindex} {v.name}: changed {before.hex()} -> {after.hex()}")
     assert not failures, "\n".join(failures)
-
-
-@pytest.mark.hardware
-def test_can_counters_count(node):
-    """6032h (the region "CAN-Bus"): the FCU counts what it receives and sends; the bus is error-free."""
-    sdo = node.node.sdo
-    rx0 = sdo[0x6032][2].raw
-    for _ in range(20):
-        sdo.upload(0x1000, 0)
-    import time
-    time.sleep(1.2)  # the firmware takes the counters once a second
-    rx1, state = sdo[0x6032][2].raw, sdo[0x6032][5].raw
-    assert rx1 - rx0 >= 20, (rx0, rx1)
-    assert state == 0, f"bus state {state} (1 error passive, 2 bus-off)"

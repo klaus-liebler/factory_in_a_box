@@ -1,6 +1,11 @@
-"""PDOs and SYNC (CiA 301 7.2.2, 7.2.5): the pre-defined connection set, TPDOs on entering OPERATIONAL,
-by the event timer, on change with the inhibit time and on SYNC; a master maps its own TPDO; the rules
-for COB-IDs and mappings; RPDOs (outputs only with --allow-outputs)."""
+"""A6 PDO (CiA 301 7.2.2): the pre-defined connection set, TPDOs on entering OPERATIONAL, by the event timer
+and on change with the inhibit time; a master maps its own TPDO; the rules for COB-IDs and mappings;
+RPDOs (outputs only with --allow-outputs)."""
+
+
+
+
+
 from __future__ import annotations
 
 import statistics
@@ -9,53 +14,17 @@ import time
 
 import pytest
 
-from fcu_can import Abort, NMT_PRE_OP, NMT_START, NMT_STOP
-
-INVALID = 0x8000_0000
-FREE_TPDO = 4  # TPDO 5 (1804h/1A04h): not valid after power-on, free for the tests
-CAN_TX_COUNT = 0x6032_0120
-ERROR_REGISTER = 0x1001_0008
-
-
-def tpdo_ids(node) -> dict[int, int]:
-    """The valid TPDOs: COB-ID -> length in bytes (read over SDO)."""
-    out = {}
-    for n in range(0x200):
-        if 0x1800 + n not in node.od:
-            break
-        cob = node.node.sdo[0x1800 + n][1].raw
-        if cob & INVALID:
-            continue
-        count = node.node.sdo[0x1A00 + n][0].raw
-        bits = sum(node.node.sdo[0x1A00 + n][i].raw & 0xFF for i in range(1, count + 1))
-        out[cob & 0x7FF] = bits // 8
-    return out
+from fcu_can import (LOAD, NMT_PRE_OP, NMT_RESET_COMM, NMT_RESET_NODE, NMT_START, NMT_STOP, SAVE, STATE_BOOTUP,
+                     STATE_OPERATIONAL, STATE_PRE_OP, STATE_STOPPED, Abort, crc16)
+from steps import (CAN_TX_COUNT, CYCLE, ERROR_REGISTER, FIXED, FREE_TPDO, HB_MS, INVALID, MONITORED, alive, emcy,
+                   entries, is_mapping, map_tpdo, operational, pdo_frames, set_heartbeat, short_rpdo, state_after,
+                   state_now, still_serves, syncs, tpdo_ids, u32, watch)
 
 
-def operational(node) -> int:
-    mark = node.rec.mark()
-    node.nmt(NMT_START)
-    assert node.rec.wait(node.heartbeat_id, 0.3, mark) is not None
-    return mark
+pytestmark = pytest.mark.area("A6")
 
 
-def pdo_frames(node, mark: int) -> list:
-    return [m for m in node.rec.since(mark) if 0x180 <= m.arbitration_id < 0x580]
-
-
-def map_tpdo(node, n: int, entries: list[int], transmission: int = 254, event_ms: int = 0, inhibit: int = 0) -> int:
-    """TPDO n+1 over SDO, as a master does it: not valid, mapping, parameters, valid. Its COB-ID."""
-    sdo, cob = node.node.sdo, 0x1C0 + n
-    sdo[0x1800 + n][1].raw = INVALID | cob
-    sdo[0x1A00 + n][0].raw = 0
-    for i, e in enumerate(entries, 1):
-        sdo[0x1A00 + n][i].raw = e
-    sdo[0x1A00 + n][0].raw = len(entries)
-    sdo[0x1800 + n][2].raw = transmission
-    sdo[0x1800 + n][3].raw = inhibit
-    sdo[0x1800 + n][5].raw = event_ms
-    sdo[0x1800 + n][1].raw = cob
-    return cob
+VALVE1 = (0x7014, 1)
 
 
 def test_pre_defined_connection_set(node):
@@ -195,41 +164,15 @@ def test_cob_id_rules(node):
     assert 0x1C1 in ids and cob not in ids, ids
 
 
-# ---- SYNC --------------------------------------------------------------------------------------------
-def syncs(node, count: int, cob: int = 0x80, gap: float = 0.03) -> int:
-    mark = node.rec.mark()
-    for _ in range(count):
-        node.network.send_message(cob, b"")
-        time.sleep(gap)
+# ---- access by NMT state -------------------------------------------------------------------------
+def test_pdo_parameters_in_operational(node):
+    """The inhibit time of a valid TPDO cannot change; in OPERATIONAL, as in PRE-OPERATIONAL."""
+    node.nmt(NMT_START)
     time.sleep(0.05)
-    return mark
-
-
-@pytest.mark.parametrize("transmission,expected", [(1, 10), (3, 3), (0, 1)])
-def test_synchronous_tpdo(node, transmission, expected):
-    """10 SYNCs: type 1 every one, type 3 every third, type 0 only when changed (1001h stays 0)."""
-    cob = map_tpdo(node, FREE_TPDO, [ERROR_REGISTER], transmission=transmission)
-    operational(node)
+    assert node.raw.download_expedited(0x1800, 3, struct.pack("<H", 10)) == Abort.UNSUPPORTED_ACCESS
+    node.nmt(NMT_PRE_OP)
     time.sleep(0.05)
-    mark = syncs(node, 10)
-    got = [m for m in node.rec.since(mark) if m.arbitration_id == cob]
-    assert len(got) == expected, len(got)
-
-
-def test_no_synchronous_tpdo_in_pre_operational(node):
-    cob = map_tpdo(node, FREE_TPDO, [ERROR_REGISTER], transmission=1)
-    mark = syncs(node, 5)
-    assert not [m for m in node.rec.since(mark) if m.arbitration_id == cob]
-
-
-def test_sync_cob_id_changes(node):
-    cob = map_tpdo(node, FREE_TPDO, [ERROR_REGISTER], transmission=1)
-    node.node.sdo[0x1005].raw = 0xF0
-    operational(node)
-    mark = syncs(node, 3, 0x80)
-    assert not [m for m in node.rec.since(mark) if m.arbitration_id == cob]
-    mark = syncs(node, 3, 0xF0)
-    assert len([m for m in node.rec.since(mark) if m.arbitration_id == cob]) == 3
+    still_serves(node)
 
 
 # ---- with the FCU's slave on the PC: inputs on demand ----------------------------------------------------
@@ -249,10 +192,6 @@ def test_tpdo_on_change_with_inhibit_time(node):
     assert 8 <= len(frames) <= 15 and min(gaps) >= 45, (len(frames), gaps)
     assert struct.unpack("<H", frames[-1].data)[0] == 59  # the last value goes out after the inhibit time
     node.iut.set_register("i", 0, 0)
-
-
-# ---- RPDOs: they switch outputs ----------------------------------------------------------------------------
-VALVE1 = (0x7014, 1)
 
 
 @pytest.mark.outputs

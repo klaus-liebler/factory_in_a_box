@@ -185,6 +185,32 @@ struct Axis {
         return answered ? nullptr : "the TMC2209 does not answer (the settings are kept)";
     }
 
+    /// Before every homing: the driver initialised again and all settings of this axis written, then
+    /// GCONF/CHOPCONF read back (axis_config.hpp, "before every homing"); logs what the homing runs
+    /// with. nullptr: ready; otherwise why not.
+    const char* refresh_driver() noexcept {
+        const auto gstat = tmc.read(tm::gstat);  // init() clears it: reset/uv_cp since the last homing?
+        const auto if0 = tmc.read(tm::ifcnt);
+        if (!tmc.init(static_cast<dev::Tmc2209Microsteps>(mres_of(settings.microsteps)))) {
+            report(false);
+            return "TMC2209 does not answer";
+        }
+        if (const char* e = apply_settings(settings)) return e;
+        const auto if1 = tmc.read(tm::ifcnt);
+        const char* problem = driver_check_problem(tmc.read(tm::gconf), tmc.read(tm::chopconf), settings);
+        RTOS_LOG_INFO("stepper %u: before the homing GSTAT 0x%02lx, IFCNT +%u; IRUN %u, IHOLD %u, %u micro steps, "
+                      "homing %d full steps/s, SGTHRS %u: %s",
+                      number(), gstat ? static_cast<unsigned long>(*gstat) : 0xFFul,
+                      (if0 && if1) ? static_cast<unsigned>((*if1 - *if0) & 0xFFu) : 0u, unsigned{settings.irun},
+                      unsigned{settings.ihold}, unsigned{settings.microsteps}, int{homing_config.speed},
+                      unsigned{homing_config.sgThrs}, problem != nullptr ? problem : "read back ok");
+        if (gstat && (*gstat & tm::gstat_errors) != 0) {
+            RTOS_LOG_WARN("stepper %u: the TMC2209 had %s%s%s since the last check (settings written again)", number(),
+                          (*gstat & 1u) ? "reset " : "", (*gstat & 2u) ? "drv_err " : "", (*gstat & 4u) ? "uv_cp" : "");
+        }
+        return problem;
+    }
+
     /// One answered (or unanswered) access; three failures in a row drop the driver.
     void report(bool answered) noexcept {
         if (driver.result(answered)) {
@@ -205,7 +231,9 @@ struct Axis {
                 measuring = std::exchange(measure_next, false);
                 rtos::devices::Tmc2209Homing params = homing_params(homing_config);
                 params.stop_on_stall = !measuring;
-                homing = driver.present() && tmc.start_homing(params, now);
+                const char* why = driver.present() ? refresh_driver() : "TMC2209 not addressed";
+                homing = why == nullptr && tmc.start_homing(params, now);
+                if (why == nullptr && !homing) why = "TMC2209 does not answer";
                 homing_sg_thrs = homing_config.sgThrs;
                 homed = false;
                 stall_stopped = false;
@@ -215,8 +243,7 @@ struct Axis {
                 if (!homing) {
                     last_homing = Homed::error;
                     registers.set_holding(start_homing_reg, 3);
-                    RTOS_LOG_WARN("stepper %u: homing not started (TMC2209 %s)", number(),
-                                  driver.present() ? "does not answer" : "not addressed");
+                    RTOS_LOG_WARN("stepper %u: homing not started (%s)", number(), why);
                 } else if (measuring) {
                     RTOS_LOG_INFO("stepper %u: SG_RESULT measurement (%d full steps/s, %u ms, no stop at a stall)", number(),
                                   int{homing_config.speed}, unsigned{homing_config.timeoutMs});

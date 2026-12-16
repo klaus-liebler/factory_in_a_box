@@ -249,3 +249,20 @@ TEST(StepperConfig, SgRecordKeepsTheMinimumWhenItMerges) {
 }
 
 }  // namespace
+
+// Before every homing the registers are written again and checked: GCONF as init() and the settings
+// leave it, CHOPCONF's MRES as the axis' micro steps; a driver with its reset values fails the check.
+TEST(StepperConfig, DriverCheckBeforeTheHomingFindsAResetDriver) {
+    namespace tm = rtos::devices::tmc2209;
+    const auto& s = default_configs[0].settings;  // 16 micro steps, StealthChop
+    EXPECT_EQ(mres_of(256), 0u);
+    EXPECT_EQ(mres_of(16), 4u);
+    EXPECT_EQ(mres_of(1), 8u);
+    const std::uint32_t chop16 = 0x1000'0053u | (4u << tm::chopconf_mres_pos);
+    EXPECT_EQ(driver_check_problem(expected_gconf(false), chop16, s), nullptr);
+    // after a reset: GCONF 0x00000041 (pdn_disable from OTP, no mstep_reg_select), MRES 0 (256)
+    EXPECT_NE(driver_check_problem(0x41u, 0x1000'0053u, s), nullptr);
+    EXPECT_NE(driver_check_problem(expected_gconf(false), 0x1000'0053u, s), nullptr);
+    EXPECT_NE(driver_check_problem(expected_gconf(true), chop16, s), nullptr);  // SpreadCycle not asked for
+    EXPECT_NE(driver_check_problem(std::nullopt, chop16, s), nullptr);
+}

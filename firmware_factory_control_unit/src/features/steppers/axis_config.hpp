@@ -103,6 +103,37 @@ inline constexpr bool homing_dir_level = false;
     return {.speed = homing_vactual_speed(h.speed), .stall_threshold = h.sgThrs, .timeout_ms = h.timeoutMs};
 }
 
+// ---- before every homing: the driver's registers again ------------------------------------------------
+// The boot homing of stepper 1 stopped early while one started from the web page worked (2026-12-16):
+// a TMC2209 that reset after setup() wrote its settings (the motor supply came up later, an
+// undervoltage) homes with its reset values. So every homing (boot, web page, Modbus) writes the
+// axis' active settings again and reads GCONF and CHOPCONF back (IHOLD_IRUN, SGTHRS, TCOOLTHRS are
+// write-only: IFCNT counts the writes that arrived).
+
+/// The micro step resolution as CHOPCONF MRES (256 -> 0 ... 1 -> 8).
+[[nodiscard]] constexpr unsigned mres_of(unsigned microsteps) noexcept {
+    unsigned mres = 0;
+    while (mres < 8 && (256u >> mres) != microsteps) ++mres;
+    return mres;
+}
+
+/// GCONF as the driver's init() and the settings leave it (UART control, register micro steps).
+[[nodiscard]] constexpr std::uint32_t expected_gconf(bool spread_cycle) noexcept {
+    namespace tm = rtos::devices::tmc2209;
+    return tm::gconf_pdn_disable | tm::gconf_mstep_reg_select | tm::gconf_multistep_filt |
+           (spread_cycle ? tm::gconf_en_spreadcycle : 0u);
+}
+
+/// The read-back of the registers before a homing; nullptr: they hold what was written.
+[[nodiscard]] constexpr const char* driver_check_problem(std::optional<std::uint32_t> gconf, std::optional<std::uint32_t> chopconf,
+                                                        const wsp::TmcSettings& s) noexcept {
+    namespace tm = rtos::devices::tmc2209;
+    if (!gconf || !chopconf) return "GCONF/CHOPCONF not read back";
+    if ((*gconf & 0x3FFu) != expected_gconf(s.spreadCycle)) return "GCONF differs";
+    if (((*chopconf & tm::chopconf_mres_mask) >> tm::chopconf_mres_pos) != mres_of(s.microsteps)) return "CHOPCONF MRES differs";
+    return nullptr;
+}
+
 /// The flags behind a DIAG that rose from a driver error, for the log: DRV_STATUS (TMC2209 datasheet
 /// 5.5.3: otpw, ot, s2ga, s2gb, s2vsa, s2vsb, ola, olb = bits 0..7) and GSTAT (5.1: reset, drv_err,
 /// uv_cp = bits 0..2), the names of the set bits separated by blanks; "none" if no bit is set.

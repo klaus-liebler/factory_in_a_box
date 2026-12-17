@@ -1,11 +1,4 @@
 \documentclass[]{article}
-% aale.sty definiert \@tabular im alten Stil; ab LaTeX 2025-11 bricht das jede
-% tabular-Umgebung. Die Hooks behalten die Kernel-Definition und setzen nur \tablefont.
-\makeatletter
-\AddToHook{package/array/after}{\let\aalefix@tabular\@tabular}
-\AddToHook{package/aale/after}{\let\@tabular\aalefix@tabular}
-\AddToHook{env/tabular/begin}{\tablefont}
-\makeatother
 \usepackage{aale}
 \usepackage{graphicx}
 \usepackage{booktabs}

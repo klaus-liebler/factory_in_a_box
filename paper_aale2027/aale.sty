@@ -431,10 +431,15 @@
 \tabcolsep3bp
 \def\arraystretch{1.5}
 \usepackage{tabularx}
-\def\@tabular{\leavevmode
-  \hbox \bgroup\tablefont $\col@sep\tabcolsep \let\d@llarbegin\begingroup%$
-                                    \let\d@llarend\endgroup
-  \@tabarray}
+% Korrektur (17.12.2026): Die vier auskommentierten Zeilen (Original v0.26) stammen aus einer alten array.sty.
+% Seit LaTeX 2024 schließt \endtabular eine Gruppe mehr, jede Tabelle bricht dann mit „Extra }, or forgotten $“ ab.
+% Korrektur: aktuelle Definition aus array.sty behalten, \tablefont davor (wirkt nur in der Tabellenumgebung).
+%\def\@tabular{\leavevmode
+%  \hbox \bgroup\tablefont $\col@sep\tabcolsep \let\d@llarbegin\begingroup%$
+%                                    \let\d@llarend\endgroup
+%  \@tabarray}
+\let\aale@arraytabular\@tabular
+\def\@tabular{\tablefont\aale@arraytabular}
 
 \def\tablefont{\scriptsize}
 

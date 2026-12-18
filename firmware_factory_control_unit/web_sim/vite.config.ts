@@ -5,7 +5,7 @@ import { defineConfig, searchForWorkspaceRoot } from "vite";
 
 export default defineConfig({
 	base: "./",
-	// @rto5s/ui-shell kommt per file:-Link aus npm-packages: lit nur einmal buendeln und dem
+	// @klaus-liebler/ui-shell kommt per file:-Link aus npm-packages: lit nur einmal buendeln und dem
 	// Dev-Server die Dateien ausserhalb des Workspaces erlauben
 	resolve: { dedupe: ["lit", "lit-html", "@lit/reactive-element"] },
 	build: {

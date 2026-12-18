@@ -7,9 +7,9 @@
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "../devsim.css";
-import type { WorkspaceApp } from "@rto5s/ui-shell/shell/workspace-app.ts";
-import { setAppStatus } from "@rto5s/ui-shell/shell/status-bar.ts";
-import { setAppRibbon } from "@rto5s/ui-shell/shell/ribbon.ts";
+import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
+import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
+import { setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import { Poller, pollingGroup } from "../../core/poller.ts";
 import { fetchRegisters, regValue, writeRegister, type RegisterValues } from "../../core/registers.ts";
 import { REGIONS, type RegisterDef } from "../../../generated/register-map.ts";

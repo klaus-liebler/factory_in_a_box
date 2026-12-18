@@ -5,7 +5,7 @@
 // control source (polled with the workspace), writes registers with a readable error, and renders the bar that
 // says who switches the outputs, with the link to the System page when they are not released for this page.
 import { html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from "lit";
-import { openWorkspace } from "@rto5s/ui-shell/shell/ribbon.ts";
+import { openWorkspace } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import { fetchPlcStatus, isIec, PLC_STATE_NAMES, type PlcStatus } from "./plc.ts";
 import { writeRegister } from "./registers.ts";
 import type { RegisterDef } from "../../generated/register-map.ts";

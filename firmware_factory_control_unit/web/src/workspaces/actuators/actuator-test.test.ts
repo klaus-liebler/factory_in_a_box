@@ -36,15 +36,15 @@ vi.mock("../../core/plc.ts", async (importOriginal) => ({
 		dev.iec = iec;
 	},
 }));
-vi.mock("@rto5s/ui-shell/shell/dialogs.ts", () => ({ confirmDialog: async () => dev.confirm }));
+vi.mock("@klaus-liebler/ui-shell/shell/dialogs.ts", () => ({ confirmDialog: async () => dev.confirm }));
 const opened = vi.hoisted(() => [] as string[]);
-vi.mock("@rto5s/ui-shell/shell/ribbon.ts", async (importOriginal) => ({
+vi.mock("@klaus-liebler/ui-shell/shell/ribbon.ts", async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	openWorkspace: (path: string) => opened.push(path),
 }));
 
 import { register } from "../../core/registers.ts";
-import { appStatusOf } from "@rto5s/ui-shell/shell/status-bar.ts";
+import { appStatusOf } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import "./actuator-test-app.ts";
 import type { ActuatorTestApp } from "./actuator-test-app.ts";
 

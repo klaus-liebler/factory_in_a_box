@@ -5,10 +5,10 @@
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "./communication.css";
-import { sparkline } from "@rto5s/ui-shell/ui/charts.ts";
-import type { WorkspaceApp } from "@rto5s/ui-shell/shell/workspace-app.ts";
-import { openWorkspace, setAppRibbon } from "@rto5s/ui-shell/shell/ribbon.ts";
-import { setAppStatus } from "@rto5s/ui-shell/shell/status-bar.ts";
+import { sparkline } from "@klaus-liebler/ui-shell/ui/charts.ts";
+import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
+import { openWorkspace, setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
+import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
 import { comm } from "../../../generated/ws-protocol.ts";
 import { Poller, pollingGroup } from "../../core/poller.ts";
 import {

@@ -1,4 +1,4 @@
-// Entry point: builds the application window (@rto5s/ui-shell, shell/app-shell.ts) and registers the apps as workspaces;
+// Entry point: builds the application window (@klaus-liebler/ui-shell, shell/app-shell.ts) and registers the apps as workspaces;
 // the order of the RegisterApp() calls is the order in the workspace switcher, grouped by its section.
 // The first workspace ("/", the dashboard) is shown at the start. Next to them the WebSocket connection
 // (ws-client.ts) runs for the pushed data (e.g. the firmware log, log-store.ts).
@@ -6,9 +6,9 @@
 // Login first (core/auth.ts, docs/security.md): the page itself loads without one, but the device opens the
 // WebSocket only for a logged-in session. The workspaces a role cannot use are not offered (the device
 // refuses their requests anyway, per message).
-import "@rto5s/ui-shell/ui/base.css";
-import "@rto5s/ui-shell/ui/components.css";
-import "@rto5s/ui-shell/shell/app-shell.ts";
+import "@klaus-liebler/ui-shell/ui/base.css";
+import "@klaus-liebler/ui-shell/ui/components.css";
+import "@klaus-liebler/ui-shell/shell/app-shell.ts";
 import "./workspaces/dashboard/overview-app.ts";
 import "./workspaces/actuators/actuator-test-app.ts";
 import "./workspaces/registers/modbus-register-app.ts";
@@ -26,7 +26,7 @@ import "@fiab/plc/ide/plc-ide-app.ts";
 import "@fiab/plc/hmi/hmi-runtime-app.ts";
 import "./workspaces/steppers/stepper-lab-app.ts";
 import { addFu20, addSimulators } from "./workspaces/simulators.ts";
-import type { AppShell } from "@rto5s/ui-shell/shell/app-shell.ts";
+import type { AppShell } from "@klaus-liebler/ui-shell/shell/app-shell.ts";
 import { onWsStateChange, setConnectGuard, startWebSocketClient, wsState } from "./core/ws-client.ts";
 import { logEntries, startLogStore, subscribeLog } from "./core/log-store.ts";
 import { hasRole, logout, refreshSession, relaxedWarning, startOfflineSession, type Role, ROLE_LABEL, type Session } from "./core/auth.ts";

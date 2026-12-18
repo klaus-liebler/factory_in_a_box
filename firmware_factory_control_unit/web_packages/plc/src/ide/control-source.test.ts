@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const dialogs = vi.hoisted(() => ({ choice: null as string | null, asked: [] as string[] }));
-vi.mock("@rto5s/ui-shell/shell/dialogs.ts", async (importOriginal) => ({
+vi.mock("@klaus-liebler/ui-shell/shell/dialogs.ts", async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	choiceDialog: async (o: { title: string }) => {
 		dialogs.asked.push(o.title);
@@ -19,7 +19,7 @@ vi.mock("@rto5s/ui-shell/shell/dialogs.ts", async (importOriginal) => ({
 
 import { Simulator } from "./simulator.ts";
 import type { PlcDevice } from "./device.ts";
-import { appRibbonOf, type RibbonCommand } from "@rto5s/ui-shell/shell/ribbon.ts";
+import { appRibbonOf, type RibbonCommand } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import "./plc-ide-app.ts";
 
 /** A device with a control source: the simulator's program, the FCU's capabilities. */

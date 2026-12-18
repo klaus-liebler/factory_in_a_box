@@ -7,7 +7,7 @@ import type { DebugInfo } from "../compiler/compiler.ts";
 import { ELEM, elemOf, type Type } from "../compiler/types.ts";
 import type { Value } from "../ide/values.ts";
 import type { Completion, CompletionContext } from "../ide/st-editor.ts";
-import { COLORS } from "@rto5s/ui-shell/ui/colors.ts";
+import { COLORS } from "@klaus-liebler/ui-shell/ui/colors.ts";
 
 export type HmiKind = "button" | "switch" | "knob" | "slider" | "digital" | "gauge" | "bar" | "trend" | "led" | "label" | "alarm";
 

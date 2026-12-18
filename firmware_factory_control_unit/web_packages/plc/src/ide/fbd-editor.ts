@@ -9,7 +9,7 @@ import { BOXES, CONVERSIONS, catalog, networkTypes, newId, pinKey, pinsOf, type 
 import { evalBox, parseLive } from "./fbd-live.ts";
 import { pathOf, routeWires, type Rect } from "./fbd-route.ts";
 import { IO_VARS, type IoVar } from "./io-list.ts";
-import { confirmDialog } from "@rto5s/ui-shell/shell/dialogs.ts";
+import { confirmDialog } from "@klaus-liebler/ui-shell/shell/dialogs.ts";
 import type { Completion, CompletionContext } from "./st-editor.ts";
 import "./st-input.ts";
 

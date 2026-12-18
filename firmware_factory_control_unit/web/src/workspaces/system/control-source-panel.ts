@@ -7,7 +7,7 @@
 // switch to the PLC (never back).
 import { LitElement, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { confirmDialog } from "@rto5s/ui-shell/shell/dialogs.ts";
+import { confirmDialog } from "@klaus-liebler/ui-shell/shell/dialogs.ts";
 import { hasRole } from "../../core/auth.ts";
 import { fetchPlcStatus, isIec, PLC_STATE_NAMES, setControlSource, type PlcStatus } from "../../core/plc.ts";
 import { Poller } from "../../core/poller.ts";

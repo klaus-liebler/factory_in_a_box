@@ -5,10 +5,10 @@ import { customElement, state, query } from "lit/decorators.js";
 import "./power-management.css";
 import { fetchRegisters, regValue } from "../../core/registers.ts";
 import { Poller } from "../../core/poller.ts";
-import type { WorkspaceApp } from "@rto5s/ui-shell/shell/workspace-app.ts";
-import { drawLineChart } from "@rto5s/ui-shell/ui/line-chart.ts";
-import { setAppStatus } from "@rto5s/ui-shell/shell/status-bar.ts";
-import { openWorkspace, setAppRibbon } from "@rto5s/ui-shell/shell/ribbon.ts";
+import type { WorkspaceApp } from "@klaus-liebler/ui-shell/shell/workspace-app.ts";
+import { drawLineChart } from "@klaus-liebler/ui-shell/ui/line-chart.ts";
+import { setAppStatus } from "@klaus-liebler/ui-shell/shell/status-bar.ts";
+import { openWorkspace, setAppRibbon } from "@klaus-liebler/ui-shell/shell/ribbon.ts";
 import { SCALES } from "../../core/chart-scales.ts";
 
 // The longest selectable window is also the buffer size: up to 60 minutes are always kept, so switching to a

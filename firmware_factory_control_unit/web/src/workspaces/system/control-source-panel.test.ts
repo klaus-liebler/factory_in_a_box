@@ -27,7 +27,7 @@ vi.mock("../../core/auth.ts", async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	hasRole: () => dev.role,
 }));
-vi.mock("@rto5s/ui-shell/shell/dialogs.ts", () => ({
+vi.mock("@klaus-liebler/ui-shell/shell/dialogs.ts", () => ({
 	confirmDialog: async (d: { title: string }) => {
 		dev.asked.push(d.title);
 		return dev.confirm;

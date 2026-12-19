@@ -19,14 +19,17 @@
 \logofile{logo}
 
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
-% Nummernmarke im FiaB-Foto: #1 Ziffer, #2 Position der Ziffer, #3 Zielpunkt des Pfeils (leer: kein Pfeil)
+\usetikzlibrary{calc}
+% Nummernmarke im FiaB-Foto: #1 Ziffer, #2 Position der Ziffer, #3 Spitze der Sprechblase (leer: nur Kreis)
 \newcommand{\fiabmarke}[3]{%
   \if\relax\detokenize{#3}\relax\else
-    \draw[-{Latex[length=1.6mm]}, line width=0.7pt, white] (#2) -- (#3);
-    \draw[-{Latex[length=1.3mm]}, line width=0.35pt, black] (#2) -- (#3);
+    \filldraw[black, line width=1.2pt, line join=round] ($(#2)!1.5mm!90:(#3)$) -- (#3) -- ($(#2)!1.5mm!-90:(#3)$) -- cycle;
   \fi
-  \node[circle, draw=black, line width=0.4pt, fill=white, inner sep=0.6pt, minimum size=3.6mm, font=\scriptsize\sffamily\bfseries] at (#2) {#1};}
+  \node[circle, draw=black, line width=0.6pt, fill=white, inner sep=0pt, minimum size=5mm, font=\footnotesize\sffamily\bfseries] at (#2) {};
+  \if\relax\detokenize{#3}\relax\else
+    \fill[white] ($(#2)!1.5mm!90:(#3)$) -- (#3) -- ($(#2)!1.5mm!-90:(#3)$) -- cycle;
+  \fi
+  \node[inner sep=0pt, font=\footnotesize\sffamily\bfseries] at (#2) {#1};}
 \begin{document}
 \setcounter{page}{1}
 \maketitle
@@ -50,25 +53,25 @@ In einem Kreislaufprozess fertigt FiaB aus farbigen Holzklötzen kundenindividue
 
 \begin{figure}[htbp]
   \centering
-  % Ziffern über dem Foto: \fiabmarke{Nr.}{Ziffer x,y}{Zielpunkt x,y}
+  % Ziffern über dem Foto: \fiabmarke{Nr.}{Ziffer x,y}{Spitze x,y}
   % Koordinaten relativ zum Bild: (0,0) = links unten, (1,1) = rechts oben.
-  % Zielpunkt leer lassen ({}) = Ziffer ohne Pfeil.
+  % Spitze leer lassen ({}) = nur Kreis, sonst Sprechblase mit Spitze auf das Objekt.
   \begin{tikzpicture}
     \node[anchor=south west, inner sep=0] (fiab) {\includegraphics[width=0.8\textwidth]{bilder/fig_fiab.jpg}};
     \begin{scope}[x={(fiab.south east)}, y={(fiab.north west)}]
-      \fiabmarke{1}{0.35,0.68}{0.44,0.55}  % Knickarmroboter
-      \fiabmarke{2}{0.72,0.68}{0.81,0.62}  % Durchlaufregal
-      \fiabmarke{3}{0.30,0.46}{0.24,0.37}  % Montageplattform
-      \fiabmarke{4}{0.29,0.60}{0.235,0.57} % Hubachse
-      \fiabmarke{5}{0.31,0.97}{0.21,0.88}  % pneumatische Auflage
-      \fiabmarke{6}{0.50,0.68}{0.50,0.79}  % Förderband
-      \fiabmarke{7}{0.78,0.97}{0.78,0.89}  % Sortierportal
-      \fiabmarke{8}{0.69,0.35}{0.74,0.27}  % Kompressor
-      \fiabmarke{9}{0.94,0.38}{0.84,0.42}  % Druckbehälter
-      \fiabmarke{10}{0.56,0.27}{0.65,0.16} % Ventile mit Drossel
-      \fiabmarke{11}{0.84,0.15}{0.79,0.26} % Drucksensor
-      \fiabmarke{12}{0.60,0.42}{0.60,0.53} % Vakuumsauger
-      \fiabmarke{13}{0.45,0.09}{0.50,0.03} % RGB-LED-Streifen (Position geraten)
+      \fiabmarke{1}{0.42,0.42}{} % Knickarmroboter
+      \fiabmarke{2}{0.82,0.585}{} % Durchlaufregal
+      \fiabmarke{3}{0.30,0.33}{0.253,0.305} % Montageplattform
+      \fiabmarke{4}{0.23,0.60}{} % Hubachse
+      \fiabmarke{5}{0.21,0.875}{} % pneumatische Auflage
+      \fiabmarke{6}{0.50,0.78}{} % Förderband
+      \fiabmarke{7}{0.75,0.86}{} % Sortierportal
+      \fiabmarke{8}{0.74,0.215}{} % Kompressor
+      \fiabmarke{9}{0.82,0.43}{} % Druckbehälter
+      \fiabmarke{10}{0.565,0.17}{0.612,0.15} % Ventile mit Drossel
+      \fiabmarke{11}{0.745,0.35}{0.782,0.272} % Drucksensor
+      \fiabmarke{12}{0.565,0.50}{0.60,0.555} % Vakuumsauger
+      \fiabmarke{13}{0.192,0.45}{} % RGB-LED-Streifen
     \end{scope}
   \end{tikzpicture}
   \caption{Factory-in-a-Box in der aktuellen Ausbaustufe.}

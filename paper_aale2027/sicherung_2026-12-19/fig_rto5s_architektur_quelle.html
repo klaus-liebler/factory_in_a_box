@@ -1,0 +1,90 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  body{margin:0;background:#fff;font-family:"Inter","Segoe UI",Arial,Helvetica,sans-serif;color:#111}
+  #c{width:880px;padding:14px;box-sizing:border-box}
+  .row{display:flex;gap:8px;margin-bottom:8px;align-items:stretch}
+  .layer{border:1.5px solid #333;border-radius:6px;padding:6px 8px 8px;flex:1;background:#fff}
+  .lt{font-weight:700;font-size:13px;margin-bottom:5px;display:flex;justify-content:space-between}
+  .lt span{font-weight:400;font-size:11px;color:#444}
+  .boxes{display:flex;flex-wrap:wrap;gap:5px}
+  .b{border:1px solid #555;border-radius:4px;padding:4px 6px;font-size:11.5px;line-height:1.25;flex:1 1 auto;text-align:center;background:#fff}
+  .b small{display:block;font-size:10px;color:#333}
+  .ai{background:#dbe8f6}
+  .ext{background:#f3d9a8;border:1.5px dashed #8a5a00}
+  .gen{background:#d9efd9}
+  .hw{background:#eee}
+  .main{flex:1}
+  .side{width:160px;display:flex;flex-direction:column;gap:8px}
+  .side .layer{flex:0 0 auto}
+  .hub{background:#d9efd9;border:2px solid #2d6a2d;border-radius:6px;padding:6px;text-align:center;font-size:12.5px;font-weight:700;margin-bottom:8px}
+  .hub small{font-weight:400;font-size:10.5px;display:block}
+  .arrow{text-align:center;font-size:11px;color:#333;margin:-4px 0 4px}
+  .legend{display:flex;gap:14px;font-size:11px;margin-top:4px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:14px;height:11px;border:1px solid #555;margin-right:4px;vertical-align:-1px}
+  .tst .b{text-align:left}
+</style></head><body><div id="c">
+  <div class="layer" style="margin-bottom:8px"><div class="lt">Anwendungsbausteine (Frontend im Browser + Backend auf dem Gerät) <span>TypeScript / C++26</span></div>
+   <div class="boxes">
+    <div class="b ai">App-Shell<small>Ribbon, Statusleiste, Dialoge</small></div>
+    <div class="b ai">Systemverwaltung<small>Geräteinfo, Neustart, Log</small></div>
+    <div class="b ai">Update (OTA)<small>A/B-Slots, Bootrecord</small></div>
+    <div class="b ai">WLAN-Manager<small>Einrichtungs-AP, Scan, Zugangsdaten</small></div>
+    <div class="b ai">Benutzer und Rollen<small>PBKDF2, Sitzungen</small></div>
+    <div class="b ai">IEC 61131-3<small>Editor, Compiler, Laufzeit, Visualisierung</small></div>
+    <div class="b ai">SSH-Terminal, Log-Journal</div>
+   </div></div>
+  <div class="arrow">▲▼ binärer WebSocket über HTTPS (TLS 1.3), Protokolle aus Schemata generiert</div>
+  <div class="layer" style="margin-bottom:8px"><div class="lt">Kommunikationsprotokolle <span>ein Netzwerk-Thread, begrenzte Hintergrundschritte</span></div>
+   <div class="boxes">
+    <div class="b ai">HTTPS + WebSocket</div>
+    <div class="b ai">OPC UA Server<small>Basic256Sha256, Subscriptions</small></div>
+    <div class="b ai">Modbus TCP/RTU</div>
+    <div class="b ai">EtherCAT-Slave<small>CoE, PDO</small></div>
+    <div class="b ai">CANopen-Slave<small>NMT, SDO, PDO, EMCY</small></div>
+    <div class="b ai">BACnet/IP<small>COV, Alarme, Trends</small></div>
+    <div class="b ai">MQTT-Client</div>
+    <div class="b ai">DHCP · DNS · mDNS · SNTP</div>
+   </div></div>
+  <div class="layer" style="margin-bottom:8px"><div class="lt">Kommunikationskern</div>
+   <div class="boxes">
+    <div class="b ai">IP-Stack<small>IPv4/IPv6, TCP, UDP, mehrere Schnittstellen</small></div>
+    <div class="b ext">wolfSSL / wolfSSH<small>TLS 1.3, Kryptographie</small></div>
+    <div class="b ai">WLAN<small>Station und Access Point, WPA2</small></div>
+    <div class="b ai">USB-Device<small>CDC-ACM, CDC-NCM, WebUSB</small></div>
+    <div class="b ai">USB-PD-Sink</div>
+   </div></div>
+  <div class="layer" style="margin-bottom:8px"><div class="lt">Kernel und Basisdienste <span>ohne Heap, Exceptions, RTTI</span></div>
+   <div class="boxes">
+    <div class="b ai">Scheduler<small>O(1), Preemption-Threshold</small></div>
+    <div class="b ai">Synchronisation<small>Notifications, Semaphoren, Queues</small></div>
+    <div class="b ai">Pools, Timer-Wheel</div>
+    <div class="b ai">Log-Journal</div>
+    <div class="b ai">Dateisysteme<small>FAT · Flash-FS · Einstellungen</small></div>
+    <div class="b ai">SPS-VM<small>Bytecode, Verifier, Debugger</small></div>
+    <div class="b ai">Bewegung, Regelung<small>Rampen, PID</small></div>
+    <div class="b ai">Anzeige und Bedienung<small>Grafik, Menü, Dashboard</small></div>
+   </div></div>
+  <div class="layer" style="margin-bottom:8px"><div class="lt">Treiber <span>Bausteine an I²C, SPI, UART, 1-Wire, Timer/DMA</span></div>
+   <div class="boxes">
+    <div class="b ai">Antriebe<small>TMC2209 · Feetech STS</small></div>
+    <div class="b ai">Abstand und Licht<small>VL53L0X · TOFSense-F · TCS34725 · BH1750</small></div>
+    <div class="b ai">Klima und Druck<small>AHT2x · HDC1080 · BME280 · CCS811 · MS4525DO · DS18B20</small></div>
+    <div class="b ai">Analog-Digital-Wandler<small>HX711 · INA226 · ADS1115</small></div>
+    <div class="b ai">Bewegung<small>MPU-6050 · LSM6DS3</small></div>
+    <div class="b ai">Ein-/Ausgabe, LEDs<small>PCA9555 · PCA9685 · WS2812</small></div>
+    <div class="b ai">Anzeigen<small>SSD1306 · ST7789</small></div>
+    <div class="b ai">Audio<small>TAS5805M · NAU88C22</small></div>
+    <div class="b ai">Kommunikation<small>LAN8742 (Ethernet-PHY) · W5500 (Ethernet über SPI) · LAN9253 (EtherCAT)</small></div>
+    <div class="b ai">Versorgung<small>CH224Q · FUSB302B (USB-PD)</small></div>
+   </div></div>
+  <div class="layer"><div class="lt">Ports <span>Hardwarezugriff nur über C++-Concepts, Konfiguration zur Übersetzungszeit geprüft</span></div>
+   <div class="boxes" style="flex-wrap:nowrap">
+    <div class="b ai" style="flex:0 0 32%">CPU-Ports<small>Cortex-M33 · M7 · M4 · M3 · Xtensa LX7 · Host (Mock-CPU für Tests auf dem PC)</small></div>
+    <div class="b ai" style="flex:1 1 0;min-width:0">On-Chip-Peripherie (STM32H5 · H7 · G4 · F4 · F1 · ESP32-S3)<small>GPIO · UART · I²C · SPI · Timer · DMA · ADC · CAN · Ethernet · USB · SDMMC · WLAN · Takt- und Energieverwaltung · Watchdog</small></div>
+   </div></div>
+<div class="legend">
+ <span><i class="ai" style="background:#dbe8f6"></i>vollständig KI-generiert</span>
+ <span><i style="background:#f3d9a8;border-style:dashed"></i>bewusst übernommene Fremdkomponente</span>
+</div>
+</div></body></html>

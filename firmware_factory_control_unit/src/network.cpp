@@ -40,7 +40,9 @@
 #include "rtos/usb/cdc_ncm.hpp"
 #include "rtos/usb/descriptors.hpp"
 #include "rtos/usb/device.hpp"
+#include "rtos/usb/webusb.hpp"
 #include "task_monitor.hpp"
+#include "usb_registers.hpp"
 #include "watchdog.hpp"
 #include "web.hpp"
 
@@ -92,7 +94,7 @@ Stack stack{packet_pool};
 namespace {
 constexpr rn::InterfaceId eth_if = ethernet_interface;  // first attach(): unconfigured until DHCP
 
-// ---- USB: CDC-NCM (interfaces 0, 1) + CDC-ACM for Modbus RTU (interfaces 2, 3) -----------------
+// ---- USB: CDC-NCM (interfaces 0, 1) + CDC-ACM for Modbus RTU (2, 3) + WebUSB for the registers (4) ---
 namespace usb = rtos::usb;
 // The PC's NIC gets DEVICE_USB_NCM_MAC (iMACAddress); this end uses the same address with the
 // lowest bit of the last octet flipped, so the two ends of the link differ.
@@ -102,19 +104,33 @@ constexpr rn::MacAddress usb_device_mac = rn::MacAddress::from(
 constexpr usb::CdcNcmInfo ncm_info{.interface = 0, .notify_ep = 0x81, .out_ep = 0x02, .in_ep = 0x82,
                                    .string = 4, .mac_string = 5};
 constexpr usb::CdcAcmInfo acm_info{.interface = 2, .notify_ep = 0x83, .out_ep = 0x04, .in_ep = 0x84, .string = 6};
-constexpr auto usb_device_descriptor = usb::device_descriptor({});
+/// The registers for a page in the browser (usb_registers.hpp, docs/webusb.md).
+constexpr usb::WebUsbInfo webusb_info{.interface = 4, .out_ep = 0x05, .in_ep = 0x85, .string = 7};
+// release 2.00: Windows remembers per VID/PID/release whether a device has Microsoft OS descriptors (1.00
+// had none, 1.01 is MatPerfekt's STM32G431, which has the same test VID/PID)
+constexpr auto usb_device_descriptor = usb::device_descriptor({.release = 0x0200, .usb_version = 0x0210});
 constexpr auto usb_configuration = usb::configuration_descriptor(
-    {.max_power_ma = 100, .self_powered = true}, usb::cdc_ncm_function(ncm_info), usb::cdc_acm_function(acm_info));
-constexpr std::array<std::string_view, 6> usb_strings{
+    {.max_power_ma = 100, .self_powered = true}, usb::cdc_ncm_function(ncm_info), usb::cdc_acm_function(acm_info),
+    usb::webusb_function(webusb_info));
+/// Windows binds WinUSB to interface 4 only; NCM and ACM keep their drivers.
+constexpr auto usb_winusb = usb::ms_os_20_winusb("{0E9B4C52-6A0F-4D0B-9C57-2F61D8A3B7C4}", webusb_info.interface);
+constexpr auto usb_bos = usb::webusb_bos(usb_winusb);
+constexpr std::array<std::string_view, 7> usb_strings{
     "Klaus Liebler", "FactoryControl Unit", DEVICE_USB_SERIAL_STRING, "FactoryControl Network",
-    DEVICE_USB_NCM_MAC_STRING, "FactoryControl Modbus RTU"};
-constexpr usb::DeviceDescriptors usb_descriptors{usb_device_descriptor, usb_configuration, usb_strings};
+    DEVICE_USB_NCM_MAC_STRING, "FactoryControl Modbus RTU", "FactoryControl WebUSB"};
+constexpr usb::DeviceDescriptors usb_descriptors{.device = usb_device_descriptor,
+                                                .configuration = usb_configuration,
+                                                .strings = usb_strings,
+                                                .bos = usb_bos,
+                                                .ms_os_20 = usb_winusb};
 
 using UsbController = board::UsbDevice;
 UsbController usb_fs;
 RTOS_DMA_BUFFER usb::CdcNcm<Pool> ncm{ncm_info, packet_pool, usb_device_mac};
 usb::CdcAcm<> acm{acm_info};
-std::array<usb::Function*, 2> usb_functions{&ncm, &acm};
+usb::WebUsb<8, 16> webusb{webusb_info};  // 16 packets: an answer and a periodic message at their largest
+static_assert(2 * usb_registers::frame_packets <= 16 && usb_registers::packet_size == decltype(webusb)::packet_size);
+std::array<usb::Function*, 3> usb_functions{&ncm, &acm, &webusb};
 usb::Device<UsbController> usb_device{usb_fs, usb_descriptors, usb_functions};
 
 constexpr rn::Ipv4Config usb_address{.address = rn::Ipv4Address::from(192, 168, 173, 1),
@@ -190,7 +206,7 @@ constexpr std::array<bn::NotificationClassDef, 1> bacnet_classes{{
     {.instance = 1, .name = "Stoerungen", .description = "Stoermeldungen der Factory Control Unit",
      .priority = {64, 32, 128}, .ack_required = bn::transition::to_offnormal | bn::transition::to_fault},
 }};
-constexpr auto bacnet_firmware_revision = [] {
+constexpr auto firmware_revision = [] {
     std::array<char, 24> v{};
     std::size_t n = 0;
     for (const unsigned part : {unsigned{FW_VERSION_MAJOR}, unsigned{FW_VERSION_MINOR}, unsigned{FW_VERSION_PATCH}}) {
@@ -218,12 +234,24 @@ constexpr bn::DeviceConfig bacnet_config{
     .vendor_name = "Klaus Liebler",
     .vendor_id = 0,  // no ASHRAE vendor identifier of our own yet (like the EtherCAT vendor id 0)
     .model_name = "FactoryControl Unit",
-    .firmware_revision = std::string_view(bacnet_firmware_revision.data()),
-    .application_software_version = std::string_view(bacnet_firmware_revision.data()),
+    .firmware_revision = std::string_view(firmware_revision.data()),
+    .application_software_version = std::string_view(firmware_revision.data()),
     .serial_number = DEVICE_USB_SERIAL_STRING,
     .utc_offset_min = -60,  // CET
     .eu_summer_time = true,
 };
+/// The WebUSB register service in the network thread; what it queues goes out at once.
+struct WebUsbRegisters {
+    usb_registers::Service<decltype(webusb)> registers_link{
+        webusb, registers,
+        {.name = "FactoryControl Unit", .firmware = std::string_view(firmware_revision.data()), .board = "fcu"}};
+    void service() noexcept {
+        if (registers_link.service(stack.now_ms())) {
+            usb_device.service();
+        }
+    }
+    [[nodiscard]] std::uint32_t next_deadline() const noexcept { return registers_link.next_deadline(); }
+} webusb_registers;
 bn::DeviceStorage<rb::points.size(), bacnet_classes.size(), rb::trend_logs.size(), rb::trend_records> bacnet_storage;
 /// The wall clock is SNTP's; a BACnet TimeSynchronization does not set it (set_unix_ms null).
 const bn::Clock bacnet_clock{nullptr, [](void*) noexcept { return unix_ms(); }, nullptr};
@@ -441,6 +469,7 @@ void net_main(void*) {
     add(web::log_mirror(), "log-mirror");
     add(modbus_tcp, "modbus");
     add(modbus_rtu, "modbus-rtu");
+    add(webusb_registers, "webusb");
     add(opcua, "opcua");
     add(bacnet_ip, "bacnet");
     add(mqtt::service(), "mqtt");

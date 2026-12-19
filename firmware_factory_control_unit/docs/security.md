@@ -92,6 +92,13 @@ Refusals answer with the WebSocket error codes 0x101 (not logged in), 0x102 (rol
 0x104 (password change first). The role model is protocol-independent (`rtos::auth::decide`), ready for
 OPC UA user tokens and SSH logins.
 
+## USB registers without a login
+
+Modbus RTU (CDC-ACM) and WebUSB ([webusb.md](webusb.md)) on the USB port read and write registers without a login, like
+Modbus TCP on the network: whoever plugs in the cable is at the machine. Neither can download a PLC program, force or
+manage users, and both respect the PLC's write filter. In the browser, the user has to pick the device in the browser's
+own dialog before a page may open it, and only pages on https or localhost can ask.
+
 ## Physical presence
 
 PLC download and commit, forcing, password reset of another user and recovery need proof that the person

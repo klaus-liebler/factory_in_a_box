@@ -9,11 +9,10 @@
 # .sys-Datei) -- hier wird ueberhaupt kein Treiber installiert, nur ein bereits vorhandener
 # Anzeige-String auf einem laengst installierten Geraet ueberschrieben.
 #
-# Hardware-IDs (Interface-Layout: src/network.cpp, "USB: CDC-NCM (interfaces 0, 1) + CDC-ACM"):
+# Hardware-IDs (Interface-Layout: src/network.cpp, "USB: CDC-NCM (interfaces 0, 1) + CDC-ACM ..."):
 #   MI_00 = CDC-NCM Control-Interface (Netzwerkadapter)
 #   MI_02 = CDC-ACM Modbus RTU (einziger COM-Port)
-# ACHTUNG: die Ziele unten stammen noch aus der HAL-Firmware (MI_02 = Debug, MI_04 = Modbus);
-# die heutige Firmware hat keinen Debug-Port und kein MI_04 mehr.
+#   MI_04 = WebUSB (MatPerfekt im Browser, docs/webusb.md)
 #
 # Ausfuehrung: PowerShell ALS ADMINISTRATOR starten, dann:
 #   powershell -ExecutionPolicy Bypass -File rename-usb-devices.ps1
@@ -28,8 +27,8 @@ $ErrorActionPreference = "Stop"
 
 $targets = @(
     @{ HwidPattern = "USB\VID_1209&PID_0001&MI_00*"; Name = "FactoryControl Network" }
-    @{ HwidPattern = "USB\VID_1209&PID_0001&MI_02*"; Name = "FactoryControl Debug" }
-    @{ HwidPattern = "USB\VID_1209&PID_0001&MI_04*"; Name = "FactoryControl Modbus RTU" }
+    @{ HwidPattern = "USB\VID_1209&PID_0001&MI_02*"; Name = "FactoryControl Modbus RTU" }
+    @{ HwidPattern = "USB\VID_1209&PID_0001&MI_04*"; Name = "FactoryControl WebUSB" }
 )
 
 foreach ($target in $targets) {

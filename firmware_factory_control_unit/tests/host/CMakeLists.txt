@@ -41,6 +41,7 @@ add_executable(fcu_host_tests
     auth_mode_test.cpp  # src/auth_mode.hpp, header only
     mqtt_settings_test.cpp  # src/mqtt_settings.hpp, src/mqtt_variables.hpp, header only
     register_space_test.cpp  # src/register_space.hpp, header only
+    usb_registers_test.cpp  # src/usb_registers.hpp, header only
     weighing_transmitter_test.cpp  # src/features/weighing/weighing_transmitter.hpp, header only
     fu20_model_test.cpp  # src/features/fu20/drive_model.hpp, header only
     fu20_device_test.cpp  # src/features/fu20/fu20_device.hpp, header only

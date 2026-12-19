@@ -6,7 +6,7 @@
 
 \title{Factory Control Unit}
 \runningtitle{Factory Control Unit}
-\subtitle{Modellgetriebene, vollständig KI-generierte Steuerung für die Lernfabrik Factory-in-a-Box}
+\subtitle{Modellgetriebene, weitgehend KI-generierte Steuerung für die Lernfabrik Factory-in-a-Box}
 
 \author{1}{Klaus M. Liebler}
 \affil{1}{Hochschule Osnabrück, Fakultät für Ingenieurwissenschaften und Informatik, Osnabrück, Deutschland}
@@ -18,13 +18,20 @@
 
 \logofile{logo}
 
-\usepackage[textsize=tiny]{todonotes}% Kommentare (MatPerfekt); [disable,textsize=tiny]: nicht im PDF
-\setlength{\marginparwidth}{16mm}\setlength{\marginparsep}{2mm}% Randnotizen im schmalen Rand der Vorlage
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+% Nummernmarke im FiaB-Foto: #1 Ziffer, #2 Position der Ziffer, #3 Zielpunkt des Pfeils (leer: kein Pfeil)
+\newcommand{\fiabmarke}[3]{%
+  \if\relax\detokenize{#3}\relax\else
+    \draw[-{Latex[length=1.6mm]}, line width=0.7pt, white] (#2) -- (#3);
+    \draw[-{Latex[length=1.3mm]}, line width=0.35pt, black] (#2) -- (#3);
+  \fi
+  \node[circle, draw=black, line width=0.4pt, fill=white, inner sep=0.6pt, minimum size=3.6mm, font=\scriptsize\sffamily\bfseries] at (#2) {#1};}
 \begin{document}
 \setcounter{page}{1}
 \maketitle
 
-\abstract{Lernfabriken machen Automatisierungstechnik greifbar und werden an berufsbildenden Schulen und Hochschulen in praxisorientierten Lehrformaten eingesetzt. Factory-in-a-Box (FiaB) ist eine kompakte, mobile und kostengünstige Open-Source-Lernfabrik. Der Beitrag skizziert die aktuelle Ausbaustufe von FiaB und stellt die Factory Control Unit (FCU) vor, die eingebettete Steuerung der Anlage. Im Mittelpunkt steht ihre weitgehend KI-generierte Software: das Echtzeitbetriebssystem rto5s mit eigenen, gehärteten Kommunikationsstacks für OPC UA, Modbus, EtherCAT, CANopen, BACnet, MQTT und HTTPS/WebSocket, sowie die darauf aufbauende Firmware mit einer IEC-61131-3-Programmierumgebung im Browser und simulierten Industriegeräten. Beschrieben werden das Vorgehen beim Agentic Coding, die Testkette von Host-Tests über die Emulatoren QEMU und Renode bis zur realen Platine sowie Kennzahlen im Vergleich mit etablierten Vergleichsprojekten. Abschließend werden die Folgen dieser Art der Softwareentwicklung für Lehre und Forschung diskutiert.}
+\abstract{Lernfabriken machen Automatisierungstechnik greifbar und werden an berufsbildenden Schulen und Hochschulen in praxisorientierten Lehrformaten eingesetzt. Factory-in-a-Box (FiaB) ist eine kompakte, mobile und kostengünstige Open-Source-Lernfabrik. Der Beitrag skizziert die aktuelle Ausbaustufe von FiaB und stellt die Factory Control Unit (FCU) vor, die eingebettete Steuerung der Anlage. Im Mittelpunkt steht ihre weitgehend KI-generierte Software: das Echtzeitbetriebssystem rto5s mit eigenen, gehärteten Kommunikationsstacks für OPC UA, Modbus, EtherCAT, CANopen, BACnet, MQTT und HTTPS/WebSocket sowie die darauf aufbauende Firmware mit einer IEC-61131-3-Programmierumgebung im Browser und simulierten Industriegeräten. Beschrieben werden das Vorgehen beim Agentic Coding, die Testkette von Host-Tests über die Emulatoren QEMU und Renode bis zur realen Platine sowie Kennzahlen im Vergleich mit etablierten Projekten. Abschließend werden die Folgen dieser Art der Softwareentwicklung für Lehre und Forschung diskutiert.}
 
 \keywords{Factory-in-a-Box, Lernfabrik, Eingebettete Systeme, KI-gestützte Softwareentwicklung, IEC 61131-3, OPC UA}
 
@@ -37,22 +44,44 @@ Kapitel~\ref{sec:fiab} und~\ref{sec:hw} fassen Anlage und Hardware knapp zusamme
 
 \section{Factory-in-a-Box in der aktuellen Version}\label{sec:fiab}
 
-Das Konzept Factory-in-a-Box (FiaB) wurde in~\cite{liebler2025} erstmals vorgestellt und seither in allen Bereichen weiterentwickelt, dank KI-Unterstützung vor allem in der Software. FiaB ist eine kompakte, mobile und kostengünstige Open-Source-Modellfabrik. Sie ist Teil des Vorhabens X-in-a-boX~\cite{xinabox2025}, das Lehraufbauten im Format von Kleinladungsträgern mit einem Zielbudget von unter 1.000\,€ entwickelt. In einem Kreislaufprozess fertigt FiaB aus farbigen Holzklötzen kundenindividuelle Türme. Ein Knickarmroboter (1, RoArm-M3, Ziffern siehe \ref{fig:fig-fiab-2}) entnimmt die Klötze einem Durchlaufregal (2) und setzt sie auf einer Montageplattform (3) zu Türmen zusammen. Eine Wägezelle bestimmt zur Qualitätssicherung deren Gewicht und detektiert eine Entnahme. Wenn ein Turm nach einer bestimmten Wartezeit nicht entnommen wird, fördert ihn eine Hubachse (4) zur pneumatischen Auflage (5) für das Förderband (6). Eine Kamera zur Klotz-Farberkennung (nicht sichtbar) und ein daran angebundenes Sortierportal (7)  schließen den Kreislauf. Der mechanische Aufbau folgt weitgehend~\cite{liebler2025}. Das neue Pneumatiksystem bildet zugleich eine Druckregelstrecke aus Kompressor (8), Druckbehälter (9), einem realen Verbraucher (Doppelkolbenzylinder), drei zuschaltbaren simulierten Verbrauchern (Ventile mit Drossel, 10) und einem Drucksensor (11). Ein Vakuumsauger (12) ersetzt den Greifer des Roboters und macht den Prozess robust. Ein RGB-LED-Streifen (12) dient als Störmeldeleuchte oder zeigt Prozessgrößen unmittelbar an. 
+Das Konzept Factory-in-a-Box (FiaB) wurde in~\cite{liebler2025} erstmals vorgestellt und seither in allen Bereichen weiterentwickelt, dank KI-Unterstützung vor allem in der Software. FiaB ist eine kompakte, mobile und kostengünstige Open-Source-Modellfabrik. Sie ist Teil des Vorhabens X-in-a-boX~\cite{xinabox2025}, das Lehraufbauten im Format von Kleinladungsträgern mit einem Zielbudget von unter 1.000\,€ entwickelt.
+
+In einem Kreislaufprozess fertigt FiaB aus farbigen Holzklötzen kundenindividuelle Türme (Ziffern in Bild~\ref{fig:fiab}). Ein Knickarmroboter (1, RoArm-M3) entnimmt die Klötze einem Durchlaufregal (2) und setzt sie auf einer Montageplattform (3) zu Türmen zusammen. Eine Wägezelle prüft dort zur Qualitätssicherung das Gewicht des Turms und erkennt seine Entnahme. Wird ein Turm nach einer festgelegten Wartezeit nicht entnommen, fördert ihn eine Hubachse (4) zur pneumatischen Auflage (5) des Förderbands (6). Eine Kamera zur Klotz- und Farberkennung (nicht sichtbar) und ein von ihr gesteuertes Sortierportal (7) schließen den Kreislauf. Der mechanische Aufbau folgt weitgehend~\cite{liebler2025}. Das neue Pneumatiksystem bildet zugleich eine Druckregelstrecke aus Kompressor (8), Druckbehälter (9), einem realen Verbraucher (Doppelkolbenzylinder), drei zuschaltbaren simulierten Verbrauchern (Ventile mit Drossel, 10) und einem Drucksensor (11). Ein Vakuumsauger (12) ersetzt den Greifer des Roboters und macht den Prozess robust. Ein RGB-LED-Streifen (13) dient als Störmeldeleuchte oder zeigt Prozessgrößen unmittelbar an.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.8\textwidth]{bilder/fig_fiab-2.jpg}
-  \label{fig:fig-fiab-2}
+  % Ziffern über dem Foto: \fiabmarke{Nr.}{Ziffer x,y}{Zielpunkt x,y}
+  % Koordinaten relativ zum Bild: (0,0) = links unten, (1,1) = rechts oben.
+  % Zielpunkt leer lassen ({}) = Ziffer ohne Pfeil.
+  \begin{tikzpicture}
+    \node[anchor=south west, inner sep=0] (fiab) {\includegraphics[width=0.8\textwidth]{bilder/fig_fiab.jpg}};
+    \begin{scope}[x={(fiab.south east)}, y={(fiab.north west)}]
+      \fiabmarke{1}{0.35,0.68}{0.44,0.55}  % Knickarmroboter
+      \fiabmarke{2}{0.72,0.68}{0.81,0.62}  % Durchlaufregal
+      \fiabmarke{3}{0.30,0.46}{0.24,0.37}  % Montageplattform
+      \fiabmarke{4}{0.29,0.60}{0.235,0.57} % Hubachse
+      \fiabmarke{5}{0.31,0.97}{0.21,0.88}  % pneumatische Auflage
+      \fiabmarke{6}{0.50,0.68}{0.50,0.79}  % Förderband
+      \fiabmarke{7}{0.78,0.97}{0.78,0.89}  % Sortierportal
+      \fiabmarke{8}{0.69,0.35}{0.74,0.27}  % Kompressor
+      \fiabmarke{9}{0.94,0.38}{0.84,0.42}  % Druckbehälter
+      \fiabmarke{10}{0.56,0.27}{0.65,0.16} % Ventile mit Drossel
+      \fiabmarke{11}{0.84,0.15}{0.79,0.26} % Drucksensor
+      \fiabmarke{12}{0.60,0.42}{0.60,0.53} % Vakuumsauger
+      \fiabmarke{13}{0.45,0.09}{0.50,0.03} % RGB-LED-Streifen (Position geraten)
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Factory-in-a-Box in der aktuellen Ausbaustufe.}
+  \label{fig:fiab}
 \end{figure}
+
 \section{Hardware der Factory Control Unit}\label{sec:hw}
 
 Die wachsende Zahl elektrischer Komponenten und der Bedarf an weiteren Kommunikationsschnittstellen legten eine eigene Steuerelektronik nahe. Um den zentralen Mikrocontroller STM32H743 (Cortex-M7, 400\,MHz) sind folgende Kommunikationsschnittstellen gruppiert: Fast Ethernet (PHY LAN8742A), USB-C als Device, CAN\footnote{Der STM32H743 beherrscht CAN FD, der eingesetzte Transceiver jedoch nicht. Die FCU ist daher auf klassisches CAN beschränkt.}, EtherCAT-Slave (LAN9253) und UART. Die Versorgung erfolgt über ein 24-V-Netzteil oder ein USB-Power-Delivery-Netzteil (20\,V, 100\,W).
 
-Für die Aktorik stehen bereit: zwei Schrittmotortreiber (TMC2209) für Sortier- und Hubachse, MOSFET-PWM-Ausgänge für Förderband und Kompressor, Schaltausgänge für die Ventile der Pneumatik und ein Ausgang für die RGB-LEDs. Der Knickarmroboter ist über eine serielle TTL-Schnittstelle angebunden, ein optionaler SCARA-Roboter über eine zweite.
+Für die Aktorik stehen bereit: zwei Schrittmotortreiber (TMC2209) für Sortier- und Hubachse, MOSFET-PWM-Ausgänge für Förderband und Kompressor, Schaltausgänge für die Ventile der Pneumatik und ein Ausgang für die RGB-LEDs. Der Knickarmroboter ist über eine serielle TTL-Schnittstelle angebunden, ein optionaler SCARA-Roboter über eine zweite. Auf der Sensorseite liest ein Wägezellenwandler (HX711) die Wägezelle aus; der Drucksensor liefert sein Spannungssignal über einen Spannungsteiler an einen Analogeingang des Mikrocontrollers. Digitale Eingänge nehmen Lichtschranken auf. Zwei weitere Eingänge sind zu Demonstrationszwecken galvanisch getrennt ausgeführt und binden Not-Aus-Schalter und Bedientaster an. Drei I\textsuperscript{2}C-Busse verbinden die Farb- und Abstandssensoren. Eine Erweiterungsschnittstelle (UEXT) nimmt wahlweise ein Displaymodul, ein WLAN-Modul oder eine E/A-Erweiterung auf. Außerdem trägt die FCU einen Leistungsmonitor (INA226) und einen SD-Kartensteckplatz.
 
-Auf der Sensorseite liest ein Wägezellenwandler (HX711) die Wägezelle aus; der Drucksensor liefert sein Spannungssignal über einen Spannungsteiler an einen Analogeingang des Mikrocontrollers. Digitale Eingänge nehmen Lichtschranken auf. Zwei weitere Eingänge sind zu Demonstrationszwecken galvanisch getrennt ausgeführt und binden Not-Aus-Schalter und Bedientaster an. Drei I\textsuperscript{2}C-Busse verbinden die Farb- und Abstandssensoren.
-
-Eine Erweiterungsschnittstelle (UEXT) nimmt wahlweise ein Displaymodul, ein WLAN-Modul oder eine E/A-Erweiterung auf. Außerdem trägt die FCU einen Leistungsmonitor (INA226) und einen SD-Kartensteckplatz. Alle SMD-Bauteile sitzen auf der Unterseite; die Oberseite trägt die Steckverbinder und einen Dokumentationsaufdruck.
+Alle SMD-Bauteile sitzen auf der Unterseite; die Oberseite trägt die Steckverbinder und einen Dokumentationsaufdruck. Fünfzehn vollständig SMD-bestückte Baugruppen kosteten zusammen knapp 1.000\,€ (brutto, DDP). Hinzu kommt je Baugruppe ein einstelliger Eurobetrag für die von Hand gelöteten Buchsen auf der Oberseite.
 
 \section{Das Echtzeitbetriebssystem rto5s}\label{sec:sw}
 
@@ -64,17 +93,17 @@ Neben der FCU nutzen die verteilte Hausautomatisierung Sensact und die Experimen
 
 Der gesamte Code von rto5s wurde von einem KI-System (Claude Code~\cite{claudecode}) geschrieben. Der menschliche Entwickler spezifizierte die Anforderungen, traf die Architekturentscheidungen und hinterfragte die Lösungswege. Die Entwicklung folgte diesen Leitgedanken:
 
-\begin{description}
-\item[Lernen von den Besten.] Für viele Teile des Systems existieren etablierte, in der Praxis erprobte Open-Source-Projekte. Ihre besten Eigenschaften wurden analysiert und übernommen, etwa das Preemption-Threshold-Scheduling und die Block-Pools aus ThreadX~\cite{threadx} oder die schlanken Task-Notifications aus FreeRTOS~\cite{freertos}.
-\item[Testgetrieben.] Je weniger menschliche Detailkenntnis in den Code einfließt, desto entscheidender ist eine umfassende Testabdeckung. rto5s besitzt deshalb eine Testarchitektur über vier Ebenen (Abschnitt~\ref{sec:tests}).
-\item[Effizienz.] rto5s ist auf eingebettete Systeme zugeschnitten: kompakter Code, deterministische Laufzeiten, geringe Latenzen und vollständiger Verzicht auf dynamische Speicherverwaltung (Abschnitt~\ref{sec:heapfrei}). Was zur Übersetzungszeit feststeht, wertet der Compiler per \texttt{constexpr} oder \texttt{consteval} auch dort aus.
-\item[Sicherheit.] Alle Eingaben werden geprüft, alle Protokolle gegen bekannte Angriffe getestet und alle Parser mit Fuzzing untersucht. Baugruppenindividuelle Zertifikate entstehen im Build und werden von allen dafür geeigneten Kommunikationsstacks genutzt (Abschnitt~\ref{sec:security}).
-\item[Keine Altlasten.] Der gesamte Code ist in C++26 geschrieben, mit Sprachmitteln, die kompakten Code und umfangreiche Prüfungen zur Übersetzungszeit ermöglichen. Einziger unterstützter Compiler ist GCC~16. Vorbedingungen sind als C++26-Contracts formuliert~\cite{p2900}.
-\item[Hardwareabstraktion.] Der Hardwarezugriff erfolgt ausschließlich über Concepts, also über statischen Polymorphismus ohne Laufzeitkosten. Derselbe Code läuft so auf allen unterstützten Mikrocontrollerfamilien und für die Host-Tests auf dem PC. Die Konfiguration jeder Peripherie ist ein Template-Argument: Registerwerte, Teiler und Vorteiler berechnet der Compiler und prüft sie per \texttt{static\_assert} gegen die Grenzen des Referenzhandbuchs; zur Laufzeit werden nur Konstanten geschrieben, RAM wird dafür nicht belegt. Auch die Pinbelegung wird zur Übersetzungszeit gegen die Pin-Datenbank des Herstellers geprüft, und Tabellen wie die sigmoidförmigen Beschleunigungsrampen der Schrittmotoren berechnet der Compiler per \texttt{consteval}.
-\item[Buildsystem und Codeerzeugung.] Ein mitgeliefertes, .NET-basiertes Buildsystem orchestriert die mehrstufigen Builds. Es liest Chipinformationen wie die eindeutige ID aus und legt daraus baugruppenindividuell Hostnamen, Parametersätze, kryptografische Zertifikate und ein Einmalpasswort fest. Beim ESP32-S3 ermittelt es zusätzlich einmalig die HF-Kalibrierdaten des einzelnen Chips und bindet sie in dessen Firmware ein. Aus Schemata erzeugt es die Kodierer und Dekodierer für den binären WebSocket-Datenaustausch in C++ und TypeScript, aus dem Informationsmodell einer Anwendung die Datenpunkte aller Protokolle (Abschnitt~\ref{sec:prozessmodell}).
-\item[Integrierte Weboberfläche.] rto5s bietet den Rahmen für Weboberflächen auf Basis von Vite und Lit mit einer binären WebSocket-Verbindung. Der Build fasst HTML, JavaScript, Stylesheets und weitere Ressourcen der Anwendung, bei der FCU etwa 3D-Modelle von Bauteilen, zu einer einzigen HTML-Datei zusammen, die minimiert, obfuskiert und Brotli-komprimiert in die Firmware eingebettet wird.
-\item[Rahmen und Komponenten.] rto5s liefert auf allen Ebenen nur Rahmen und Komponenten: Ansichten der Web-Apps, Backend-Komponenten der Firmware, die binäre Serialisierung BestBinaryBuffers und die Bausteine des Builders. Zu einer Gesamtanwendung fügt sie erst die jeweilige App zusammen; rto5s selbst kennt keine konkrete Anwendung. Mehrere Demo-Apps zeigen das Vorgehen. Die größte Herausforderung war Sensact, weil seine Knoten auf sehr unterschiedlicher Hardware mit gänzlich unterschiedlichem Funktionsumfang laufen: Eine einzige Codebasis reicht vom STM32F103 mit 20\,KiB RAM, der nur über CAN kommuniziert, bis zum ESP32-S3 mit WLAN, Weboberfläche und Audioausgabe. Welche Teile ein Knoten enthält, legt seine Konfiguration zur Übersetzungszeit fest.
-\end{description}
+\begin{itemize}
+\item \textbf{Lernen von den Besten:} Für viele Teile des Systems existieren etablierte, in der Praxis erprobte Open-Source-Projekte. Ihre besten Eigenschaften wurden analysiert und übernommen, etwa das Preemption-Threshold-Scheduling und die Block-Pools aus ThreadX~\cite{threadx} oder die schlanken Task-Notifications aus FreeRTOS~\cite{freertos}.
+\item \textbf{Testgetrieben:} Je weniger menschliche Detailkenntnis in den Code einfließt, desto entscheidender ist eine umfassende Testabdeckung. rto5s besitzt deshalb eine Testarchitektur über vier Ebenen (Abschnitt~\ref{sec:tests}).
+\item \textbf{Effizienz:} rto5s ist auf eingebettete Systeme zugeschnitten: kompakter Code, deterministische Laufzeiten, geringe Latenzen und vollständiger Verzicht auf dynamische Speicherverwaltung (Abschnitt~\ref{sec:heapfrei}). Was zur Übersetzungszeit feststeht, wertet der Compiler per \texttt{constexpr} oder \texttt{consteval} auch dort aus.
+\item \textbf{Sicherheit:} Alle Eingaben werden geprüft, alle Protokolle gegen bekannte Angriffe getestet und alle Parser mit Fuzzing untersucht. Baugruppenindividuelle Zertifikate entstehen im Build und werden von allen dafür geeigneten Kommunikationsstacks genutzt (Abschnitt~\ref{sec:security}).
+\item \textbf{Keine Altlasten:} Der gesamte Code ist in C++26 geschrieben, mit Sprachmitteln, die kompakten Code und umfangreiche Prüfungen zur Übersetzungszeit ermöglichen. Einziger unterstützter Compiler ist GCC~16. Vorbedingungen sind als C++26-Contracts formuliert~\cite{p2900}.
+\item \textbf{Hardwareabstraktion:} Der Hardwarezugriff erfolgt ausschließlich über Concepts, also über statischen Polymorphismus ohne Laufzeitkosten. Derselbe Code läuft so auf allen unterstützten Mikrocontrollerfamilien und für die Host-Tests auf dem PC. Die Konfiguration jeder Peripherie ist ein Template-Argument: Registerwerte, Teiler und Vorteiler berechnet der Compiler und prüft sie per \texttt{static\_assert} gegen die Grenzen des Referenzhandbuchs; zur Laufzeit werden nur Konstanten geschrieben, RAM wird dafür nicht belegt. Auch die Pinbelegung wird zur Übersetzungszeit gegen die Pin-Datenbank des Herstellers geprüft, und Tabellen wie die sigmoidförmigen Beschleunigungsrampen der Schrittmotoren berechnet der Compiler per \texttt{consteval}.
+\item \textbf{Buildsystem und Codeerzeugung:} Ein mitgeliefertes, .NET-basiertes Buildsystem orchestriert die mehrstufigen Builds. Es liest Chipinformationen wie die eindeutige ID aus und legt daraus baugruppenindividuell Hostnamen, Parametersätze, kryptografische Zertifikate und ein Einmalpasswort fest. Beim ESP32-S3 ermittelt es zusätzlich einmalig die HF-Kalibrierdaten des einzelnen Chips und bindet sie in dessen Firmware ein. Aus Schemata erzeugt es die Kodierer und Dekodierer für den binären WebSocket-Datenaustausch in C++ und TypeScript, aus dem Informationsmodell einer Anwendung die Datenpunkte aller Protokolle (Abschnitt~\ref{sec:prozessmodell}).
+\item \textbf{Integrierte Weboberfläche:} rto5s bietet den Rahmen für Weboberflächen auf Basis von Vite und Lit mit einer binären WebSocket-Verbindung. Der Build fasst HTML, JavaScript, Stylesheets und weitere Ressourcen der Anwendung, bei der FCU etwa 3D-Modelle von Bauteilen, zu einer einzigen HTML-Datei zusammen, die minimiert, obfuskiert und Brotli-komprimiert in die Firmware eingebettet wird.
+\item \textbf{Rahmen und Komponenten:} rto5s liefert auf allen Ebenen nur Rahmen und Komponenten: Ansichten der Web-Apps, Backend-Komponenten der Firmware, die binäre Serialisierung BestBinaryBuffers und die Bausteine des Builders. Zu einer Gesamtanwendung fügt sie erst die jeweilige App zusammen; rto5s selbst kennt keine konkrete Anwendung. Mehrere Demo-Apps zeigen das Vorgehen. Die größte Herausforderung war Sensact, weil seine Knoten auf sehr unterschiedlicher Hardware mit gänzlich unterschiedlichem Funktionsumfang laufen: Eine einzige Codebasis reicht vom STM32F103 mit 20\,KiB RAM, der nur über CAN kommuniziert, bis zum ESP32-S3 mit WLAN, Weboberfläche und Audioausgabe. Welche Teile ein Knoten enthält, legt seine Konfiguration zur Übersetzungszeit fest.
+\end{itemize}
 
 \subsection{Testkonzept}\label{sec:tests}
 
@@ -87,11 +116,7 @@ rto5s wird weitgehend automatisiert auf Funktion, Robustheit und Leistung geprü
 \item \textbf{Hardwaretests} auf der realen FCU: Ein Testprogramm auf dem PC flasht die Firmware, stellt DHCP, DNS, SNTP und einen MQTT-Broker bereit, prüft Kernel, Peripherie der Platine (SD-Karte, Sensoren, Schrittmotoren), USB und alle Protokolle Ende-zu-Ende und erzeugt einen PDF-Prüfbericht.
 \end{enumerate}
 
-Die Ebenen unterscheiden sich deutlich in Automatisierbarkeit, Ausführungsgeschwindigkeit und Aussagekraft. Die Architektur ist deshalb so abstrahiert, dass möglichst viele Prüfungen auf den schnellen, vollautomatischen Ebenen laufen. Eigene Tests werden durch übernommene ergänzt: Die Testsuiten von lwIP, NetX Duo, FreeRTOS-Plus-TCP, TinyUSB, USBX und open62541~\cite{open62541} wurden ausgewertet und ihre Testfälle portiert, allein 309 aus open62541.
-
-Die Testkette hatte eine bemerkenswerte Folge: Das vollständige System ließ sich über die Weboberfläche bedienen, mit sichtbaren Wirkungen im Terminal und an den simulierten Ausgängen, bevor die reale Hardware verfügbar war. Die erstmals auf die Platine geflashte Firmware startete unmittelbar, und die Weboberfläche ließ sich sofort öffnen und bedienen.
-
-Für CANopen setzt das Conformance Test Tool der CiA~\cite{ciactt} den Prüfplan CiA~310-1 für Geräte nach CiA~301 um. In Anlehnung an dessen öffentlich beschriebene Prüfbereiche entstand eine eigene Testsuite mit der unabhängigen Bibliothek python-canopen~\cite{pythoncanopen} als Master; ein zusätzlicher Bereich prüft die Robustheit mit Zufallsframes, Volllast und Dauerlauf. Tabelle~\ref{tab:tests} fasst die Testkette zusammen.
+Die Ebenen unterscheiden sich deutlich in Automatisierbarkeit, Ausführungsgeschwindigkeit und Aussagekraft. Die Architektur ist deshalb so abstrahiert, dass möglichst viele Prüfungen auf den schnellen, vollautomatischen Ebenen laufen. Die Testsuiten von lwIP, NetX Duo, FreeRTOS-Plus-TCP, TinyUSB, USBX und open62541~\cite{open62541} wurden ausgewertet und geeignete Testfälle portiert; eigene Tests schließen die verbleibenden Lücken. Das vollständig simulierte System ließ sich über die Weboberfläche bedienen, mit sichtbaren Wirkungen im Terminal und an den simulierten Ausgängen, bevor die reale Hardware verfügbar war. Bemerkenswert und für den Autor unerwartet: Die erstmals auf die reale Platine geflashte Firmware startete unmittelbar und erforderte nur geringe Korrekturen. Tabelle~\ref{tab:tests} fasst die Testkette zusammen.
 
 \begin{table}[htbp]
   \centering
@@ -110,7 +135,7 @@ Für CANopen setzt das Conformance Test Tool der CiA~\cite{ciactt} den Prüfplan
     TLS-Konformität & tlsfuzzer (57 Skripte, 2.677 Verbindungen), testssl.sh & Note A+; Abweichungen nur bei bewusst nicht angebotenen Verfahren \\[2pt]
     WebSocket & Autobahn-Testsuite, 247 Fälle & 240 bestanden, 7 abgelehnte 64-KiB-Nachrichten \\[2pt]
     MQTT, SSH & Paho-MQTT-Testbroker; ssh-audit & 6/6 ohne Verstoß; Hinweise zu P-256 \\[2pt]
-    CANopen & eigene Suite in Anlehnung an CiA~310-1, 122 Fälle in 10 Bereichen, Master python-canopen & am PC 118 bestanden, 3 nur am Bus, 1 Befund (EDS) \\[2pt]
+    CANopen & eigene Suite in Anlehnung an die öffentlich beschriebenen Prüfbereiche des Prüfplans CiA~310-1~\cite{ciactt}, 122 Fälle in 10 Bereichen, dazu Robustheit (Zufallsframes, Volllast, Dauerlauf); Master python-canopen~\cite{pythoncanopen} & am PC 118 bestanden, 3 nur am Bus, 1 Befund (EDS) \\[2pt]
     \bottomrule
   \end{tabular}
 \end{table}
@@ -118,7 +143,7 @@ Für CANopen setzt das Conformance Test Tool der CiA~\cite{ciactt} den Prüfplan
 \begin{figure}[tbp]
 \centering
 \includegraphics[width=\linewidth]{fig_rto5s_architektur.png}
-\caption{Architektur von rto5s. Blau: vollständig KI-generiert; orange: bewusst übernommene Fremdkomponente.}
+\caption{Architektur von rto5s.}
 \label{fig:arch}
 \end{figure}
 
@@ -126,18 +151,18 @@ Für CANopen setzt das Conformance Test Tool der CiA~\cite{ciactt} den Prüfplan
 
 Bild~\ref{fig:arch} zeigt die Schichten von rto5s. Die wesentlichen Eigenschaften sind:
 \begin{itemize}
-\item \textbf{Kernel:} präemptiv mit festen Prioritäten, O(1)-Bereitliste, Preemption-Threshold, Task-Notifications, Semaphoren, Message-Queues, Objekt- und Block-Pools, Timer-Wheel und nicht blockierendes Log-Journal. Interrupts oberhalb der Kernel-Maske erfahren keine zusätzliche Latenz.
+\item \textbf{Kernel:} prä\-emp\-tiv mit festen Prio\-ri\-täten, O(1)-Bereit\-liste, Preemption-Threshold, Task-No\-ti\-fi\-ca\-tions, Semaphoren, Message-Queues, Objekt- und Block-Pools, Timer-Wheel und nicht blockierendes Log-Journal. Interrupts oberhalb der Kernel-Maske erfahren keine zusätzliche Latenz.
 \item \textbf{Ports} für Cortex-M33, M7, M4 und M3 mit Peripherietreibern für STM32H5, H7, G4, F4 und F1 sowie für den Xtensa LX7 des ESP32-S3.
 \item \textbf{Eigener IP-Stack} als Dual-Stack für IPv4 und IPv6 (ARP, Neighbor Discovery, SLAAC, ICMP, UDP, TCP, DHCP-Client und -Server, DHCPv6, DNS, mDNS, SNTP), wahlweise mit Zero-Copy-Schnittstelle wie die Raw-API von lwIP oder gepuffert wie dessen Socket-API. Darauf setzen HTTPS und WebSocket mit TLS~1.3, SSH, OPC UA mit Basic256Sha256, Modbus TCP und RTU, BACnet/IP und MQTT auf; hinzu kommen EtherCAT (CoE) und CANopen.
 \item \textbf{Ein einziger Netzwerk-Thread} für alle Dienste. Aufwendige Arbeit wie TLS-Handshakes oder RSA-Operationen läuft in begrenzten Hintergrundschritten. So bleiben die Antwortzeiten kurz, und eine Synchronisation zwischen den Diensten entfällt. Die Fairness prüfen Host-Tests an der Sendereihenfolge auf der Leitung und der Hardwaretest unter parallelen Downloads.
-\item \textbf{Eigener WLAN-Treiber} für den ESP32-S3 (Station und Access Point, WPA2) ohne Binärbibliotheken des Herstellers; genutzt werden nur Funktionen im ROM des Chips. Ein Gerät mit IP-Stack und WPA2 belegt damit 116\,KiB Flash und 98\,KiB RAM statt 339\,KiB und 211\,KiB mit den Herstellerbibliotheken.\todo[author={Klaus, 18.12.2026}]{Diesen Flash-Verbrauch in die Kenngrößen-Tabelle}
+\item \textbf{Eigener WLAN-Treiber} für den ESP32-S3 (Station und Access Point, WPA2) ohne Binärbibliotheken des Herstellers; genutzt werden nur Funktionen im ROM des Chips. Der Speicherbedarf sinkt damit deutlich (Tabelle~\ref{tab:kennzahlen}).
 \item \textbf{USB-Device-Stack} mit CDC-ACM (virtueller COM-Port) und CDC-NCM (Ethernet über USB) sowie ein USB-Power-Delivery-Sink.
-\item \textbf{Treiber für externe Bausteine} hinter einheitlichen Abstraktionen, unter anderem für Sensoren (BME280, AHT2x, HDC1080, BH1750, CCS811, VL53L0X, TCS34725, MPU-6050, LSM6DS3), Wandler (ADS1115, HX711, INA226), E/A-Erweiterungen (PCA9555, PCA9685), RGB-LEDs (WS2812 mit chipspezifischen Backends) und Audio (Verstärker TAS5805M).\todo[author={Klaus, 18.12.2026}]{Die Chip-Namen stehen alle oben imDiagramm und müssen nicht wiederholt werden}
+\item \textbf{Treiber für externe Bausteine} (Bild~\ref{fig:arch}) hinter einheitlichen Abstraktionen für Sensoren, Wandler, E/A-Erweiterungen, RGB-LEDs mit chipspezifischen Backends, Anzeigen und Audio.
 \item \textbf{Anwendungsbausteine} mit Backend und Browser-Frontend: Systemverwaltung, Firmware-Update über die Weboberfläche mit A/B-Slots, WLAN-Manager (Inbetriebnahme über einen eigenen Access Point, danach Betrieb als Station), Benutzer und Rollen, SSH-Terminal mit Log-Journal sowie die IEC-61131-3-Umgebung (Abschnitt~\ref{sec:iec}).
 \item \textbf{Kryptographie und TLS} übernimmt bewusst wolfSSL~\cite{wolfssl}: Eine Neuentwicklung verspräche wenig Nutzen und erforderte aufwendige Prüfverfahren (Abschnitt~\ref{sec:security}).
 \end{itemize}
 
-Der Umfang verdeutlicht die Produktivität: rto5s umfasst rund 78.000 Zeilen C++ Produktivcode und rund 46.000 Zeilen Tests, Emulatormodelle und Prüfprogramme; hinzu kommen rund 12.000 Zeilen C++ der FCU-Firmware und 35.000 Zeilen TypeScript für Weboberfläche und Programmierumgebung. Der erste Commit stammt vom 25.~Oktober 2026, die Zahlen geben den Stand von Mitte Dezember 2026 wieder.
+Der Umfang verdeutlicht die Produktivität: Der erste Commit von rto5s stammt vom 25.~Oktober 2026. Mitte Dezember 2026 umfasst rto5s rund 155.000 Zeilen Code, davon rund 55.000 Zeilen Tests und Emulatormodelle. Die Firmware der FCU kommt auf weitere rund 65.000 Zeilen, davon knapp 13.000 für Tests.
 
 \subsection{Heap-frei by Design}\label{sec:heapfrei}
 
@@ -147,36 +172,39 @@ rto5s kommt von Grund auf ohne dynamische Speicherallokation aus. Jeder Thread-S
 
 \subsection{Leistungskennzahlen}
 
-Tabelle~\ref{tab:kennzahlen} stellt rto5s den Projekten gegenüber, an denen sich seine Teile orientieren: FreeRTOS~\cite{freertos} für den Kernel, open62541~\cite{open62541} für OPC UA, lwIP~\cite{dunkels2001} für den IP-Stack und TinyUSB~\cite{tinyusb} für USB. Gemessen wurde auf realer Hardware, einem NUCLEO-H743ZI (Cortex-M7, 400\,MHz, Caches an), denn Emulatoren zählen Befehle und bilden Caches, Sprünge und Speicherwartezeiten nicht ab. Alle Projekte nutzen denselben Compiler, dieselben Optionen und dieselbe Board-Initialisierung; die Vergleichsprojekte stehen auf festen Versionen und sind sorgfältig konfiguriert (FreeRTOS ohne Asserts, Trace und Laufzeitstatistik, rto5s entsprechend ohne Contracts und Laufzeitstatistik). Neben eigenen Latenzmessungen nach dem Vorbild der Rhealstone-Kenngrößen~\cite{kar1989} wurde die verbreitete Thread-Metric-Suite~\cite{threadmetric} portiert, die auch vergleichende RTOS-Studien verwenden~\cite{beningo2026}; Speicherbedarf und Codeumfang sind bei eingebetteten OPC-UA-Servern die übliche Kenngröße~\cite{imtiaz2013}. Alle Testprogramme liegen im Verzeichnis \texttt{performance\_comparisons} des Repositorys.
+Tabelle~\ref{tab:kennzahlen} stellt rto5s den Projekten gegenüber, an denen sich seine Teile orientieren: FreeRTOS~\cite{freertos} für den Kernel, open62541~\cite{open62541} für OPC UA, lwIP~\cite{dunkels2001} für den IP-Stack, TinyUSB~\cite{tinyusb} für USB und die WLAN-Bibliotheken des ESP-IDF für den ESP32-S3. Gemessen wurde auf realer Hardware, einem NUCLEO-H743ZI (Cortex-M7, 400\,MHz, Caches an), denn Emulatoren zählen Befehle und bilden Caches, Sprünge und Speicherwartezeiten nicht ab. Alle Projekte nutzen denselben Compiler, dieselben Optionen und dieselbe Board-Initialisierung; die Vergleichsprojekte stehen auf festen Versionen und sind sorgfältig konfiguriert (FreeRTOS ohne Asserts, Trace und Laufzeitstatistik, rto5s entsprechend ohne Contracts und Laufzeitstatistik). Neben eigenen Latenzmessungen nach dem Vorbild der Rhealstone-Kenngrößen~\cite{kar1989} wurde die verbreitete Thread-Metric-Suite~\cite{threadmetric} portiert, die auch vergleichende RTOS-Studien verwenden~\cite{beningo2026}; Speicherbedarf und Codeumfang sind bei eingebetteten OPC-UA-Servern die übliche Kenngröße~\cite{imtiaz2013}. Alle Testprogramme liegen im Verzeichnis \texttt{performance\_comparisons} des Repositorys.
 
 \begin{table}[htbp]
   \centering
   \small
   \caption{rto5s im Vergleich (NUCLEO-H743ZI, 400\,MHz, Caches an; Takte: Mittel aus 1000 Läufen; rto5s ohne Contracts und Laufzeitstatistik, also mit dem Funktionsumfang der FreeRTOS-Konfiguration).}
   \label{tab:kennzahlen}
-  \begin{tabular}{>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.31\linewidth}>{\raggedright\arraybackslash}p{0.12\linewidth}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.26\linewidth}}
     \toprule
-    \textbf{Kenngröße} & \textbf{rto5s} & \textbf{Vorbild} \\
+    \textbf{Kenngröße} & \textbf{Einheit}\textsuperscript{a} & \textbf{rto5s} & \textbf{Vergleichskandidat} \\
     \midrule
-    Thread durch Task-Notification geweckt & 467 Takte & FreeRTOS 360 \\[2pt]
-    Semaphore freigeben, wartender Thread läuft & 408 Takte & FreeRTOS 429 \\[2pt]
-    Interrupt bis benachrichtigter Thread läuft & 521 Takte & FreeRTOS 383 \\[2pt]
-    Queue-Rundlauf über zweiten Thread & 987 Takte & FreeRTOS 1580 \\[2pt]
-    Block-Pool belegen und freigeben & 174 Takte & FreeRTOS heap\_4: 269 \\[2pt]
-    Thread-Metric: Synchronisation / Speicher (30\,s) & 99,1 / 64,1 Mio. & FreeRTOS 77,4 / 43,9 Mio. \\[2pt]
-    Thread-Metric: Interrupt-Verarbeitung & 66,3 Mio. & FreeRTOS 69,4 Mio. \\[2pt]
-    Thread-Metric: kooperatives Scheduling & 47,8 Mio. & FreeRTOS 65,7 Mio. \\[2pt]
-    Kernel und CPU-Port (Code) & 4,0\,KiB & FreeRTOS 5,3\,KiB \\[2pt]
-    OPC-UA-Server Flash (rto5s inkl. Basic256Sha256-Anbindung) & 287\,KiB mit vollem Namespace~0, davon 242\,KiB Tabellen (64\,KiB mit Basis-Namespace) & open62541 132--193\,KiB; mit vollem Namespace~0: 2,3\,MiB (passt nicht in 2\,MiB Flash) \\[2pt]
-    OPC-UA-Server Heap\todo[author={Klaus, 18.12.2026}]{Vergleiche hier nicht den Heap, sondern den RAM-Speicherverbrauch. So ist das nicht fair! Und die Gesamte Tabelle mit den Spalten "Kenngröße", "Vergleichskandidat", "Einheit". Bei "Einheit" soll noch ein Symbol Verwendet werden, das anzeigt, ob "größer" oder "kleiner" besser ist. Und die Beduetung des Symbols soll in einer Fußnote erläutert werden.} & 0\,B (statisch 68\,KiB für 2 Clients) & open62541 23--66\,KiB nach dem Start, mit vollem Namespace~0: 1,6\,MiB; +3\,KiB je Session \\[2pt]
-    IP-Stack (ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS, mDNS, SNTP) & 18,5\,KiB Flash & lwIP 36--39\,KiB \\[2pt]
-    TCP senden / empfangen (Fenster 16 Segmente) & 94,5 / 77,2\,Mbit/s & lwIP 94,8 / 62,0\,Mbit/s \\[2pt]
-    USB-Device mit CDC-ACM und Treiber & 5,2\,KiB Flash & TinyUSB 9,2\,KiB \\[2pt]
-    Codezeilen Kernel / OPC UA / IP / USB & 1,7 / 4,9 / 3,6 / 1,6\,Tsd. & 11,9 / 48,4 / 24,8 / 11,5\,Tsd. \\[2pt]
-    Testfälle (Host) & 1.272, davon 309 aus open62541 & open62541 4.503, TinyUSB 743, lwIP ca.~120 \\[2pt]
-    Abdeckung Zeilen / Funktionen / Zweige & 87,1 / 92,9 / 67,3\,\% &  \\[2pt]
+    Thread durch Task-Notification geweckt & Takte $\downarrow$ & 467 & FreeRTOS 360 \\[2pt]
+    Semaphore freigeben, wartender Thread läuft & Takte $\downarrow$ & 408 & FreeRTOS 429 \\[2pt]
+    Interrupt bis benachrichtigter Thread läuft & Takte $\downarrow$ & 521 & FreeRTOS 383 \\[2pt]
+    Queue-Rundlauf über zweiten Thread & Takte $\downarrow$ & 987 & FreeRTOS 1580 \\[2pt]
+    Block-Pool belegen und freigeben & Takte $\downarrow$ & 174 & FreeRTOS heap\_4: 269 \\[2pt]
+    Thread-Metric: Synchronisation / Speicher (30\,s) & Mio. $\uparrow$ & 99,1 / 64,1 & FreeRTOS 77,4 / 43,9 \\[2pt]
+    Thread-Metric: Interrupt-Verarbeitung (30\,s) & Mio. $\uparrow$ & 66,3 & FreeRTOS 69,4 \\[2pt]
+    Thread-Metric: kooperatives Scheduling (30\,s) & Mio. $\uparrow$ & 47,8 & FreeRTOS 65,7 \\[2pt]
+    Kernel und CPU-Port, Code & KiB $\downarrow$ & 3,9 & FreeRTOS 5,2 \\[2pt]
+    OPC-UA-Server, Flash (rto5s inkl. Basic256Sha256-Anbindung) & KiB $\downarrow$ & 62 mit Basis-Namespace~0; 287 mit vollem Namespace~0 & open62541 132--193; mit vollem Namespace~0: 2.396 (passt nicht in 2\,MiB Flash) \\[2pt]
+    OPC-UA-Server, RAM mit 2 Clients & KiB $\downarrow$ & 67 (statisch, unabhängig vom Namespace) & open62541 38--81 Heap-Spitze; mit vollem Namespace~0: 1.836 \\[2pt]
+    IP-Stack (ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS, mDNS, SNTP), Flash & KiB $\downarrow$ & 18,1 & lwIP 35--38 \\[2pt]
+    TCP senden / empfangen (Fenster 16 Segmente) & Mbit/s $\uparrow$ & 94,5 / 77,2 & lwIP 94,8 / 62,0 \\[2pt]
+    USB-Device mit CDC-ACM und Treiber, Flash & KiB $\downarrow$ & 5,1 & TinyUSB 9,0 \\[2pt]
+    WLAN-Gerät ESP32-S3 (IP-Stack, WPA2), Flash / RAM & KiB $\downarrow$ & 111 / 97 & ESP-IDF-Bibliotheken 332 / 206 \\[2pt]
+    Codezeilen Kernel / OPC UA / IP / USB & Tsd. $\downarrow$ & 1,7 / 4,9 / 3,6 / 1,6 & 11,9 / 48,4 / 24,8 / 11,5 \\[2pt]
+    Testfälle (Host) & Anzahl $\uparrow$ & 1.272, davon 309 aus open62541 & open62541 4.503, TinyUSB 743, lwIP ca.~120 \\[2pt]
+    Abdeckung Zeilen / Funktionen / Zweige & \% $\uparrow$ & 87,1 / 92,9 / 67,3 & \\[2pt]
     \bottomrule
   \end{tabular}
+
+  \vspace{2pt}\raggedright\footnotesize\textsuperscript{a}\,$\downarrow$: kleiner ist besser; $\uparrow$: größer ist besser.
 \end{table}
 
 Bei Speicherbedarf und Codeumfang zeigen sich sowohl die Qualität heutiger KI-Agenten als auch die Ausdruckskraft von C++26. Besonders deutlich wird der Nutzen einer geschickten Informationsdarstellung beim OPC-UA-Server: open62541 belegt mit vollem Namespace~0 nach dem Start 1,6\,MiB Heap, rto5s keinen. Den vollständigen Namespace~0 der Spezifikation (5.477 Knoten, 13.129 Referenzen) hält rto5s in kompakten, aus dem NodeSet generierten Tabellen von 242\,KiB im Flash; ein Knoten belegt 20, eine Referenz 6~Byte, eine Suche dauert im Mittel 374 Takte. Für die Knoten der Anwendung gibt es eigene kompakte Knotenklassen. Das Informationsmodell von FiaB stellt 405 Prozessvariablen bereit (178 nur lesbar, 227 auch schreibbar); die daraus erzeugten 359 OPC-UA-Knoten und 1.198 Referenzen belegen 23\,KiB Flash statt 182\,KiB in der generischen Darstellung und keinen RAM.
@@ -198,7 +226,7 @@ Eine zentrale Entscheidung war, Bytecode für eine virtuelle Maschine (VM) zu er
 
 Bild~\ref{fig:sfc} zeigt den AS-Editor mit einer Sortierablaufkette. Die Online-Fehlersuche bietet Live-Werte, Schreiben und Forcen, Haltepunkte und Einzelschritt und zeigt aktive AS-Schritte sowie Signalwerte im FBS live an. Neben der Standardbibliothek gibt es eine FCU-Bibliothek und eine Bibliothek nach VDI~3814~\cite{vdi3814}.
 
-Zur Umgebung gehört eine Visualisierung. Im Editor werden Seiten gestaltet und ihre Elemente über Variablenpfade an SPS-Variablen gebunden. Die Laufzeit ist eine eigene Seite der Weboberfläche mit Meldeliste und Linienschreibern, die auch im Vollbild auf einem Bedien-PC läuft. Editor und Laufzeit arbeiten im Browser, die Seiten liegen mit dem Projekt auf der SD-Karte der FCU, und die gesamte Kommunikation mit dem Gerät nutzt den verschlüsselten binären WebSocket. Studierende lernen so herstellerunabhängig das Prinzip der SPS-Programmierung und nicht ein einzelnes Werkzeug.
+Zur Umgebung gehört eine Visualisierung. Im Editor werden Seiten gestaltet und ihre Elemente über Variablenpfade an SPS-Variablen gebunden. Die Laufzeit ist eine eigene Seite der Weboberfläche mit Meldeliste und Linienschreibern, die auch im Vollbild auf einem Bedien-PC läuft. Editor und Laufzeit arbeiten im Browser, die Seiten liegen mit dem Projekt auf der SD-Karte der FCU, und die gesamte Kommunikation mit dem Gerät nutzt den verschlüsselten binären WebSocket. Studierende lernen so herstellerunabhängig das Prinzip der SPS-Programmierung und nicht ein einzelnes Werkzeug; eine industrielle Automatisierungsstation ist dafür nicht erforderlich.
 
 \subsection{Sicherheit und Härtung}\label{sec:security}
 
@@ -256,7 +284,7 @@ FiaB enthält viele industrienahe Komponenten, denen jedoch oft industrietypisch
 
 \section{Einordnung: Softwareentwicklung mit KI}\label{sec:ki}
 
-Noch vor kurzer Zeit wäre es selbst für ein größeres Entwicklungsteam undenkbar gewesen, den hier beschriebenen Umfang in absehbarer Zeit umzusetzen: einen Echtzeitkernel mit Ports für heterogene Architekturen, einen IP-Stack, einen OPC-UA-Server mit Sicherheitsprofil, Stacks für EtherCAT, CANopen und USB, einen IEC-61131-3-Compiler mit zwei virtuellen Maschinen, ein Visualisierungssystem und präzise Peripheriemodelle für zwei Emulatoren. Einem einzelnen Entwickler gelang dies in wenigen Wochen und in hoher Qualität. Aus den Erfahrungen mit der FCU lassen sich drei Bedingungen ableiten, unter denen das gelingt:
+Noch vor kurzer Zeit wäre es selbst für ein größeres Entwicklungsteam undenkbar gewesen, den hier beschriebenen Umfang in absehbarer Zeit umzusetzen: einen Echtzeitkernel mit Ports für heterogene Architekturen, einen IP-Stack, einen OPC-UA-Server mit Sicherheitsprofil, Stacks für EtherCAT, CANopen und USB, einen IEC-61131-3-Compiler mit zwei virtuellen Maschinen, ein Visualisierungssystem und präzise Peripheriemodelle für zwei Emulatoren. Die rund 220.000 Codezeilen entsprechen nach früher üblichen Überschlagsrechnungen etwa 20 Personenjahren. Ein einzelner erfahrener Entwickler hat das Projekt nun neben seinen Aufgaben als Hochschullehrer und weiteren Projekten in wenigen Wochen und in hoher Qualität umgesetzt. Aus den Erfahrungen mit der FCU lassen sich drei Bedingungen ableiten, unter denen das gelingt:
 \begin{itemize}
 \item Anforderungen und Architektur bleiben Aufgabe des Menschen. Am Anfang stand eine präzise Systemvorgabe mit Designphilosophie, Zielplattform und umfassender Teststrategie. Eine projektweite Regeldatei hält verbindliche Konventionen fest und wächst mit dem Projekt.
 \item Qualität entsteht durch ausführbare Nachweise, nicht durch das Lesen jeder Zeile. Testkette, Fuzzing und Penetrationstest sind die eigentliche Qualitätssicherung; die KI schreibt Code und Tests, abgenommen wird nur, was alle Stufen besteht.

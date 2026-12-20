@@ -298,23 +298,23 @@ Grenzen bleiben: Es gibt keine formale Verifikation und keinen Sicherheitsanspru
 
 \section{Einsatz in der Lehre und Ausblick}\label{sec:lehre}
 
-Die FCU soll in vier Lehrveranstaltungen eingesetzt werden (Tabelle~\ref{tab:lehre}), die alle an derselben greifbaren Anlage, aber an unterschiedlichen Schnittstellen ansetzen. In der Regelungstechnik kommt MatPerfekt~\cite{matperfekt} hinzu, eine MATLAB-, Simulink- und Simscape-ähnliche Umgebung im Browser. Es verbindet sich über CANopen mit der Anlage, identifiziert die Druckregelstrecke und legt mit den Verfahren des Reglerentwurfs eine optimale Druckregelung aus. Als Nächstes entstehen die Aufgabenstellungen für diese Veranstaltungen.
+Die FCU soll in vier Lehrveranstaltungen eingesetzt werden (Tabelle~\ref{tab:lehre}), die alle an derselben greifbaren Anlage, aber an unterschiedlichen Schnittstellen ansetzen. Speziell für den Einsatz in der Regelungstechnik kann FiaB auch mit dem vom Autor mit KI-Unterstützung entwickelten Tool MatPerfekt~\cite{matperfekt} genutzt werden. Es handelt sich hierbei um eine MATLAB-, Simulink- und Simscape-ähnliche Umgebung im Browser. Sie kann über ein WebUSB-Protokoll unmittelbar die FCU ansprechen. Typischerweise nutzt man das Tool dann zur Identifikation der Druckregelstrecke und zur Auslegung eines Druckreglers.
 
 \begin{table}[htbp]
-\centering
-\small
-\caption{Geplanter Einsatz der FCU in vier Lehrveranstaltungen.}
-\label{tab:lehre}
-\begin{tabular}{p{0.20\linewidth}p{0.33\linewidth}p{0.41\linewidth}}
-\toprule
-\textbf{Veranstaltung} & \textbf{Lerninhalte} & \textbf{Nutzung der FCU} \\
-\midrule
-Connected Systems (Master) & Kommunikationsgrundlagen, Signierung und Verschlüsselung, Echtzeitprotokolle, IT-Sicherheit & Modbus, OPC UA (Sign, SignAndEncrypt), EtherCAT und CANopen auf einem Prozessmodell; Mitschnitte, Zertifikate, Fuzzing- und Pentest-Befunde \\[2pt]
-Regelungstechnik & Streckenidentifikation, Reglerentwurf, Anti-Windup & Druckregelstrecke: Kennlinie, Sprungantwort, P/PI/PID-Regler einstellen und vergleichen; MatPerfekt über CANopen \\[2pt]
-Automatisierungs\-technik & IEC 61131-3, AS, FBS, ST, Bedienen und Beobachten, Inbetriebnahme von Feldgeräten & Integrierte Programmierumgebung im Browser oder Soft-SPS (z.\,B. CODESYS) über OPC UA, Modbus oder EtherCAT; simulierte Lehrgeräte \\[2pt]
-Embedded Systems & Hardwarenaher Entwurf, Echtzeitbetriebssystem, Treiber, Test & rto5s, Testkette mit Host, QEMU und Renode auch ohne Hardware; Baugruppe oder Treiber weiterentwickeln \\[2pt]
-\bottomrule
-\end{tabular}
+  \centering
+  \small
+  \caption{Geplanter Einsatz der FCU in vier Lehrveranstaltungen.}
+  \label{tab:lehre}
+  \begin{tabular}{p{0.20\linewidth}p{0.33\linewidth}p{0.41\linewidth}}
+    \toprule
+    \textbf{Veranstaltung} & \textbf{Lerninhalte} & \textbf{Nutzung der FCU} \\
+    \midrule
+    Connected Systems (Master) & Kommunikationsgrundlagen, Signierung und Verschlüsselung, Echtzeitprotokolle, IT-Sicherheit & Modbus, OPC UA (Sign, SignAndEncrypt), EtherCAT und CANopen auf einem Prozessmodell; Mitschnitte, Zertifikate, Fuzzing- und Pentest-Befunde \\[2pt]
+    Regelungstechnik & Streckenidentifikation, Reglerentwurf, Anti-Windup & Druckregelstrecke: Kennlinie, Sprungantwort, P/PI/PID-Regler einstellen und vergleichen. \\[2pt]
+    Automatisierungs\-technik & IEC 61131-3, AS, FBS, ST, Bedienen und Beobachten, Inbetriebnahme von Feldgeräten & Integrierte Programmierumgebung im Browser oder Soft-SPS (z.\,B. CODESYS) über OPC UA, Modbus oder EtherCAT; simulierte Lehrgeräte \\[2pt]
+    Embedded Systems & Hardwarenaher Entwurf, Echtzeitbetriebssystem, Treiber, Test & rto5s, Testkette mit Host, QEMU und Renode auch ohne Hardware; Baugruppe oder Treiber weiterentwickeln \\[2pt]
+    \bottomrule
+  \end{tabular}
 \end{table}
 
 \section{Literatur}

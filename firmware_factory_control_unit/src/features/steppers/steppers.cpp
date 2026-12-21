@@ -98,7 +98,7 @@ struct Axis {
     bool boot_homing_waits = false;  ///< its boot homing starts when the other axis' is done (cycle())
     bool measuring = false;      ///< the homing running (or the last one) is a measurement
     bool stall_stopped = false;  ///< the last move ended by a stall on DIAG
-    std::uint32_t move_start = 0;
+    std::int32_t move_from = 0;  ///< the position the last move started at
     SgRecord<record_points> sg_record{};
     std::uint32_t record_reads = 0, record_t0 = 0;
 
@@ -121,15 +121,23 @@ struct Axis {
         write(dir, steps > 0);
         diag_stall = false;  // an edge from before the move is not its stall
         stall_stopped = false;
-        move_start = kernel.now();
+        move_from = stepper.position();
         (void)stepper.start(steps);
     }
 
-    /// DIAG rose while no homing runs: a stall during a move stops it (the end stop) - not in the ramp's
-    /// first stall_stop_dead_ms. The steps lost against the stop make the position wrong: not referenced.
-    void check_stall(std::uint32_t now) noexcept {
-        if (!diag_stall.exchange(false)) return;
-        if (!limits.stallStop || !stepper.moving() || now - move_start < stall_stop_dead_ms) return;
+    /// No homing runs: a stall on DIAG stops a move that cruises (axis_config.hpp, stall_stop_watches()).
+    /// The level counts besides the edge: DIAG may have risen in the ramp, where it is ignored, and stay
+    /// high. The steps lost against the stop make the position wrong: not referenced.
+    void check_stall() noexcept {
+        const bool rose = diag_stall.exchange(false);
+        if (!limits.stallStop || !stepper.moving()) return;
+        const std::int32_t way = stepper.position() - move_from;
+        const auto& plan = stepper.plan();
+        const MoveProgress progress{.done = static_cast<std::uint32_t>(way < 0 ? -way : way), .total = plan.total(),
+                                    .ramp = plan.ramp_steps(), .cruise_hz = profile.cruiseHz};
+        if (!stall_stop_watches(limits, progress, settings.microsteps)) return;
+        const auto diag = index == 0 ? pins::stepper1_diag : pins::stepper2_diag;
+        if (!rose && !(diag && chip::gpio::read(*diag))) return;
         stepper.stop();
         stall_stopped = true;
         const bool was_homed = homed;
@@ -149,16 +157,16 @@ struct Axis {
         return nullptr;
     }
 
-    /// CoolStep and TCOOLTHRS as set (a homing switches CoolStep off and TCOOLTHRS to 450); with the
-    /// stall stop TCOOLTHRS at least stall_stop_tcoolthrs, so that DIAG shows a stall during moves.
+    /// CoolStep, TCOOLTHRS and SGTHRS for the moves (a homing switches CoolStep off and writes its own
+    /// TCOOLTHRS and SGTHRS): move_tcoolthrs(), move_sgthrs().
     void apply_cool() noexcept {
         const wst::TmcSettings& s = settings;
         const std::uint32_t coolconf =
             !s.coolStep ? 0u  // semin 0: CoolStep off
                         : (s.semin & 0xFu) | ((s.seup & 3u) << 5) | ((s.semax & 0xFu) << 8) | ((s.sedn & 3u) << 13) |
                               (s.seimin ? 1u << 15 : 0u);
-        const std::uint32_t tcool = s.tcoolThrs & 0xFFFFFu;
-        (void)tmc.write(tm::tcoolthrs, limits.stallStop ? std::max(tcool, stall_stop_tcoolthrs) : tcool);
+        (void)tmc.write(tm::sgthrs, move_sgthrs(s, limits));
+        (void)tmc.write(tm::tcoolthrs, move_tcoolthrs(s, limits));
         (void)tmc.write(tm::coolconf, coolconf);
     }
 
@@ -178,7 +186,6 @@ struct Axis {
         (void)tmc.write(tm::tpwmthrs, s.tpwmThrs & 0xFFFFFu);
         (void)tmc.write(tm::pwmconf, pwm);
         (void)tmc.set_microsteps(static_cast<dev::Tmc2209Microsteps>(mres));
-        (void)tmc.write(tm::sgthrs, s.sgThrs);
         apply_cool();
         // the writes are not answered: one read shows whether the chip is there
         const bool answered = tmc.read(tm::gconf).has_value();
@@ -222,7 +229,7 @@ struct Axis {
     /// StartHoming: 1 starts a homing (Modbus, the test bench, the boot), the result 0 done, 2 timeout, 3 error.
     void tick_homing(std::uint32_t now) noexcept {
         if (!homing) {
-            check_stall(now);
+            check_stall();
             if (registers.holding(start_homing_reg) == 1 && !stepper.moving()) {
                 diag_stall = false;
                 // the boot, the web page and Modbus all start here, with the axis' homing_config (loaded
@@ -309,11 +316,9 @@ struct Axis {
         end_homing();
     }
 
-    /// The settings the homing changed back: CoolStep, TCOOLTHRS and the operating SGTHRS (the homing
-    /// wrote its own).
+    /// The settings the homing changed back: CoolStep, TCOOLTHRS and SGTHRS (the homing wrote its own).
     void end_homing() noexcept {
         apply_cool();
-        (void)tmc.write(tm::sgthrs, settings.sgThrs);
         homing = false;
     }
 
@@ -448,10 +453,11 @@ void on_settings(Responder& respond, auto& a, const wst::SettingsRequest::Payloa
     const char* e = nullptr;
     if (q.write) {
         e = homing_problem(q.homing);
+        if (e == nullptr) e = limits_problem(q.limits);
         if (e == nullptr) e = a.configure_profile(q.profile);
         if (e == nullptr) {
             a.homing_config = q.homing;
-            a.limits = q.limits;  // before the settings: apply_cool() sets TCOOLTHRS for the stall stop
+            a.limits = q.limits;  // before the settings: apply_cool() writes SGTHRS and TCOOLTHRS of the stall stop
             e = a.apply_settings(q.settings);
         }
     }
@@ -635,7 +641,7 @@ void setup(bool supply_up) noexcept {
     }
     uart.start();
     enable_irq(hw::StepperUart::irq, irq_priority_net);
-    // Sensorless homing at the start, both at once: the I/O cycle runs it (tick_homing()). Not without
+    // Sensorless homing at the start, one after the other: the I/O cycle runs it (tick_homing()). Not without
     // the motor supply: StallGuard could then report an end stop that is not there. An axis that is
     // not homed says so in its status (Bit5 clear); homing again: write 1 to StartHoming.
     for_each_axis([&](auto& a) {

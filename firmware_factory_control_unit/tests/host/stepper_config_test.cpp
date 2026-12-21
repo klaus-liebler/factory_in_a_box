@@ -210,14 +210,61 @@ TEST(StepperConfig, SoftRangeLiesOnTheSideAwayFromTheEndStop) {
 }
 
 TEST(StepperConfig, LimitsRecordRoundTrip) {
-    const wsp::Limits l{.strokeFs = 1234, .stallStop = false};
+    const wsp::Limits l{.strokeFs = 1234, .stallStop = true, .moveSgThrs = 77, .moveMinFs = 321};
     const auto d = decode_limits(encode_limits(l));
     ASSERT_TRUE(d);
     EXPECT_EQ(d->strokeFs, 1234);
-    EXPECT_FALSE(d->stallStop);
+    EXPECT_TRUE(d->stallStop);
+    EXPECT_EQ(d->moveSgThrs, 77);
+    EXPECT_EQ(d->moveMinFs, 321);
     EXPECT_FALSE(decode_limits(LimitsRecord{})) << "nothing stored: the defaults";
+    LimitsRecord old = encode_limits(l);
+    old[0] = 1;  // saved before the stall stop had its own values, with the stall stop on
+    EXPECT_FALSE(decode_limits(old)) << "ignored: the defaults, stall stop off";
+    EXPECT_FALSE(decode_limits(encode_limits({.strokeFs = 1234, .stallStop = true, .moveSgThrs = 77, .moveMinFs = 0})));
     EXPECT_EQ(default_limits[1].strokeFs, 1660);
-    EXPECT_TRUE(default_limits[0].stallStop);
+    for (const auto& d0 : default_limits) {
+        EXPECT_FALSE(d0.stallStop) << "off by default";
+        EXPECT_EQ(limits_problem(d0), nullptr);
+    }
+}
+
+// The stall stop used one threshold for every speed and also counted in the ramps: stepper 2 was stopped
+// in the middle of its stroke with nothing in the way (2026-12-21).
+TEST(StepperConfig, StallStopHasItsOwnThresholdAndMinimumSpeed) {
+    wsp::TmcSettings s = default_configs[1].settings;
+    wsp::Limits l{.strokeFs = 1660, .stallStop = true, .moveSgThrs = 30, .moveMinFs = 250};
+    const auto& h = default_configs[1].homing;
+    EXPECT_EQ(move_sgthrs(s, l), 30) << "the moves' own";
+    EXPECT_EQ(homing_params(h, l.strokeFs).stall_threshold, 65) << "the homing keeps its own";
+    EXPECT_EQ(move_tcoolthrs(s, l), 199u);  // TSTEP 187 at 250 full steps/s, 1/16 more
+    s.tcoolThrs = 300;
+    EXPECT_EQ(move_tcoolthrs(s, l), 199u);
+    s.coolStep = true;
+    EXPECT_EQ(move_tcoolthrs(s, l), 300u) << "CoolStep keeps its lower speed limit";
+    l.stallStop = false;
+    EXPECT_EQ(move_tcoolthrs(s, l), 300u);
+    EXPECT_EQ(move_sgthrs(s, l), s.sgThrs);
+}
+
+TEST(StepperConfig, StallStopWatchesOnlyTheCruise) {
+    wsp::Limits l{.strokeFs = 1660, .stallStop = true, .moveSgThrs = 30, .moveMinFs = 250};
+    // 250 full steps/s = 4000 micro steps/s, ramp 1000, 10000 steps; settled 200 ms = 800 steps later
+    const auto at = [](std::uint32_t done) { return MoveProgress{.done = done, .total = 10'000, .ramp = 1000, .cruise_hz = 4000}; };
+    EXPECT_FALSE(stall_stop_watches(l, at(0), 16));
+    EXPECT_FALSE(stall_stop_watches(l, at(999), 16)) << "accelerates";
+    EXPECT_FALSE(stall_stop_watches(l, at(1799), 16)) << "just at the cruise rate";
+    EXPECT_TRUE(stall_stop_watches(l, at(1800), 16));
+    EXPECT_TRUE(stall_stop_watches(l, at(8999), 16));
+    EXPECT_FALSE(stall_stop_watches(l, at(9000), 16)) << "brakes";
+    for (std::uint32_t d = 0; d <= 1500; d += 50) {  // too short for the full ramp
+        EXPECT_FALSE(stall_stop_watches(l, {.done = d, .total = 1500, .ramp = 1000, .cruise_hz = 4000}, 16));
+    }
+    l.moveMinFs = 251;
+    EXPECT_FALSE(stall_stop_watches(l, at(5000), 16)) << "slower than the minimum speed";
+    l.moveMinFs = 250;
+    l.stallStop = false;
+    EXPECT_FALSE(stall_stop_watches(l, at(5000), 16)) << "off";
 }
 
 // The recording keeps every read until it is full, then merges pairs (the lower SG_RESULT stays) and

@@ -176,6 +176,13 @@ export function homingProblem(h: HomingParams): string | null {
 	return null;
 }
 
+/** Why the stall stop does not watch a move with this cruise speed (stall_stop_watches in axis_config.hpp):
+ *  null if it does, or if it is off. */
+export function stallStopHint(on: boolean, minFs: number, cruiseFs: number): string | null {
+	if (!on || cruiseFs >= minFs) return null;
+	return `Das Fahrprofil fährt mit ${Math.round(cruiseFs)} VS/s, langsamer als die Mindestgeschwindigkeit ${minFs} VS/s: der Blockade-Stopp wertet diese Fahrten nicht aus.`;
+}
+
 /** What a SG_RESULT recording of a homing (or measurement) shows: the lowest value, when it first fell to
  *  the stall threshold (SG_RESULT <= 2·SGTHRS; null: never), and how many points were at or below it. */
 export interface TraceSummary {

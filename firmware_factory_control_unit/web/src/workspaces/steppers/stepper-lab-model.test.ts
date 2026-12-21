@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	DIAG_MIN_SPEED, decodeDrvStatus, decodePwmScale, fullStepsPerSecond, homingProblem, homingTimeoutMs, irunFor, moveCurve, moveRate, profileProblem,
-	rampRate, rampSteps, rmsCurrentA, sgThrsSuggestion, strokeText, traceSummary, tstepOf, type MoveProfile,
+	rampRate, rampSteps, rmsCurrentA, sgThrsSuggestion, stallStopHint, strokeText, traceSummary, tstepOf, type MoveProfile,
 } from "./stepper-lab-model.ts";
 
 describe("stepper test bench: TMC2209 status", () => {
@@ -110,6 +110,11 @@ describe("stepper test bench: SG_RESULT recording and limits", () => {
 		expect(s.stallPoints).toBe(2);
 		expect(traceSummary([], [], 50).firstStallMs).toBeNull();
 		expect(traceSummary([0], [200], 50).firstStallMs).toBeNull();
+	});
+	it("says when the stall stop does not watch the profile's moves", () => {
+		expect(stallStopHint(true, 400, 250)).toContain("250 VS/s");
+		expect(stallStopHint(true, 400, 400)).toBeNull();
+		expect(stallStopHint(false, 400, 250)).toBeNull();
 	});
 	it("shows the software limits in full steps", () => {
 		expect(strokeText(true, 0, 1660 * 16, 16)).toBe("0 … 1660 VS");

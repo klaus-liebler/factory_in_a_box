@@ -236,13 +236,25 @@ struct Loaded {
 
 // ---- the protection of the moves (a record of its own: the axis record above stays as it is) ------
 /// Stepper 1: 450 mm of GT2 belt at 40 mm per revolution (20-tooth pulley assumed) = 2250 full steps;
-/// stepper 2: 100 mm at 12 mm lead = 1666 full steps, 1660 leaves a margin. The stall stop on for both.
+/// stepper 2: 100 mm at 12 mm lead = 1666 full steps, 1660 leaves a margin. The stall stop is off: it
+/// stopped stepper 2 in the middle of its stroke with nothing in the way (2026-12-21). SG_RESULT falls
+/// with the speed, so a threshold holds only from about the speed it was measured at: the values here
+/// are those of the homings (stepper 1: 120 at 200 full steps/s, stepper 2: 65 at 400).
 inline constexpr std::array<wsp::Limits, axis_count> default_limits{{
-    {.strokeFs = 2250, .stallStop = true},
-    {.strokeFs = 1660, .stallStop = true},
+    {.strokeFs = 2250, .stallStop = false, .moveSgThrs = 120, .moveMinFs = 200},
+    {.strokeFs = 1660, .stallStop = false, .moveSgThrs = 65, .moveMinFs = 400},
 }};
 
-inline constexpr std::uint8_t limits_format = 1;
+inline constexpr unsigned min_move_min_fs = 20, max_move_min_fs = 2000;  ///< range of moveMinFs, full steps/s
+
+/// nullptr: valid.
+[[nodiscard]] constexpr const char* limits_problem(const wsp::Limits& l) noexcept {
+    return l.moveMinFs < min_move_min_fs || l.moveMinFs > max_move_min_fs ? "stall stop: minimum speed 20 to 2000 full steps/s" : nullptr;
+}
+
+/// 2: the stall stop has its own SGTHRS and minimum speed. A record of format 1 (stall stop on by
+/// default) is ignored: the axis runs on default_limits, the stall stop off.
+inline constexpr std::uint8_t limits_format = 2;
 using LimitsRecord = std::array<std::uint8_t, 1 + wsp::Limits_SIZE>;
 inline constexpr std::array<rtos::storage::NvsKey<LimitsRecord>, axis_count> limits_keys{{
     rtos::storage::NvsKey<LimitsRecord>{"stepper1.limits"},
@@ -259,7 +271,7 @@ inline constexpr std::array<rtos::storage::NvsKey<LimitsRecord>, axis_count> lim
     if (r[0] != limits_format) return std::nullopt;
     wsp::Limits l{};
     std::size_t pos = 1;
-    if (!wsp::LimitsDecode(r.data(), r.size(), pos, l) || pos != r.size()) return std::nullopt;
+    if (!wsp::LimitsDecode(r.data(), r.size(), pos, l) || pos != r.size() || limits_problem(l) != nullptr) return std::nullopt;
     return l;
 }
 
@@ -279,10 +291,37 @@ struct SoftRange {
     return r ? std::clamp(target, r->min, r->max) : target;
 }
 
-/// A stall on DIAG stops a move only after this time from its start (the ramp's load) - and DIAG
-/// itself shows a stall only above TCOOLTHRS' speed, which a move with the stall stop sets to at
-/// least stall_stop_tcoolthrs (about 104 full steps/s; TSTEP = 12 MHz / (256 x full steps/s)).
-inline constexpr std::uint32_t stall_stop_dead_ms = 200;
-inline constexpr std::uint32_t stall_stop_tcoolthrs = 450;
+// ---- the stall stop of the moves --------------------------------------------------------------------
+/// SGTHRS outside a homing (which writes Homing::sgThrs and end_homing() this one again).
+[[nodiscard]] constexpr std::uint8_t move_sgthrs(const wsp::TmcSettings& s, const wsp::Limits& l) noexcept {
+    return l.stallStop ? l.moveSgThrs : s.sgThrs;
+}
+
+/// TCOOLTHRS outside a homing. With the stall stop DIAG shows a stall from moveMinFs on: TSTEP =
+/// 12 MHz / (256 x full steps/s), 1/16 more so that a move cruising exactly at moveMinFs is well
+/// inside. CoolStep shares the register: with it on, its own (lower) speed limit stays.
+[[nodiscard]] constexpr std::uint32_t move_tcoolthrs(const wsp::TmcSettings& s, const wsp::Limits& l) noexcept {
+    const std::uint32_t own = s.tcoolThrs & 0xFFFFFu;
+    if (!l.stallStop || l.moveMinFs == 0) return own;
+    const std::uint32_t tstep = 12'000'000u / 256u / l.moveMinFs;
+    const std::uint32_t t = tstep + tstep / 16u + 1u;
+    return s.coolStep ? std::max(own, t) : t;
+}
+
+/// Where a move is: steps done and planned, the steps of a full ramp, the cruise rate (micro steps).
+struct MoveProgress {
+    std::uint32_t done, total, ramp, cruise_hz;
+};
+/// After the ramp SG_RESULT gets this time to settle at the cruise rate.
+inline constexpr std::uint32_t stall_stop_settle_ms = 200;
+
+/// A stall on DIAG counts now: the stall stop is on and the move cruises at moveMinFs or faster - not
+/// while it accelerates or brakes, where SG_RESULT is low without a stall (a move too short to reach
+/// the cruise rate is never watched).
+[[nodiscard]] constexpr bool stall_stop_watches(const wsp::Limits& l, const MoveProgress& m, std::uint16_t microsteps) noexcept {
+    if (!l.stallStop || std::uint64_t{m.cruise_hz} < std::uint64_t{l.moveMinFs} * microsteps) return false;
+    const std::uint64_t settled = std::uint64_t{m.ramp} + std::uint64_t{m.cruise_hz} * stall_stop_settle_ms / 1000u;
+    return m.done >= settled && std::uint64_t{m.done} + m.ramp < m.total;
+}
 
 }  // namespace fcu::steppers

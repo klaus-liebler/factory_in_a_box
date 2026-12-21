@@ -27,7 +27,7 @@ public struct TmcSettings
 	public bool pwmAutoscale;    // StealthChop: automatic current regulation
 	public bool pwmAutograd;     // StealthChop: automatic gradient adaptation
 	public ushort microsteps;    // 1, 2, 4 .. 256
-	public byte sgThrs;          // StallGuard threshold (homing: stall when SG_RESULT <= 2 x sgThrs)
+	public byte sgThrs;          // SGTHRS while neither a homing (Homing.sgThrs) nor the stall stop (Limits.moveSgThrs) sets it: stops nothing
 	public uint tcoolThrs;       // CoolStep and the stall output above this velocity (TSTEP <= tcoolThrs)
 	public bool coolStep;        // CoolStep on (semin 0: off)
 	public byte semin;           // 1..15: below semin*32 the current goes up
@@ -61,7 +61,9 @@ public struct Homing
 public struct Limits
 {
 	public ushort strokeFs;      // full steps between the end stops; a referenced axis moves only within the stroke from the reference end (0: no software limit)
-	public bool stallStop;       // a stall on DIAG during a move (from about 104 full steps/s, after 200 ms) stops it at once
+	public bool stallStop;       // a stall on DIAG while a move cruises (not in its ramps, not below moveMinFs) stops it at once; off by default
+	public byte moveSgThrs;      // SGTHRS of the moves with stallStop (stall: SG_RESULT <= 2 x moveSgThrs); the homing has its own
+	public ushort moveMinFs;     // full steps/s: moves that cruise slower are not watched (SG_RESULT falls with the speed)
 }
 
 /// <summary>Read (write false) or write and read the settings, the profile and the homing of an axis.</summary>

@@ -17,7 +17,7 @@ import { DirectOperation, openControlSource } from "../../core/direct-operation.
 import { drawLineChart } from "@klaus-liebler/ui-shell/ui/line-chart.ts";
 import {
 	DIAG_MIN_SPEED, currentShare, decodeDrvStatus, decodePwmScale, delayUnitMs, fullStepsPerSecond, homingProblem, moveCurve, profileProblem,
-	rmsCurrentA, sgThrsSuggestion, strokeText, traceSummary, tstepOf, type HomingParams, type Shape,
+	rmsCurrentA, sgThrsSuggestion, stallStopHint, strokeText, traceSummary, tstepOf, type HomingParams, type Shape,
 } from "./stepper-lab-model.ts";
 
 const NS = stepper.NAMESPACE_ID;
@@ -59,7 +59,7 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 	/** The axis has saved values / the values differ from the saved ones (or the defaults). */
 	@state() private stored = false;
 	/** The protection of the axis' moves: stroke (full steps, 0: none) and the stall stop. */
-	@state() private limits: stepper.Limits = { strokeFs: 0, stallStop: true };
+	@state() private limits: stepper.Limits = { strokeFs: 0, stallStop: false, moveSgThrs: 0, moveMinFs: 200 };
 	/** The SG_RESULT recording of the axis' last homing or measurement (read when it ended). */
 	@state() private trace: { axis: number; tMs: number[]; sg: number[]; sgThrs: number; measure: boolean } | null = null;
 	private traceKey = "";
@@ -572,9 +572,14 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 			<div class="stepper-form">
 				${this.num("Hub", l.strokeFs, (v) => set({ strokeFs: Math.max(0, Math.min(65535, Math.round(v))) }), { min: 0, max: 65535, unit: "VS",
 					title: "Weg zwischen den Anschlägen in Vollschritten (0: keine Software-Endlage). Nach der Referenzfahrt fahren Hand- und Register-Fahrten nur innerhalb des Hubs, von der Referenz-Seite aus" })}
-				<label class="stepper-check" title="Meldet DIAG während einer Fahrt eine Blockade (ab etwa 104 VS/s, nicht in den ersten 200 ms), stoppt die Fahrt sofort; die Schwelle ist SGTHRS der TMC2209-Einstellungen (Blockade bei SG_RESULT ≤ 2·SGTHRS). TCOOLTHRS wird dafür auf mindestens 450 gesetzt.">
-					<input type="checkbox" .checked=${l.stallStop} @change=${(e: Event) => set({ stallStop: (e.target as HTMLInputElement).checked })} /> Blockade-Stopp (Anschlag)</label>
+				<label class="stepper-check" title="Meldet DIAG während der Konstantfahrt eine Blockade, stoppt die Fahrt sofort und die Achse ist nicht mehr referenziert. Beim Beschleunigen, Bremsen und unterhalb der Mindestgeschwindigkeit wird nicht ausgewertet. Standard: aus. Die Referenzfahrt ist davon unabhängig.">
+					<input type="checkbox" .checked=${l.stallStop} @change=${(e: Event) => set({ stallStop: (e.target as HTMLInputElement).checked })} /> Blockade-Stopp bei Fahrten</label>
+				${this.num("SGTHRS (Fahrten)", l.moveSgThrs, (v) => set({ moveSgThrs: Math.max(0, Math.min(255, Math.round(v))) }), { min: 0, max: 255,
+					title: "Schwelle des Blockade-Stopps: Blockade bei SG_RESULT ≤ 2·SGTHRS; höher = empfindlicher. Die Referenzfahrt hat ihr eigenes SGTHRS" })}
+				${this.num("Mindestgeschwindigkeit", l.moveMinFs, (v) => set({ moveMinFs: Math.max(20, Math.min(2000, Math.round(v))) }), { min: 20, max: 2000, unit: "VS/s",
+					title: "Langsamere Fahrten werden nicht ausgewertet: SG_RESULT sinkt mit der Geschwindigkeit" })}
 			</div>
+			${stallStopHint(l.stallStop, l.moveMinFs, this.move.cruiseFs) ? html`<p class="muted">${stallStopHint(l.stallStop, l.moveMinFs, this.move.cruiseFs)}</p>` : nothing}
 			<p class="muted">Gilt nach „Übernehmen“; „Speichern“ legt es im Flash ab.</p>`;
 	}
 
@@ -605,7 +610,6 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 						${MICROSTEPS.map((m) => html`<option value=${m} ?selected=${m === t.microsteps}>${m}</option>`)}</select></label>
 				</fieldset>
 				<fieldset><legend>StallGuard / CoolStep</legend>
-					${this.num("SGTHRS", t.sgThrs, (v) => set({ sgThrs: Math.max(0, Math.min(255, Math.round(v))) }), { min: 0, max: 255, title: "StallGuard-Schwelle im Betrieb (Stall-Ausgang DIAG oberhalb TCOOLTHRS); die Referenzfahrt hat ihr eigenes SGTHRS" })}
 					${this.num("TCOOLTHRS", t.tcoolThrs, (v) => set({ tcoolThrs: Math.max(0, Math.round(v)) }), { min: 0, title: "CoolStep und Stall-Ausgang oberhalb dieser Geschwindigkeit (TSTEP ≤ TCOOLTHRS)" })}
 					${check("CoolStep (lastabhängiger Strom)", t.coolStep, (v) => set({ coolStep: v }))}
 					${t.coolStep ? html`
@@ -678,6 +682,13 @@ export class StepperLabApp extends LitElement implements WorkspaceApp {
 				<li>Press “Speichern”: the values of this axis are stored in the flash and used for the homing after every start.
 					“Firmware-Defaults” erases them again.</li>
 			</ol>
+			<p><b>Stall stop for moves.</b> “Blockade-Stopp bei Fahrten” is separate from the homing and off by default. When it is on, a
+				stall on DIAG stops a move at once and the axis is no longer referenced. It has its own SGTHRS and a minimum speed, because
+				SG_RESULT falls with the speed: a threshold that suits 400 full steps/s reports stalls at 250 full steps/s with nothing
+				in the way. It only watches the constant-speed part of a move, from 200 ms after the ramp on; accelerating, braking, moves too
+				short to reach the cruise speed and moves slower than the minimum speed are ignored. To set it up: move at the slowest
+				speed you want to watch, read the lowest SG_RESULT in free running, set the minimum speed to that speed and SGTHRS so
+				that 2 · SGTHRS stays clearly below that reading.</p>
 			<div class="stepper-form">
 				${this.num("SG_free", this.sgFree, (v) => (this.sgFree = Math.max(0, Math.round(v))), { min: 0, max: 510 })}
 				${this.num("SG_stall", this.sgStall, (v) => (this.sgStall = Math.max(0, Math.round(v))), { min: 0, max: 510 })}

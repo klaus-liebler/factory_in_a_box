@@ -83,7 +83,12 @@ namespace perm = rtos::auth::permission;
                 case w::roarm::CartesianJogTarget::TYPE_ID:
                 case w::roarm::Mission::TYPE_ID: return perm::operate;
                 case w::roarm::SaveMissionRequest::TYPE_ID:
-                case w::roarm::DeleteMissionRequest::TYPE_ID: return perm::program;
+                case w::roarm::DeleteMissionRequest::TYPE_ID:
+                case w::roarm::ServoPingRequest::TYPE_ID:  // commissioning: the arm rests meanwhile
+                case w::roarm::ServoReadRequest::TYPE_ID:
+                case w::roarm::ServoWriteRequest::TYPE_ID:
+                case w::roarm::ServoSetIdRequest::TYPE_ID:
+                case w::roarm::ServoServiceEndRequest::TYPE_ID: return perm::program;
                 default: break;
             }
             break;

@@ -116,3 +116,13 @@ message stepper.SaveResponse 14
 message stepper.ResetRequest 15
 message stepper.TraceRequest 16
 message stepper.TraceResponse 17
+message roarm.ServoPingRequest 19
+message roarm.ServoPingResponse 20
+message roarm.ServoReadRequest 21
+message roarm.ServoReadResponse 22
+message roarm.ServoWriteRequest 23
+message roarm.ServoWriteResponse 24
+message roarm.ServoSetIdRequest 25
+message roarm.ServoSetIdResponse 26
+message roarm.ServoServiceEndRequest 27
+message roarm.ServoServiceEndResponse 28

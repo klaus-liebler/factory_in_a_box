@@ -1,0 +1,103 @@
+/* RoArm-Servos (servo-setup-app.ts) */
+servo-setup-app[hidden] {
+	display: none;
+}
+.servo-setup {
+	max-width: none;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	font-size: 14px;
+}
+.servo-setup h3 {
+	margin: 0 0 8px;
+	font-size: 15px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+.servo-setup h4 {
+	margin: 0 0 6px;
+	font-size: 14px;
+}
+.servo-setup .muted {
+	color: var(--ui-color-text-muted);
+	font-size: 12px;
+}
+.ss-note {
+	margin: 0;
+	padding: 8px 12px;
+	border-left: 4px solid #2563eb;
+	background: var(--ui-color-bg-surface);
+}
+.ss-main {
+	display: grid;
+	grid-template-columns: minmax(260px, auto) 1fr;
+	gap: 16px;
+	align-items: start;
+}
+.ss-cols {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: start;
+}
+.ss-table {
+	border-collapse: collapse;
+}
+.ss-table th,
+.ss-table td {
+	text-align: left;
+	padding: 4px 10px;
+	border-bottom: 1px solid var(--ui-color-border);
+	white-space: nowrap;
+}
+.ss-table input {
+	width: 80px;
+}
+.ss-list {
+	display: grid;
+	grid-template-columns: auto auto auto;
+}
+.ss-list > b,
+.ss-item > * {
+	padding: 4px 10px;
+	border-bottom: 1px solid var(--ui-color-border);
+}
+.ss-item {
+	display: contents;
+	cursor: pointer;
+}
+.ss-item.sel > * {
+	background: #dbeafe;
+}
+.ss-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	margin-top: 8px;
+}
+.ss-row input {
+	width: 80px;
+}
+.ss-chip {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: normal;
+}
+.ss-chip.ok {
+	background: #dcfce7;
+	color: #166534;
+}
+.ss-chip.bad {
+	background: #fee2e2;
+	color: #991b1b;
+}
+.ss-hex {
+	font-size: 12px;
+	margin: 6px 0 0;
+}

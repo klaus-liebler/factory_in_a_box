@@ -47,6 +47,7 @@ import "./communication/communication-app.ts";
 import "./mqtt/mqtt-app.ts";
 import "./terminal/terminal-app.ts";
 import "./roarm/roarm-teach-app.ts";
+import "./roarm/servo-setup-app.ts";
 import "./fu20/fu20-app.ts";
 import "./iolink-sensor/iolink-sensor-app.ts";
 import "../plc-fcu/setup.ts";
@@ -67,6 +68,7 @@ const WORKSPACES: [string, boolean][] = [
 	["mqtt-app", true],
 	["terminal-app", false],
 	["roarm-teach-app", false],
+	["servo-setup-app", false],
 	["vfd-conveyor-app", true],
 	["vfd-compressor-app", true],
 	["iolink-sensor-app", true],

@@ -159,3 +159,93 @@ public class GetMissionGpioListResponse
     // the placeholder entries there to be filled in without needing a schema change.
     [BinaryMaxItemCount(8)] [BinaryMaxEncodedByteLength(31)] public string[] names = System.Array.Empty<string>();
 }
+
+// ---- Servo-Inbetriebnahme (Seite "RoArm-Servos", web/src/workspaces/roarm/servo-setup-app.ts) ----------
+// Jede dieser Anfragen startet oder verlaengert den Servicebetrieb: der Arm-Betrieb (Positionen an
+// die Servos 11..17, Rueckmeldungen) ruht, bis ServoServiceEndRequest kommt oder 10 s lang keine
+// Anfrage. Abgelehnt (Busy), solange eine Mission laeuft oder das IEC-Programm Steuerquelle ist.
+
+[BinaryType]
+public enum ServoResult : byte
+{
+    Ok = 0,
+    /// <summary>Der Servo antwortet nicht (oder nicht mit gueltiger Pruefsumme).</summary>
+    NoAnswer = 1,
+    /// <summary>Mission laeuft oder das IEC-Programm ist Steuerquelle.</summary>
+    Busy = 2,
+    /// <summary>Unzulaessige ID, Adresse oder Laenge.</summary>
+    Invalid = 3,
+}
+
+/// <summary>Ping an firstId .. firstId + count - 1 (count hoechstens 8: ein Servo ohne Antwort
+/// kostet ca. 6 ms im I/O-Zyklus). Ein Bus-Scan sind viele dieser Anfragen.</summary>
+[BinaryMessage(MessageKind.Request)]
+public class ServoPingRequest
+{
+    public byte firstId;
+    public byte count;
+}
+
+[BinaryMessage(MessageKind.Response)]
+public class ServoPingResponse
+{
+    public ServoResult result;
+    [BinaryMaxItemCount(8)] public byte[] found = System.Array.Empty<byte>();
+}
+
+/// <summary>Die Speichertabelle (STS-Serie, Adressen 0..70) eines Servos.</summary>
+[BinaryMessage(MessageKind.Request)]
+public class ServoReadRequest
+{
+    public byte id;
+}
+
+[BinaryMessage(MessageKind.Response)]
+public class ServoReadResponse
+{
+    public ServoResult result;
+    public byte id;
+    [BinaryCount(71)] public byte[] memory = new byte[71];
+}
+
+/// <summary>Schreibt data ab address; unter 40 (EEPROM) entsperrt die Firmware das EEPROM dafuer.</summary>
+[BinaryMessage(MessageKind.Request)]
+public class ServoWriteRequest
+{
+    public byte id;
+    public byte address;
+    [BinaryMaxItemCount(8)] public byte[] data = System.Array.Empty<byte>();
+}
+
+[BinaryMessage(MessageKind.Response)]
+public class ServoWriteResponse
+{
+    public ServoResult result;
+}
+
+/// <summary>Neue Bus-Adresse (im EEPROM). Nur ein Servo mit der alten ID darf am Bus sein.</summary>
+[BinaryMessage(MessageKind.Request)]
+public class ServoSetIdRequest
+{
+    public byte id;
+    public byte newId;
+}
+
+[BinaryMessage(MessageKind.Response)]
+public class ServoSetIdResponse
+{
+    public ServoResult result;
+}
+
+/// <summary>Beendet den Servicebetrieb: die Servos 11..17 werden neu gesucht (ohne Neustart).</summary>
+[BinaryMessage(MessageKind.Request)]
+public class ServoServiceEndRequest
+{
+}
+
+[BinaryMessage(MessageKind.Response)]
+public class ServoServiceEndResponse
+{
+    /// <summary>Wie viele der sieben Arm-Servos jetzt antworten.</summary>
+    public byte answering;
+}

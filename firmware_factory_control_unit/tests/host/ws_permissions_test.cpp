@@ -56,6 +56,7 @@ const Row rows[] = {
     {w::roarm::NAMESPACE_ID, w::roarm::JointJogTarget::TYPE_ID, perm::operate, "jog the arm"},
     {w::roarm::NAMESPACE_ID, w::roarm::Mission::TYPE_ID, perm::operate, "play a mission"},
     {w::roarm::NAMESPACE_ID, w::roarm::SaveMissionRequest::TYPE_ID, perm::program, "save a mission"},
+    {w::roarm::NAMESPACE_ID, w::roarm::ServoSetIdRequest::TYPE_ID, perm::program, "give a servo a new ID"},
     {w::stepper::NAMESPACE_ID, w::stepper::StatusRequest::TYPE_ID, perm::read, "stepper status"},
     {w::stepper::NAMESPACE_ID, w::stepper::TraceRequest::TYPE_ID, perm::read, "SG recording of a homing"},
     {w::stepper::NAMESPACE_ID, w::stepper::MoveRequest::TYPE_ID, perm::operate, "move an axis"},

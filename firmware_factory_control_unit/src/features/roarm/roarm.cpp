@@ -59,6 +59,13 @@ ArmTracker tracker{Joints{}, max_velocity, max_acceleration};
 std::array<ws::ServoStatusBits, 7> servo_status{};
 bool teach_mode = false;
 std::uint32_t last_tick = 0;
+/// Commissioning (page "RoArm-Servos", servo requests below): until this time the arm rests - no
+/// positions to the servos, no feedback, no missions, no teach mode (0: off). Every servo request
+/// extends it by service_hold_ms; it ends with ServoServiceEndRequest or when that time has passed.
+std::uint32_t service_until = 0;
+constexpr std::uint32_t service_hold_ms = 10'000;
+
+[[nodiscard]] bool service_active(std::uint32_t now) { return service_until != 0 && !rtos::reached(now, service_until); }
 
 // ---- mission GPIOs: none wired yet (the former roarm_mission_gpio.hh) ---------------------------------
 constexpr std::array<const char*, 4> mission_gpio_names{"Mission GPIO 1", "Mission GPIO 2", "Mission GPIO 3",
@@ -151,6 +158,11 @@ void mission_control(std::uint32_t now) {
         rm::set_ro_arm_mission_control(registers, -2);
         return;
     }
+    if (service_active(now)) {
+        RTOS_LOG_WARN("RoArm: mission %d refused, servo commissioning active", control);
+        rm::set_ro_arm_mission_control(registers, -4);
+        return;
+    }
     start_mission(control, now);
 }
 
@@ -234,6 +246,100 @@ void servo_io() {
                                                          (teach_mode ? 8u : 0u)));
 }
 
+// ---- commissioning (page "RoArm-Servos"): the arm rests while the page talks to the servos ------------
+void end_service() {
+    service_until = 0;
+    probe_servos();  // the IDs may have changed: find the arm's servos again
+    RTOS_LOG_INFO("roarm: commissioning ended");
+}
+
+/// Enters or extends service mode; false (Busy) while a mission runs or the IEC program moves the arm.
+bool enter_service() {
+    if (running || plc::iec_controls()) {
+        return false;
+    }
+    const std::uint32_t now = KernelClock::now_ms();
+    if (!service_active(now)) {
+        RTOS_LOG_INFO("roarm: commissioning: the arm rests");
+    }
+    teach_mode = false;
+    service_until = now + service_hold_ms;
+    if (service_until == 0) service_until = 1;
+    return true;
+}
+
+void servo_ping(WsProtocol::Responder& reply, const ws::ServoPingRequest::Payload& q) {
+    std::array<std::uint8_t, 8> found{};
+    std::size_t n = 0;
+    ws::ServoResult r = ws::ServoResult::Ok;
+    if (q.count > found.size() || q.firstId + q.count > rtos::devices::feetech::broadcast) {
+        r = ws::ServoResult::Invalid;
+    } else if (!enter_service()) {
+        r = ws::ServoResult::Busy;
+    } else {
+        for (unsigned i = 0; i < q.count; ++i) {
+            const auto id = static_cast<std::uint8_t>(q.firstId + i);
+            if (servos.ping(id)) found[n++] = id;
+        }
+    }
+    reply.Send(ws::ServoPingResponse::Encode, ws::ServoPingResponse::Payload{.result = r, .foundData = found.data(), .foundCount = n});
+}
+
+void servo_read(WsProtocol::Responder& reply, const ws::ServoReadRequest::Payload& q) {
+    ws::ServoReadResponse::Payload p{.result = ws::ServoResult::Ok, .id = q.id, .memory = {}};
+    if (q.id >= rtos::devices::feetech::broadcast) {
+        p.result = ws::ServoResult::Invalid;
+    } else if (!enter_service()) {
+        p.result = ws::ServoResult::Busy;
+    } else {
+        constexpr std::size_t chunk = 32;  // FeetechBus::read: at most 32 bytes per reply
+        for (std::size_t a = 0; a < std::size(p.memory) && p.result == ws::ServoResult::Ok; a += chunk) {
+            const std::size_t len = std::min(chunk, std::size(p.memory) - a);
+            if (!servos.read(q.id, static_cast<std::uint8_t>(a), std::span(p.memory + a, len))) {
+                p.result = ws::ServoResult::NoAnswer;
+            }
+        }
+    }
+    reply.Send(ws::ServoReadResponse::Encode, p);
+}
+
+void servo_write(WsProtocol::Responder& reply, const ws::ServoWriteRequest::Payload& q) {
+    namespace ft = rtos::devices::feetech;
+    ws::ServoResult r = ws::ServoResult::Ok;
+    const std::span<const std::uint8_t> data{q.dataData, q.dataCount};
+    if (q.id >= ft::broadcast || data.empty() || q.address + data.size() > 71 ||
+        (q.address <= ft::id_address && q.address + data.size() > ft::id_address) || q.address == ft::lock) {
+        r = ws::ServoResult::Invalid;  // the ID only through ServoSetIdRequest, the lock is the firmware's
+    } else if (!enter_service()) {
+        r = ws::ServoResult::Busy;
+    } else if (!(q.address < ft::torque_enable ? servos.store(q.id, q.address, data) : servos.write(q.id, q.address, data))) {
+        r = ws::ServoResult::NoAnswer;
+    }
+    reply.Send(ws::ServoWriteResponse::Encode, ws::ServoWriteResponse::Payload{.result = r});
+}
+
+void servo_set_id(WsProtocol::Responder& reply, const ws::ServoSetIdRequest::Payload& q) {
+    namespace ft = rtos::devices::feetech;
+    ws::ServoResult r = ws::ServoResult::Ok;
+    if (q.id >= ft::broadcast || q.newId >= ft::broadcast) {
+        r = ws::ServoResult::Invalid;
+    } else if (!enter_service()) {
+        r = ws::ServoResult::Busy;
+    } else if (!servos.set_id(q.id, q.newId)) {
+        r = ws::ServoResult::NoAnswer;
+    } else {
+        RTOS_LOG_INFO("roarm: servo %u now has ID %u", static_cast<unsigned>(q.id), static_cast<unsigned>(q.newId));
+    }
+    reply.Send(ws::ServoSetIdResponse::Encode, ws::ServoSetIdResponse::Payload{.result = r});
+}
+
+void servo_service_end(WsProtocol::Responder& reply, const ws::ServoServiceEndRequest::Payload&) {
+    end_service();
+    const auto answering = std::ranges::count_if(present_servos, [](const DevicePresence& p) { return p.present(); });
+    reply.Send(ws::ServoServiceEndResponse::Encode,
+               ws::ServoServiceEndResponse::Payload{.answering = static_cast<std::uint8_t>(answering)});
+}
+
 // ---- WebSocket requests (queued by the network thread) -------------------------------------------------
 web::FrameQueue<net::max_ws_message, 3> requests{"RoArm"};
 
@@ -243,7 +349,8 @@ std::array<std::uint8_t, net::max_ws_message> build;
 using WsProtocol::Responder;
 
 void start_teach_mode(Responder& reply, const ws::StartTeachModeRequest::Payload&) {
-    const bool ok = !running && !plc::iec_controls();  // IEC mode: the program moves the arm
+    // IEC mode: the program moves the arm; commissioning: the arm rests
+    const bool ok = !running && !plc::iec_controls() && !service_active(KernelClock::now_ms());
     teach_mode = teach_mode || ok;
     reply.Send(ws::StartTeachModeResponse::Encode, ws::StartTeachModeResponse::Payload{.success = ok});
 }
@@ -332,6 +439,11 @@ void handle(Responder& reply, const WsProtocol::FrameHeader& header, std::span<c
         case ws::SaveMissionRequest::TYPE_ID: return on(ws::SaveMissionRequest::Decode, save_mission);
         case ws::DeleteMissionRequest::TYPE_ID: return on(ws::DeleteMissionRequest::Decode, delete_mission);
         case ws::GetMissionGpioListRequest::TYPE_ID: return on(ws::GetMissionGpioListRequest::Decode, mission_gpio_list);
+        case ws::ServoPingRequest::TYPE_ID: return on(ws::ServoPingRequest::Decode, servo_ping);
+        case ws::ServoReadRequest::TYPE_ID: return on(ws::ServoReadRequest::Decode, servo_read);
+        case ws::ServoWriteRequest::TYPE_ID: return on(ws::ServoWriteRequest::Decode, servo_write);
+        case ws::ServoSetIdRequest::TYPE_ID: return on(ws::ServoSetIdRequest::Decode, servo_set_id);
+        case ws::ServoServiceEndRequest::TYPE_ID: return on(ws::ServoServiceEndRequest::Decode, servo_service_end);
         default: return reply.Error(WsProtocol::ErrorCode::UnknownMessage, "unknown message");
     }
 }
@@ -382,7 +494,13 @@ void cycle(std::uint32_t now) noexcept {
         tick_mission(now);
     }
     tracker.tick(dt);
-    servo_io();
+    if (service_until != 0 && !service_active(now)) {
+        RTOS_LOG_WARN("roarm: no servo request for %u s", static_cast<unsigned>(service_hold_ms / 1000));
+        end_service();
+    }
+    if (!service_active(now)) {
+        servo_io();  // commissioning: the page has the bus, the arm rests
+    }
     pose_broadcast(now);
 }
 

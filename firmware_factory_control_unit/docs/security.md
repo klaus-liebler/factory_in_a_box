@@ -85,7 +85,7 @@ table does not know needs the admin role.
 |---|---|
 | Beobachter (observer) | read: values, status, PLC status/watch/project, missions, task list, log |
 | Bediener (operator) | + write registers, actuators, steppers, RoArm (jog, teach, play) |
-| Programmierer (programmer) | + PLC project, RUN/STOP, online changes, debugging, unforce, missions, axis and MQTT settings; PLC download and forcing with presence |
+| Programmierer (programmer) | + PLC project, RUN/STOP, online changes, debugging, unforce, missions, servo commissioning (RoArm), axis and MQTT settings; PLC download and forcing with presence |
 | Administrator (admin) | + accounts, terminal; password reset of others with presence |
 
 Refusals answer with the WebSocket error codes 0x101 (not logged in), 0x102 (role), 0x103 (presence),

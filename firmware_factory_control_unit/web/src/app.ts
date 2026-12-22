@@ -15,6 +15,7 @@ import "./workspaces/registers/modbus-register-app.ts";
 import "./workspaces/power/power-management-app.ts";
 import "./workspaces/system/system-info-app.ts";
 import "./workspaces/roarm/roarm-teach-app.ts";
+import "./workspaces/roarm/servo-setup-app.ts";
 import "./workspaces/tasks/task-manager-app.ts";
 import "./workspaces/druckregelstrecke/druckregelstrecke-app.ts";
 import "./workspaces/terminal/terminal-app.ts";
@@ -64,6 +65,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 	const addSim = (path: string, title: string, icon: Parameters<AppShell["RegisterApp"]>[2], tag: string, description: string) => add("operator", path, title, icon, tag, "Anlage", description);
 	addSimulators(addSim);
 	add("operator", "/roarm-teach", "RoArm Teach", "robot", "roarm-teach-app", "Anlage", "Roboterarm teachen und Missionen abspielen");
+	add("programmer", "/roarm-servos", "RoArm-Servos", "robot", "servo-setup-app", "Anlage", "Servos des Roboterarms in Betrieb nehmen: IDs, Kommunikationstest, Einstellungen");
 	addFu20(addSim);
 	add("observer", "/system", "System", "chip", "system-info-app", "Gerät", "Board, Build, Netzwerk, I²C");
 	add("observer", "/power", "Power Management", "power", "power-management-app", "Gerät", "Spannung, Strom, Leistung im Verlauf");

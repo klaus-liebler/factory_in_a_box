@@ -33,7 +33,7 @@ servo-setup-app[hidden] {
 }
 .ss-main {
 	display: grid;
-	grid-template-columns: minmax(260px, auto) 1fr;
+	grid-template-columns: minmax(260px, 560px) 1fr;
 	gap: 16px;
 	align-items: start;
 }
@@ -58,7 +58,7 @@ servo-setup-app[hidden] {
 }
 .ss-list {
 	display: grid;
-	grid-template-columns: auto auto auto;
+	grid-template-columns: auto auto minmax(180px, 1fr) auto;
 }
 .ss-list > b,
 .ss-item > * {

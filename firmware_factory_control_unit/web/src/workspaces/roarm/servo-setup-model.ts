@@ -2,15 +2,16 @@
 // SCServo library's SMS_STS.h names it) and the IDs the firmware expects (src/features/roarm/roarm.cpp,
 // servo_ids): what the page "RoArm-Servos" (servo-setup-app.ts) shows and writes.
 
-/** The arm's servos: the firmware addresses exactly these IDs (roarm.cpp, servo_ids). */
-export const ARM_SERVOS: readonly { id: number; joint: string }[] = [
-	{ id: 11, joint: "Basis" },
-	{ id: 12, joint: "Schulter" },
-	{ id: 13, joint: "Schulter (gespiegelt)" },
-	{ id: 14, joint: "Ellbogen" },
-	{ id: 15, joint: "Handgelenk" },
-	{ id: 16, joint: "Roll" },
-	{ id: 17, joint: "Greifer" },
+/** The arm's servos: the firmware addresses exactly these IDs (roarm.cpp, servo_ids; the mapping of
+ *  servo_positions() there). Documented in docs/roarm-servos.md. */
+export const ARM_SERVOS: readonly { id: number; joint: string; meaning: string }[] = [
+	{ id: 11, joint: "Basis", meaning: "Drehung um die senkrechte Achse, Richtung invertiert, ±180°" },
+	{ id: 12, joint: "Schulter", meaning: "antreibender Schulterservo, ±90°" },
+	{ id: 13, joint: "Schulter (gespiegelt)", meaning: "zweiter Schulterservo, bekommt den negierten Winkel von 12" },
+	{ id: 14, joint: "Ellbogen", meaning: "Servostellung 1024 bis 3071 (0° = 1024)" },
+	{ id: 15, joint: "Handgelenk", meaning: "Neigung (Pitch), ±90°" },
+	{ id: 16, joint: "Roll", meaning: "Drehung der Hand, Richtung invertiert, ±180°" },
+	{ id: 17, joint: "Greifer", meaning: "Öffnung, Servostellung 700 bis 3396" },
 ];
 
 export function jointOf(id: number): string | undefined {

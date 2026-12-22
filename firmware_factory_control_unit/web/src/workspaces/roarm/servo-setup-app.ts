@@ -250,12 +250,14 @@ export class ServoSetupApp extends LitElement implements WorkspaceApp {
 		const ids = [...new Set([...ARM_SERVOS.map((s) => s.id), ...this.found])].sort((a, b) => a - b);
 		return html`
 			<div class="ss-list">
-				<b>ID</b><b>Gelenk</b><b>Bus</b>
+				<b>ID</b><b>Gelenk</b><b>Bedeutung</b><b>Bus</b>
 				${ids.map((id) => {
 					const on = this.found.includes(id);
+					const arm = ARM_SERVOS.find((s) => s.id === id);
 					return html`<div class="ss-item ${id === this.selected ? "sel" : ""}" @click=${() => on && void this.select(id)} title=${on ? "Auswählen" : "Antwortet nicht"}>
 						<b>${id}</b>
-						<span>${jointOf(id) ?? html`<span class="muted">${id === FACTORY_ID ? "neu (Werks-ID)" : "-"}</span>`}</span>
+						<span>${arm?.joint ?? html`<span class="muted">${id === FACTORY_ID ? "neu (Werks-ID)" : "-"}</span>`}</span>
+						<span class="muted">${arm?.meaning ?? (id === FACTORY_ID ? "ID ab Werk: umstellen auf 11 bis 17" : "nicht vom Arm genutzt")}</span>
 						<span>${!this.scanned ? html`<span class="muted">?</span>` : on ? html`<span class="ss-chip ok">antwortet</span>` : html`<span class="ss-chip bad">fehlt</span>`}</span>
 					</div>`;
 				})}

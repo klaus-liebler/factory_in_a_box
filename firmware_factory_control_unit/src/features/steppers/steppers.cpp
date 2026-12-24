@@ -226,11 +226,15 @@ struct Axis {
         }
     }
 
+    /// A homing is requested and has not started yet (a move ends first, or the other axis homes).
+    [[nodiscard]] bool homing_requested() const noexcept { return !homing && registers.holding(start_homing_reg) == 1; }
+
     /// StartHoming: 1 starts a homing (Modbus, the test bench, the boot), the result 0 done, 2 timeout, 3 error.
-    void tick_homing(std::uint32_t now) noexcept {
+    /// `may_start`: the other axis lets it (axis_config.hpp, may_start_homing()).
+    void tick_homing(std::uint32_t now, bool may_start) noexcept {
         if (!homing) {
             check_stall();
-            if (registers.holding(start_homing_reg) == 1 && !stepper.moving()) {
+            if (homing_requested() && may_start && !stepper.moving()) {
                 diag_stall = false;
                 // the boot, the web page and Modbus all start here, with the axis' homing_config (loaded
                 // from the settings store by setup()); DIR at the level the sign was measured with
@@ -333,6 +337,11 @@ struct Axis {
 
     void abort_homing(const char* by) noexcept {
         stepper.stop();
+        if (homing_requested()) {  // it waits: it must not start after the stop
+            last_homing = Homed::error;
+            registers.set_holding(start_homing_reg, 3);
+            RTOS_LOG_WARN("stepper %u: requested homing cancelled (%s)", number(), by);
+        }
         if (!homing) return;
         tmc.abort_homing();
         sg_record.finish();
@@ -416,7 +425,11 @@ void start_waiting_boot_homing() noexcept {
 }
 
 void tick_homings(std::uint32_t now) noexcept {
-    for_each_axis([&](auto& a) { a.tick_homing(now); });
+    for_each_axis([&](auto& a) {
+        a.tick_homing(now, with_axis(1 - a.index, [&](const auto& o) {
+            return may_start_homing(a.index, o.homing, o.homing_requested());
+        }));
+    });
 }
 
 // ---- the test bench: WebSocket requests (queued by the network thread) -----------------------------
@@ -565,7 +578,7 @@ void on_status(Responder& respond, auto& a, const wst::StatusRequest::Payload&) 
     p.position = a.stepper.position();
     p.moving = a.stepper.moving();
     p.manual = a.manual;
-    p.homing = a.homing;
+    p.homing = a.homing || a.homing_requested();  // also while it waits for the other axis
     p.homed = a.homed;
     p.homingResult = static_cast<std::uint8_t>(a.last_homing);
     p.stallByDiag = a.tmc.stall_by_signal();

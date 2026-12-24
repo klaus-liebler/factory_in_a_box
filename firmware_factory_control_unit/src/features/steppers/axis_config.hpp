@@ -124,6 +124,14 @@ inline constexpr std::uint32_t homing_back_off_ms = rtos::devices::Tmc2209Homing
 /// no stall) while each homed cleanly alone (2026-12-16). Index of the axis that homes first.
 inline constexpr std::size_t boot_homing_first = 1;
 
+/// The same for every requested homing (StartHoming = 1), whoever wrote it: a PLC program that runs by
+/// itself after a reset requested stepper 1's homing while stepper 2's boot homing ran, past the order
+/// above. `axis` starts when the other one does not home; both requested: boot_homing_first goes first.
+/// Until then the request stays (StartHoming keeps the 1, "busy").
+[[nodiscard]] constexpr bool may_start_homing(std::size_t axis, bool other_homing, bool other_requested) noexcept {
+    return !other_homing && (!other_requested || axis == boot_homing_first);
+}
+
 // ---- before every homing: the driver's registers again ------------------------------------------------
 // The boot homing of stepper 1 stopped early while one started from the web page worked (2026-12-16):
 // a TMC2209 that reset after setup() wrote its settings (the motor supply came up later, an

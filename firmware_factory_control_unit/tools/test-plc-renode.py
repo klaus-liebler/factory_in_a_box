@@ -51,6 +51,8 @@ args = ap.parse_args()
 elf = args.elf or ROOT / f"build/rev{args.revision}/firmware_factory_control_unit.elf"
 resc = "fcu_rev3-net.resc" if args.revision == 3 else "fcu-net.resc"
 uid_at = 0x1FF1E800 if args.revision == 3 else 0x08FFF800  # STM32H743 / STM32H563 unique ID
+# the one line per started homing (steppers.cpp: refresh_driver(); without a TMC2209 the refusal)
+HOMING_STARTS = "stepper 1: before the homing" if args.revision == 3 else "stepper 1: homing not started"
 TMC = args.revision == 3  # fcu_rev3.repl has the TMC2209 model on UART5 (rto5s TMC2209.cs), fcu.repl none
 rto5s = ROOT / "rto5s"
 sys.path.insert(0, str(rto5s / "emulation"))
@@ -451,6 +453,7 @@ def holding(mb, reg, count=1):
 
 
 CONVEYOR, VALVE2, VALVE3, STEPPER1_TARGET, STEPPER2_TARGET, HOMING1, MISSION = 40, 21, 22, 61, 65, 69, 110
+STEPPER1_STATUS = 242  # input register, bit 5: homed
 WS2812_PATTERN1, WS2812_PIXEL1 = 100, 102
 
 ws = mb = None
@@ -551,6 +554,10 @@ try:
     ok, out = term(ws, f"reg h {CONVEYOR} 7")
     check("IEC: terminal 'reg h' to an output is refused, nothing changed",
           ok and "controlled by the IEC program" in out and holding(mb, CONVEYOR) == [0], out)
+    if TMC:
+        # the program's homing start counts only when the boot homing of stepper 1 is over (it homes after
+        # stepper 2, about 10 s; a start while it runs is part of it)
+        check("steppers homed at the start", until(lambda: mb.read(0x04, STEPPER1_STATUS, 1)[0] & 0x20, 60) is not None)
     run_mark = len(log)
 
     ok, msg = control(ws, "run")
@@ -621,7 +628,8 @@ try:
               done == 0 and error == 1 and error_id == 3 and answer == [3], f"Done {done} Error {error} ErrorID {error_id}, register {answer}")
     time.sleep(1)
     check("command: written only on the edge - the answer stays (no second start)", holding(mb, HOMING1) == answer
-          and sum("stepper 1: hom" in line for line in log[run_mark:]) == 1)
+          and sum(HOMING_STARTS in line for line in log[run_mark:]) == 1,
+          f"register {holding(mb, HOMING1)}, {sum(HOMING_STARTS in line for line in log[run_mark:])} starts")
     move_fields = (("Busy", "<B"), ("Error", "<B"), ("ErrorID", "<H"))
     if TMC:
         # FCU_StepperMoveAbsolute on axis 2: referenced (homed at the start) - the target goes to the register
@@ -713,7 +721,7 @@ try:
     ok, msg = control(ws, "autostart_on")
     check("autostart on (journal in the flash slot)", ok, msg)
     # a software reset: the program must come back by itself - no browser, no download
-    mark = len(log)
+    mark = mark_reset = len(log)
     try:
         ws.call(6, 3, b"reset now\0", 4, timeout=5)
     except (TimeoutError, OSError, ConnectionError):
@@ -763,32 +771,46 @@ try:
 
     def stp_status(axis):
         r = ws.call(STP, 11, struct.pack("<B", axis), 12)
-        tmc_ok, pos, moving, manual, homing, homed, result, by_diag, has_diag, enabled, drv, sg, tstep, pwm, gstat, uptime = \
-            struct.unpack_from("<BiBBBBBBBBIHIIBI", r, 0)
+        # StatusResponse (schema/best_binary_buffers/stepper.cs), all of it: another length is another format
+        tmc_ok, pos, moving, manual, homing, homed, result, by_diag, _, _, _, _, has_diag, enabled, drv, sg, tstep, pwm, gstat, uptime, \
+            stalled, _, limited, stroke_min, stroke_max = struct.unpack("<BiBBBBBBHHHBBBIHIIBIBHBii", r)
         return {"tmc_ok": bool(tmc_ok), "position": pos, "moving": bool(moving), "manual": bool(manual), "homing": bool(homing),
-                "homed": bool(homed), "result": result, "has_diag": bool(has_diag), "enabled": bool(enabled)}
+                "homed": bool(homed), "result": result, "has_diag": bool(has_diag), "enabled": bool(enabled),
+                "stall_stopped": bool(stalled), "stroke": (stroke_min, stroke_max) if limited else None}
 
-    def stp_settings(axis, write, profile, microsteps=16):
+    def stp_settings(axis, write, profile, microsteps=16, stroke_fs=0):
+        # stroke 0: no software limit - the moves below go beyond the end stop stepper 1 homes at (position 0)
         settings = struct.pack("<BBBBBIBBHBIBBBBBB", 12, 4, 6, 20, 0, 0, 1, 1, microsteps, 100, 0, 0, 5, 2, 0, 0, 0)
         homing = struct.pack("<hBH", 200, 100, 20000)  # stepper 1's defaults (axis_config.hpp)
-        r = ws.call(STP, 1, struct.pack("<BB", axis, 1 if write else 0) + settings + struct.pack("<IIIB", *profile) + homing, 2)
+        limits = struct.pack("<HBBH", stroke_fs, 0, 120, 200)
+        r = ws.call(STP, 1, struct.pack("<BB", axis, 1 if write else 0) + settings + struct.pack("<IIIB", *profile) + homing + limits, 2)
         ok, msg = ok_message(r)
         return ok, msg
 
     def stp(type_id, body, answer):
         return ok_message(ws.call(STP, type_id, body, answer))
 
+    if TMC:
+        # Regression: the program that runs by itself after the reset requests stepper 1's homing while stepper
+        # 2's boot homing runs. They must not home at once (axis_config.hpp, may_start_homing()).
+        both = wait_log("stepper 1: homed", 60, mark_reset) and wait_log("stepper 2: homed", 1, mark_reset)
+        order = [line for line in log[mark_reset:] if "stepper" in line and ("before the homing" in line or ": homed" in line)]
+        check("steppers: after the reset the axes home one after the other, stepper 2 first (the program's request waits)",
+              both and [n in line for n, line in zip(("2: before", "2: homed", "1: before", "1: homed"), order)] == [True] * 4,
+              str([line[line.index("stepper "):][:30] for line in order]))
     until(lambda: not stp_status(0)["homing"], 30)  # the program's FCU_StepperHome after the reset
     if TMC:
-        # the program's Stepper1Target (70000) moves the referenced axis, and a new register target waits
-        # for the end of a move: stop it on the test bench (manual control, stop; manual off makes the
-        # position the target)
+        # the program's Stepper1Target (70000) lies beyond the software limit: stepper 1 homes at the positive
+        # end, its stroke of 2250 full steps is on the negative side - the axis stays at 0. Manual control on
+        # and off makes the position the target.
         ok1, _ = stp(3, struct.pack("<BB", 0, 1), 4)
         ok2 = ws.call(STP, 7, struct.pack("<B", 0), 8)[0] == 1
         standing = until(lambda: not stp_status(0)["moving"], 30)
         ok3, _ = stp(3, struct.pack("<BB", 0, 0), 4)
-        check("steppers: the program's move to 70000 stopped on the test bench", ok1 and ok2 and standing and ok3,
-              str(stp_status(0)))
+        limited = stp_status(0)
+        check("steppers: the program's target 70000 beyond the software limit does not move the homed axis",
+              ok1 and ok2 and standing and ok3 and limited["homed"] and limited["position"] == 0
+              and limited["stroke"] == (-2250 * 16, 0), str(limited))
     st0 = stp_status(0)
     if TMC:
         check("steppers: status answers; the TMC2209 model answers, DIAG wired", st0["tmc_ok"] and st0["has_diag"], str(st0))
@@ -800,6 +822,10 @@ try:
     check("steppers: a profile the step timer cannot make is refused", not ok and "start rate" in msg, msg)
     ok, msg = stp(3, struct.pack("<BB", 0, 1), 4)
     check("steppers: manual control on (drivers enabled)", ok and stp_status(0)["manual"] and stp_status(0)["enabled"], msg)
+    if TMC:
+        ok, msg = stp(5, struct.pack("<Bi", 0, 100), 6)
+        check("steppers: a move beyond the software limit is refused", not ok and "software limit" in msg
+              and stp_status(0)["position"] == 0, msg)
     # The moves: the timer-paced DMA of both chips is modelled (rto5s' STM32H5_TIM with the H5's GPDMA
     # or the H7's DMA1/DMAMUX1); the edge timing itself is tested tick-exactly on the host (rto5s
     # timer_stepper_test).
@@ -838,7 +864,7 @@ try:
         if after_steps is not None:
             ok, msg = stp(5, struct.pack("<Bi", 0, after_steps), 6)
             until(lambda: not stp_status(0)["moving"], 20)
-        ok, msg = stp(9, struct.pack("<BhBH", 0, 200, 100, 2000), 10)
+        ok, msg = stp(9, struct.pack("<BhBHB", 0, 200, 100, 2000, 0), 10)  # no measurement
         dir_was = "high" if after_steps is None else "low"
         check(f"steppers: homing started (DIR {dir_was} before)", ok, msg)
         r = until(lambda: (lambda s: s["result"] if not s["homing"] else None)(stp_status(0)), 20)

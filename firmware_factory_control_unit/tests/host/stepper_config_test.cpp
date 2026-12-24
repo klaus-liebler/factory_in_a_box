@@ -329,3 +329,17 @@ TEST(StepperConfig, HomingTimeoutIsCappedByTheStroke) {
     // at the start stepper 2 homes first, stepper 1 after it
     EXPECT_EQ(boot_homing_first, 1u);
 }
+
+// A PLC program with autostart requested stepper 1's homing right after a reset, while stepper 2's boot
+// homing ran: both homed at once, which the order at the start is there to prevent (DIAG stopped them on
+// the way). End to end: tools/test-plc-renode.py.
+TEST(StepperConfig, ARequestedHomingWaitsForTheOtherAxis) {
+    for (const std::size_t axis : {0u, 1u}) {
+        EXPECT_TRUE(may_start_homing(axis, false, false));
+        EXPECT_FALSE(may_start_homing(axis, true, false));  // the other one homes
+        EXPECT_FALSE(may_start_homing(axis, true, true));
+    }
+    // both requested: exactly one starts, the one that is first at the start
+    EXPECT_TRUE(may_start_homing(boot_homing_first, false, true));
+    EXPECT_FALSE(may_start_homing(1 - boot_homing_first, false, true));
+}

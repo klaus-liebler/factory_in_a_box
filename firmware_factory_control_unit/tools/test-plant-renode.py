@@ -4,7 +4,7 @@ sensors set on the panel reach the firmware's registers (read over Modbus TCP), 
 show on the panel, the axes are homed at the start. Needs the TAP adapter and the firmware of the virtual
 Renode board (build/rev3-renode: python tools/renode-demo.py).
 
-  python tools/test-plant-renode.py [--port 8097]
+  python tools/test-plant-renode.py [--port 8097] [--elf build/rev3/firmware_factory_control_unit.elf]
 
 Exit code 0 = pass."""
 import json
@@ -20,7 +20,8 @@ sys.path.insert(0, str(fcu / "rto5s/emulation"))
 import net_test  # noqa: E402
 
 # the firmware of the virtual Renode board (tools/renode-demo.py, the builder's PipelineRenode)
-elf = fcu / "build/rev3-renode/firmware_factory_control_unit.elf"
+elf = (Path(sys.argv[sys.argv.index("--elf") + 1]).resolve() if "--elf" in sys.argv
+       else fcu / "build/rev3-renode/firmware_factory_control_unit.elf")
 if not elf.exists():
     sys.exit(f"{elf} missing: python tools/renode-demo.py --seconds 1 (or the builder's PipelineRenode) first")
 proc = subprocess.Popen([sys.executable, "tools/run-renode-fcu.py", "--elf", str(elf), "--plant", str(port), "--no-browser", "--quiet",

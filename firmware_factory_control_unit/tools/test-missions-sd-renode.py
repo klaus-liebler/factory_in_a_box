@@ -113,7 +113,7 @@ def wait_log(text, seconds):
 
 
 try:
-    check("SD card mounted", wait_log("sd: SD card mounted", 60))
+    check("SD card mounted", wait_log("storage: SD card mounted, FAT16", 60))  # src/storage.cpp
     check("DHCP lease", wait_log("dhcp: bound", 60))
     ctx = ssl.create_default_context()
     ctx.check_hostname = False

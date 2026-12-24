@@ -437,11 +437,13 @@ void net_main(void*) {
         opcua.set_trace(comm::trace_sink<OpcUa>);
         bacnet_ip.set_trace(comm::trace_sink<Bacnet>);
     }
-    server.start(443);
-    if (!modbus_tcp.start()) {
+    if (!server.start(tcp_port::https)) {
+        RTOS_LOG_ERROR("https: listen failed");
+    }
+    if (!modbus_tcp.start(tcp_port::modbus)) {
         RTOS_LOG_ERROR("modbus: listen failed");
     }
-    if (!opcua.start()) {
+    if (!opcua.start(tcp_port::opcua)) {
         RTOS_LOG_ERROR("opcua: listen failed");
     }
     if (!bacnet_ip.start()) {  // after both interfaces are attached: one Network Port each

@@ -138,6 +138,7 @@ def upgrade_status(cookie: str | None, origin: str | None = "https://fcu.local")
 
 MODBUS, PLC = 4, 7
 GET_REGISTERS, WRITE_HOLDING, UPLOAD = 1, 3, 5
+PAGE = struct.pack("<HHHH", 0, 10, 0, 10)  # GetRegistersRequest: start and count in the holding and the input table
 E_ROLE, E_PRESENCE = 0x102, 0x103
 
 
@@ -172,7 +173,7 @@ def scenario() -> None:
 
     print("-- roles and presence")
     ws = fa.ws_open(DEV, cookie)
-    a = fa.ws_request(ws, MODBUS, GET_REGISTERS, 1)
+    a = fa.ws_request(ws, MODBUS, GET_REGISTERS, 1, PAGE)
     check("admin reads registers", fa.ws_error_code(a) is None and a[1] == 2)
     a = fa.ws_request(ws, MODBUS, WRITE_HOLDING, 2, struct.pack("<HH", 0, 0))
     check("admin may write registers (empty write: success=false)", fa.ws_error_code(a) is None, a[4].hex())
@@ -190,7 +191,7 @@ def scenario() -> None:
     c = fa.request(DEV, "POST", "/api/password", {"current": "Watcher-Passwort-9", "new": "Watcher-Eigenes-10"}, cookie=ocookie)
     check("observer sets an own password", o.status == 200 and c.status == 200, f"{o.status}/{c.status}")
     ows = fa.ws_open(DEV, ocookie)
-    a = fa.ws_request(ows, MODBUS, GET_REGISTERS, 4)
+    a = fa.ws_request(ows, MODBUS, GET_REGISTERS, 4, PAGE)
     check("observer reads registers", fa.ws_error_code(a) is None)
     a = fa.ws_request(ows, MODBUS, WRITE_HOLDING, 5, struct.pack("<HH", 0, 0))
     check("observer may not write registers (0x102)", fa.ws_error_code(a) == E_ROLE, str(fa.ws_error_code(a)))
@@ -261,7 +262,7 @@ def open_scenario() -> None:
     check("WebSocket without cookie: 101", upgrade_status(None) == 101)
     check("cross-origin upgrade still refused: 403", upgrade_status(None, "https://evil.example") == 403)
     ws = fa.ws_open(DEV, None)
-    a = fa.ws_request(ws, MODBUS, GET_REGISTERS, 1)
+    a = fa.ws_request(ws, MODBUS, GET_REGISTERS, 1, PAGE)
     check("reads registers without login", fa.ws_error_code(a) is None)
     a = fa.ws_request(ws, MODBUS, WRITE_HOLDING, 2, struct.pack("<HH", 0, 0))
     check("writes registers without login", fa.ws_error_code(a) is None)

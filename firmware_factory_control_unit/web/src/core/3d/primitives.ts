@@ -382,3 +382,45 @@ export function makeCurvePrisms(prisms: readonly CurvePrism[]): Mesh {
   }
   return { positions, indices }
 }
+
+/**
+ * A decimated CAD mesh with its own vertex at every sharp edge (faces meeting at more than `creaseDeg`): the
+ * renderer averages normals over shared vertices, which would round off the edges of a funnel or a plate. Costs no
+ * flash - the vertices are split at run time.
+ */
+export function splitCreases(mesh: Mesh, creaseDeg = 40): Mesh {
+  const p = mesh.positions
+  const idx = mesh.indices
+  const cos = Math.cos((creaseDeg * Math.PI) / 180)
+  const triCount = idx.length / 3
+  const fn = new Float32Array(triCount * 3)
+  for (let t = 0; t < triCount; t++) {
+    const [a, b, c] = [idx[t * 3] * 3, idx[t * 3 + 1] * 3, idx[t * 3 + 2] * 3]
+    const u = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]]
+    const v = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]]
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    const l = Math.hypot(n[0], n[1], n[2]) || 1
+    fn.set([n[0] / l, n[1] / l, n[2] / l], t * 3)
+  }
+  // per vertex: its corners grouped by face normal; each group gets its own copy of the vertex
+  const corners: number[][] = Array.from({ length: p.length / 3 }, () => [])
+  for (let k = 0; k < idx.length; k++) corners[idx[k]].push(k)
+  const positions: number[] = []
+  const indices = new Uint16Array(idx.length)
+  corners.forEach((list, vtx) => {
+    const groups: { n: number[]; id: number }[] = []
+    for (const k of list) {
+      const t = Math.floor(k / 3)
+      const n = [fn[t * 3], fn[t * 3 + 1], fn[t * 3 + 2]]
+      let g = groups.find((q) => q.n[0] * n[0] + q.n[1] * n[1] + q.n[2] * n[2] > cos)
+      if (!g) {
+        g = { n, id: positions.length / 3 }
+        groups.push(g)
+        positions.push(p[vtx * 3], p[vtx * 3 + 1], p[vtx * 3 + 2])
+      }
+      indices[k] = g.id
+    }
+  })
+  if (positions.length / 3 > 65535) throw new Error(`splitCreases: ${positions.length / 3} vertices exceed Uint16 indices`)
+  return { positions: new Float32Array(positions), indices }
+}

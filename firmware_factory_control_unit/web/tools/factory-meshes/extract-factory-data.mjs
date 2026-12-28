@@ -522,13 +522,27 @@ for (const part of scene.parts) {
   if (part.mode === 'curves') {
     // extruded outlines of lines and Bezier curves, see curve-prisms.mjs; each body along its own best axis
     if (yawDeg !== 0) throw new Error(`${part.name}: mode "curves" only supports robotBase.yawDeg = 0`)
+    // part.bodies: per body (index as in the log: bodies by triangle count, largest first) { axis } to force the
+    // extrusion axis or { triangleBudget } for a body that is not prismatic at all (it becomes a mesh)
     const prisms = []
     const axes = []
-    for (const body of components(tri)) {
+    for (const [bi, body] of components(tri).entries()) {
+      const opt = part.bodies?.[bi] ?? {}
+      if (opt.triangleBudget) {
+        const w = weld(body)
+        const { indices: dec } = decimate(w.positions, w.indices, opt.triangleBudget)
+        const c = compact(dec, w.positions)
+        const viewPos = []
+        for (let i = 0; i < c.positions.length; i += 3) viewPos.push(...toView(c.positions[i], c.positions[i + 1], c.positions[i + 2]).map((v) => round(v, 4)))
+        meshes.push({ part: { ...part, name: `${part.name}.${bi}` }, positions: viewPos, indices: c.indices })
+        totalTris += c.indices.length / 3
+        axes.push(`#${bi} mesh ${c.indices.length / 3} tris`)
+        continue
+      }
       const share = prismaticShare(body)
-      const a = part.axis ?? share.indexOf(Math.max(...share))
+      const a = opt.axis ?? share.indexOf(Math.max(...share))
       const bp = bodyPrisms(body, a, { minCapArea: part.minCapAreaMm2 ?? 200, minHoleArea: part.minHoleAreaMm2 ?? 0 })
-      if (bp.length) axes.push(`${'XYZ'[a]} ${(share[a] * 100).toFixed(0)} %`)
+      if (bp.length) axes.push(`#${bi} ${'XYZ'[a]} ${(share[a] * 100).toFixed(0)} %`)
       for (const p of bp)
         prisms.push({ a, o: toView(...p.o).map((v) => round(v * 1000, 1)), d: round(p.d, 1), p: p.loops.map((l) => fitPath(l)) })
     }
@@ -574,7 +588,7 @@ const meta = (part) =>
 const out = `// GENERATED FILE — do not edit by hand.
 // Produced by web/tools/factory-meshes/extract-factory-data.mjs from factory-scene.json and the Fusion 360 STL
 // exports next to it. Frame: the 3D view's robot frame (m, Z up, origin = base_link, see robot-data.ts).
-import type { CurvePrism, Mesh } from '../../../core/3d/primitives.ts'
+import { splitCreases, type CurvePrism, type Mesh } from '../../../core/3d/primitives.ts'
 import type { Vec3 } from '../../../core/3d/math.ts'
 
 export interface FactoryMaterial {
@@ -620,7 +634,7 @@ export const FACTORY_MESH_PARTS: FactoryMeshPart[] = [
 ${meshes
   .map(
     (m) =>
-      `  { ${meta(m.part)}, mesh: { positions: new Float32Array(${JSON.stringify(m.positions)}), indices: new Uint16Array(${JSON.stringify(m.indices)}) } },`,
+      `  { ${meta(m.part)}, mesh: splitCreases({ positions: new Float32Array(${JSON.stringify(m.positions)}), indices: new Uint16Array(${JSON.stringify(m.indices)}) }) },`,
   )
   .join('\n')}
 ]

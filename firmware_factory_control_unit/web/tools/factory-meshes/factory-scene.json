@@ -10,7 +10,8 @@
     "Bezier-Kurven, s. curve-prisms.mjs), jeder Koerper entlang seiner prismatischsten Achse: minCapAreaMm2 = kleinste",
     "Querflaeche, an der ein neuer Abschnitt beginnt; Loecher unter minHoleAreaMm2 (Lochblech) entfallen. Kostet im",
     "Firmware-Flash 0,3-2,5 KB je Teil. mode 'mesh' = dezimiertes Mesh mit triangleBudget, nur fuer Teile, die nicht",
-    "prismatisch sind (Separator). enabled=false laesst ein Teil komplett weg.",
+    "prismatisch sind (Separator). bodies (bei 'curves'): je Koerper (Index wie im Log, nach Dreieckszahl) { axis } erzwingt die",
+    "Extrusionsachse, { triangleBudget } macht ihn zum Mesh (Fahrstuhl-Trichter). enabled=false laesst ein Teil komplett weg.",
     "collision: Kollisionsboxen (AABB im Roboter-Frame) je Teil. maxBoxes begrenzt die Anzahl (Zellen von cellMm werden zusammengefasst, bis die Anzahl passt, mit moeglichst wenig zusaetzlichem Leerraum). softZonesMm: Bereiche (Fusion-mm), in denen der Saugnapf gewollt aufsetzt - Geometrie darin wird zu eigenen Boxen mit soft=true (nur verlangsamen, nie Stopp). itemGestell nutzt die Profil-Quader direkt."
   ],
   "robotBase": {
@@ -69,6 +70,12 @@
       "mode": "curves",
       "minCapAreaMm2": 200,
       "minHoleAreaMm2": 15,
+      "bodies": {
+        "1": {
+          "_comment": "Trichter: verjuengt sich zu allen Seiten, nicht prismatisch",
+          "triangleBudget": 600
+        }
+      },
       "color": [118, 140, 120],
       "material": {
         "metallic": 0.1,

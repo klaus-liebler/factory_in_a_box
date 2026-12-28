@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COLLISION_BOXES, FACTORY_BOX_PARTS, FACTORY_CURVE_PARTS, FACTORY_MESH_PARTS, ROBOT_SEAT_Z_M } from './factory-data.ts'
 import { MESHES } from './robot-data.ts'
-import { makeBoxes, makeCurvePrisms, tessellatePath } from '../../../core/3d/primitives.ts'
+import { makeBoxes, makeCurvePrisms, splitCreases, tessellatePath } from '../../../core/3d/primitives.ts'
 import type { Mesh } from '../../../core/3d/primitives.ts'
 
 // Every factory part as the mesh the 3D view draws: mesh parts as they are, the others built from their boxes
@@ -77,8 +77,8 @@ describe('factory-data', () => {
     expect(m.positions[0]).toBe(2) // +X face of the first box
   })
 
-  it('builds the prismatic parts from curve outlines and only the separator as a mesh', () => {
-    expect(FACTORY_MESH_PARTS.map((p) => p.name)).toEqual(['separator'])
+  it('builds the prismatic parts from curve outlines, only the separator and the elevator funnel as meshes', () => {
+    expect(FACTORY_MESH_PARTS.map((p) => p.name)).toEqual(['fahrstuhl.1', 'separator'])
     expect(FACTORY_BOX_PARTS.map((p) => p.name)).toEqual(['itemGestell'])
     expect(FACTORY_CURVE_PARTS.map((p) => p.name).sort()).toEqual(
       ['conveyor', 'doppelzylinder', 'fahrstuhl', 'roarmPlatte', 'sortierMechanismus', 'universalBridge', 'ventilhalter'],
@@ -86,10 +86,12 @@ describe('factory-data', () => {
   })
 
   // The collision boxes come straight from the STL (sampled surface), the curve prisms from its cross-sections:
-  // both must cover the same space, or the extrusion lost or invented material.
+  // both must cover the same space, or the extrusion lost or invented material. A body drawn as a mesh instead
+  // (name "<part>.<body>") counts to its part.
   it('gives every curve part the extent of its STL (its collision boxes)', () => {
     for (const part of FACTORY_CURVE_PARTS) {
-      const mesh = bounds(makeCurvePrisms(part.prisms).positions)
+      const bodies = FACTORY_MESH_PARTS.filter((m) => m.name.startsWith(`${part.name}.`)).map((m) => m.mesh.positions)
+      const mesh = bounds([...makeCurvePrisms(part.prisms).positions, ...bodies.flatMap((b) => [...b])])
       const boxes = COLLISION_BOXES.filter((b) => b.part === part.name)
       const min = [0, 1, 2].map((j) => Math.min(...boxes.map((b) => b.center[j] - b.size[j] / 2)))
       const max = [0, 1, 2].map((j) => Math.max(...boxes.map((b) => b.center[j] + b.size[j] / 2)))
@@ -151,5 +153,21 @@ describe('curve prisms', () => {
       const s3 = cross(c, a) > 0
       expect(s1 === s2 && s2 === s3, `cap triangle ${t / 3} covers the hole centre`).toBe(false)
     }
+  })
+})
+
+describe('splitCreases', () => {
+  // two triangles sharing the edge 1-2, folded by 90 degrees
+  const folded = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 1]), indices: new Uint16Array([0, 1, 2, 1, 3, 2]) }
+
+  it('gives the two faces of a sharp edge their own vertices', () => {
+    const m = splitCreases(folded)
+    expect(m.positions.length / 3).toBe(6) // the shared edge's two vertices are doubled
+    expect(m.indices.length).toBe(6)
+  })
+
+  it('keeps vertices shared across a gentle bend', () => {
+    const flat = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 2, 1, 0.1]), indices: new Uint16Array([0, 1, 2, 1, 3, 2]) }
+    expect(splitCreases(flat).positions.length / 3).toBe(4)
   })
 })

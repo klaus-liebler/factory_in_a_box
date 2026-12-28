@@ -6,9 +6,9 @@
 import { SceneRenderer, type PartHandle } from "../../core/3d/scene-renderer.ts";
 import { Renderer as Overlay2D, type Camera } from "../../core/3d/overlay2d.ts";
 import { OrbitView } from "../../core/3d/orbit-view.ts";
-import { makeBox, makeBoxes, makeFrustum } from "../../core/3d/primitives.ts";
+import { makeBox, makeBoxes, makeCurvePrisms, makeFrustum } from "../../core/3d/primitives.ts";
 import { add, composePose, length, normalize, quatFromAxisAngle, quatMultiply, rotateVec3, sub, type Pose, type Quat, type Vec3 } from "../../core/3d/math.ts";
-import { FACTORY_BOX_PARTS, FACTORY_MESH_PARTS } from "../roarm/3d/factory-data.ts";
+import { FACTORY_BOX_PARTS, FACTORY_CURVE_PARTS, FACTORY_MESH_PARTS } from "../roarm/3d/factory-data.ts";
 import type { IolState, ObjectKind } from "./iol-device.ts";
 import { portLed, sensorLeds } from "./iol-leds.ts";
 
@@ -117,6 +117,7 @@ export function createIol3DView(container: HTMLElement, cb: Iol3DCallbacks = {})
 	// ---- scene
 	part(makeBox(2.2, 1.6, 0.004), [205, 209, 214], { pose: { pos: [0.07, 0, -0.052], quat: Q0 }, roughness: 0.95 });
 	for (const p of FACTORY_BOX_PARTS) part(makeBoxes(p.boxes), p.color, { ...p.material, pose: { pos: [0, 0, 0], quat: Q0 } });
+	for (const p of FACTORY_CURVE_PARTS) part(makeCurvePrisms(p.prisms), p.color, { ...p.material, pose: { pos: [0, 0, 0], quat: Q0 } });
 	for (const p of FACTORY_MESH_PARTS) part(p.mesh, p.color, { ...p.material, pose: { pos: [0, 0, 0], quat: Q0 } });
 	const stripes = Array.from({ length: 12 }, () => part(makeBox(0.004, 0.09, 0.0006), [70, 74, 80], { roughness: 0.9 }));
 

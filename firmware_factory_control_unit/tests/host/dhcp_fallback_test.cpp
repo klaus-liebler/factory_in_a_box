@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include "net_fixture.hpp"  // rto5s/tests
+#include "net_grant.hpp"
 
 namespace {
 
@@ -18,7 +19,7 @@ protected:
     void SetUp() override {
         NetTest::SetUp();
         stack.set_config(eth, {});
-        client.start();
+        EXPECT_TRUE(client.start(granted(client)));
     }
 
     void run(std::uint32_t ms) {

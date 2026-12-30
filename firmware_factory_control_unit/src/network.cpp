@@ -270,9 +270,7 @@ rn::BacnetIpServer<Stack> bacnet_ip{stack, bacnet,
                                      .link_speed = &bacnet_link_speed,
                                      .dhcp = rn::InterfaceSet::of({ethernet_interface})}};
 
-// ---- runtime, thread ---------------------------------------------------------------------------
-rn::NetRuntime<Stack, 20> runtime{stack};
-
+// ---- thread ------------------------------------------------------------------------------------
 Kernel::Thread net_tcb;
 // Deepest path: an OPC UA OpenSecureChannel step with the RSA-2048 key, ~13.5 KB (rto5s fcu_net).
 alignas(8) std::array<std::byte, 20 * 1024> net_stack;
@@ -332,10 +330,14 @@ const rn::NetEventHandler address_events{nullptr, nullptr, &on_address_changed, 
 
 /// Link and VBUS polling (USB device: connected while VBUS is there), SNTP log line.
 struct LinkTasks {
+    using NetParts = rn::NetPartList<rn::EventHandlerSlot>;
     static constexpr rtos::Tick poll_ms = 250;
     rtos::Tick next_poll = 0;
     bool link = false, vbus = false, synced = false;
 
+    [[nodiscard]] bool start(rn::NetGrant<LinkTasks> grant) noexcept {
+        return stack.subscribe(grant.part(rn::EventHandlerSlot{}), address_events);
+    }
     void service() noexcept {
         const rtos::Tick now = stack.now_ms();
         if (!rtos::reached(now, next_poll)) {
@@ -366,6 +368,28 @@ struct LinkTasks {
     }
     [[nodiscard]] std::uint32_t next_deadline() const noexcept { return next_poll; }
 } link_tasks;
+
+// ---- runtime: every network service, in the order they run ----------------------------------------
+// The TCP listeners, UDP sockets and event handlers they take are checked against StackConfig here.
+rn::NetRuntime runtime{stack,
+                       rn::service<"usb">(usb_device),  // first: drains the controller's events
+                       rn::service<"link">(link_tasks),
+                       rn::service<"dhcp">(dhcp),
+                       rn::service<"dhcp-fallback">(dhcp_fallback),  // after dhcp: sees its new state
+                       rn::service<"usb-dhcp">(usb_dhcp),
+                       rn::service<"dns">(dns),
+                       rn::service<"mdns">(mdns),
+                       rn::service<"sntp">(sntp),
+                       rn::service<"https">(server),
+                       rn::service<"auth">(auth::service()),
+                       rn::service<"ws-outbox">(outbox),
+                       rn::service<"log-mirror">(web::log_mirror()),
+                       rn::service<"modbus">(modbus_tcp),
+                       rn::service<"modbus-rtu">(modbus_rtu),
+                       rn::service<"webusb">(webusb_registers),
+                       rn::service<"opcua">(opcua),
+                       rn::service<"bacnet">(bacnet_ip),
+                       rn::service<"mqtt">(mqtt::service())};
 
 /// Network Port Link_Speed: the negotiated Ethernet speed; USB full speed for CDC-NCM.
 float bacnet_link_speed(void*, rn::InterfaceId i) noexcept {
@@ -420,15 +444,21 @@ void net_main(void*) {
     }
     ua::registers::Bind(registers);
     auth::init();
-    mqtt::init();
     server.set_api(auth::api_handler());
 
-    mdns.start(rn::InterfaceSet::all(), &on_mdns_renamed);
-    [[maybe_unused]] const bool subscribed = stack.subscribe(address_events);
+    runtime.start<"dns">();
+    runtime.start<"mqtt">();
+    if (!runtime.start<"mdns">(rn::InterfaceSet::all(), &on_mdns_renamed)) {
+        RTOS_LOG_ERROR("mdns: start failed");
+    }
+    [[maybe_unused]] const bool subscribed = runtime.start<"link">();
     contract_assert(subscribed);
-    dhcp.start();
-    usb_dhcp.start();
-    sntp.start();
+    if (!runtime.start<"dhcp">() || !runtime.start<"usb-dhcp">()) {
+        RTOS_LOG_ERROR("dhcp: start failed");
+    }
+    if (!runtime.start<"sntp">()) {
+        RTOS_LOG_ERROR("sntp: start failed");
+    }
     {
         using enum WsProtocol::comm::Protocol;
         server.set_trace(comm::trace_sink<Https>);
@@ -437,44 +467,21 @@ void net_main(void*) {
         opcua.set_trace(comm::trace_sink<OpcUa>);
         bacnet_ip.set_trace(comm::trace_sink<Bacnet>);
     }
-    if (!server.start(tcp_port::https)) {
+    if (!runtime.start<"https">(tcp_port::https)) {
         RTOS_LOG_ERROR("https: listen failed");
     }
-    if (!modbus_tcp.start(tcp_port::modbus)) {
+    if (!runtime.start<"modbus">(tcp_port::modbus)) {
         RTOS_LOG_ERROR("modbus: listen failed");
     }
-    if (!opcua.start(tcp_port::opcua)) {
+    if (!runtime.start<"opcua">(tcp_port::opcua)) {
         RTOS_LOG_ERROR("opcua: listen failed");
     }
-    if (!bacnet_ip.start()) {  // after both interfaces are attached: one Network Port each
+    if (!runtime.start<"bacnet">()) {  // after both interfaces are attached: one Network Port each
         RTOS_LOG_ERROR("bacnet: bind failed");
     }
     outbox.set_wake([](void*) noexcept { kernel.notify(net_tcb, slot_wake, 1, rtos::NotifyAction::SetBits); },
                     nullptr);
 
-    // a service beyond the runtime's capacity would silently never run
-    const auto add = [](auto& service, std::string_view name) noexcept {
-        [[maybe_unused]] const bool added = runtime.add(service, name);
-        contract_assert(added);
-    };
-    add(usb_device, "usb");  // first: drains the controller's events
-    add(link_tasks, "link");
-    add(dhcp, "dhcp");
-    add(dhcp_fallback, "dhcp-fallback");  // after dhcp: sees its new state
-    add(usb_dhcp, "usb-dhcp");
-    add(dns, "dns");
-    add(mdns, "mdns");
-    add(sntp, "sntp");
-    add(server, "https");
-    add(auth::service(), "auth");
-    add(outbox, "ws-outbox");
-    add(web::log_mirror(), "log-mirror");
-    add(modbus_tcp, "modbus");
-    add(modbus_rtu, "modbus-rtu");
-    add(webusb_registers, "webusb");
-    add(opcua, "opcua");
-    add(bacnet_ip, "bacnet");
-    add(mqtt::service(), "mqtt");
     runtime.set_cycle_counter([]() noexcept { return board::CycleCounter::now(); });
     // USB last: the PC sees the device (pull-up on) only now that the loop serves it and the DHCP
     // server answers. Started before the TLS and OPC UA setup (seconds: certificates, RSA key), the

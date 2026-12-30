@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <optional>
 
 #include "board/chip.hpp"
 #include "board/fcu.hpp"
@@ -37,12 +38,16 @@ Settings staged;    // the copy the log thread writes: under the kernel lock
 std::atomic<bool> save_pending{false};
 
 // ---- the gateway --------------------------------------------------------------------------------------
-rn::MqttRegisters<net::Stack, variables.size()> gateway{net::stack, net::dns, registers, variables, &net::unix_ms};
+Gateway gateway{net::stack, net::dns, registers, variables, &net::unix_ms};
+
+std::optional<rn::NetGrant<Service>> grant;  // from Service::start()
 
 void apply() noexcept {
     gateway.select(selection(settings, variables));
     if (settings.enabled) {
-        gateway.start({.client = {.host = text(settings.host),
+        contract_assert(grant);
+        gateway.start(grant->part(gateway),
+                      {.client = {.host = text(settings.host),
                                   .port = settings.port,
                                   .connect = {.client_id = DEVICE_HOSTNAME, .user = text(settings.user), .password = text(settings.password)}},
                        .base = text(settings.base),
@@ -118,7 +123,8 @@ Service instance;
 
 }  // namespace
 
-void init() noexcept {
+void Service::start(rn::NetGrant<Service> service_grant) noexcept {
+    grant = service_grant;
     settings = fcu::settings::get(settings_key);
     gateway.set_trace(comm::trace_sink<WsProtocol::comm::Protocol::Mqtt>);
     apply();

@@ -7,15 +7,21 @@
 #include <span>
 
 #include "comm.hpp"
+#include "mqtt_variables.hpp"
+#include "network.hpp"
+#include "rtos/net/mqtt_registers.hpp"
+#include "rtos/net/slots.hpp"
 #include "ws_protocol.hh"
 
 namespace fcu::mqtt {
 
-/// Loads the settings and connects. Network thread, once, before the service runs.
-void init() noexcept;
+using Gateway = rtos::net::MqttRegisters<net::Stack, variables.size()>;
 
 /// Network-thread service.
 struct Service {
+    using NetParts = rtos::net::NetPartList<Gateway>;
+    /// Loads the settings and connects. Network thread, once; new settings start the gateway again.
+    void start(rtos::net::NetGrant<Service> grant) noexcept;
     void service() noexcept;
     [[nodiscard]] std::uint32_t next_deadline() const noexcept;
 };

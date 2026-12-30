@@ -17,7 +17,6 @@
 // Services reach every interface; the certificates come from the builder (build/assets).
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -33,19 +32,18 @@
 namespace fcu::net {
 
 using Pool = rtos::net::PacketPool<36>;  // the 64 KB DMA region also holds USB, UCPD and LED buffers
-/// Every TCP port the FCU serves. The services start with these constants and the stack gets one listener
-/// for each: a new TCP server gets its port here, otherwise its start finds no free listener.
+/// Every TCP port the FCU serves.
 namespace tcp_port {
 inline constexpr std::uint16_t http = 80;  // HttpsServer's redirect to HTTPS
 inline constexpr std::uint16_t https = 443;
 inline constexpr std::uint16_t modbus = 502;
 inline constexpr std::uint16_t opcua = 4840;
-inline constexpr std::array all{http, https, modbus, opcua};
 }  // namespace tcp_port
 struct StackConfig : rtos::net::DefaultStackConfig {
-    static constexpr std::size_t udp_sockets = 8;      // DHCP client+server, mDNS, SNTP, DNS, BACnet, spare
+    // The places the services take (list `runtime` in network.cpp): too few is a compile error.
+    static constexpr std::size_t udp_sockets = 7;      // DHCP client and server, mDNS, SNTP, 2 DNS queries, BACnet
+    static constexpr std::size_t tcp_listeners = 4;    // HTTPS and its redirect, Modbus TCP, OPC UA
     static constexpr std::size_t tcp_connections = 12;  // browsers, Modbus TCP, OPC UA, MQTT, TIME_WAIT
-    static constexpr std::size_t tcp_listeners = tcp_port::all.size();
     static constexpr std::size_t tcp_bulk_connections = 2;
 };
 using Stack = rtos::net::Stack<Pool, StackConfig>;

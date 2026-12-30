@@ -7,7 +7,7 @@ The Factory Control Unit firmware runs on [rto5s](https://github.com/klaus-liebl
 | Thread | Priority | Does |
 |---|---|---|
 | `io` | 10 | boot: reset cause, identity check, banner, supply gate (INA226, USB-PD), power consumers; then the I/O cycle every 50 ms |
-| `net` | 8 | IP stack and every network service (one `NetRuntime`) |
+| `net` | 8 | IP stack and every network service (one `NetRuntime`; its list in `network.cpp` is checked against `StackConfig` at compile time: too few TCP listeners or UDP sockets do not compile) |
 | `plc` | 11 | the IEC 61131-3 program ([plc-iec61131.md](plc-iec61131.md)): one cycle after each I/O cycle; program and control source in the flash slots at `0x081C0000` |
 | `log` | 14 | writes the log journal to the console (USART3) |
 

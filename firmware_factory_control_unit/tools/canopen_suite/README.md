@@ -72,14 +72,14 @@ cd tests/host; cmake --preset host; cmake --build --preset host; cd ../..
 python -m pytest tools/canopen_suite --allow-outputs --iut-exe build/host-tests/canopen_fcu_iut.exe
 ```
 
-Stand 16.12.2026 gegen den PC-Slave: 118 bestanden, 3 übersprungen (nur Hardware, Dauerlauf),
-1 erwarteter Fehlschlag (Befund unten). Am Bus ist die Suite noch nicht gelaufen.
+Stand 30.12.2026 gegen den PC-Slave: 119 bestanden, 3 übersprungen (nur Hardware, Dauerlauf).
+Am Bus ist die Suite noch nicht gelaufen.
 
 ## Befunde
 
-- **EDS:** Die PDO-Mappings 1600h/1A00h listen nur die voreingestellten Einträge, der Slave bedient
-  aber immer 8 (dynamisches Mapping). Ein Master, der sich nach der EDS richtet, sieht nicht, wie viel
-  er abbilden darf. A1.08 steht deshalb auf xfail.
+- **EDS (behoben 30.12.2026):** Die PDO-Mappings 1600h/1A00h listeten nur die voreingestellten
+  Einträge, der Slave bedient aber immer 8 (dynamisches Mapping). Der Generator (rto5s,
+  `CanOpenGenerator`) schreibt jetzt alle 8, die freien mit 0; A1.08 prüft das.
 - **python-canopen 2.4.1:** Beim Block-Upload prüft es die CRC, sobald der Server sie kann, auch wenn
   es selbst keine angefordert hat. Nach CiA 301 gilt die CRC nur, wenn beide sie wollen; der Slave
   schickt dann 0. Der Fall ohne CRC wird deshalb von Hand geprüft.

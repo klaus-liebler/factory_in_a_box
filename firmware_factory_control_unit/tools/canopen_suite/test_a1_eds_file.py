@@ -112,8 +112,9 @@ def test_object_descriptions(eds):
         sub0 = eds[s[0]]
         if int(sub0["datatype"], 0) != 0x0005:
             failures.append(f"{index:04X}h:0 not UNSIGNED8")
-        # 1003h:00 is the number of errors (CiA 301 7.5.2.3), not the highest sub-index
-        if index != 0x1003 and number(sub0.get("defaultvalue", "0")) != max(s):
+        # 1003h:00 is the number of errors (CiA 301 7.5.2.3), a PDO mapping's sub-index 0 the number of mapped
+        # objects (7.5.2.36/38): neither is the highest sub-index
+        if index != 0x1003 and not is_mapping(index) and number(sub0.get("defaultvalue", "0")) != max(s):
             failures.append(f"{index:04X}h:0 = {sub0.get('defaultvalue')}, highest sub-index {max(s)}")
     assert not failures, "\n".join(failures)
 
@@ -213,8 +214,6 @@ def test_default_cob_ids(eds):
             seen[cid] = index
 
 
-@pytest.mark.xfail(strict=True, reason="finding 16.12.2026: the generated EDS lists only the default entries "
-                   "of a PDO mapping, the slave serves 8 (dynamic mapping)")
 def test_the_eds_lists_all_eight_entries_of_a_pdo_mapping(eds):
     """A master that configures PDOs from the EDS sees how many objects it may map."""
     short = [f"{i:04X}h: {max(subs(eds, i))}" for i in objects(eds) if is_mapping(i) and max(subs(eds, i)) < 8]

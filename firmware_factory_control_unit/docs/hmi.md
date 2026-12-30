@@ -50,6 +50,9 @@ Variablen der sichtbaren Elemente und der Linienschreiber).
 
 ## Elemente
 
+Zahlen erscheinen mit dem Dezimalzeichen der Browsersprache (Deutsch: Komma, Englisch: Punkt), ohne
+Tausendertrennzeichen. Im SPS-Editor (Quelltext, Überwachung) gilt die Schreibweise der IEC 61131-3 mit Punkt.
+
 | Element | Variable | Verhalten |
 |---|---|---|
 | **Taster** | BOOL | Drücken schreibt TRUE, Loslassen FALSE (*invertiert*: umgekehrt). Gedrückt bleibt er, solange der Zeiger gedrückt ist, auch außerhalb des Elements (Pointer-Capture). Loslassen, Abbruch (Touch) und Verlust des Zeigers schreiben FALSE. |

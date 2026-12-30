@@ -8,7 +8,7 @@ import { elemOf } from "../compiler/types.ts";
 import type { PlcDevice } from "../ide/device.ts";
 import { formatTime, formatValue, type Value } from "../ide/values.ts";
 import {
-	elementVars, fraction, KIND_INFO, LED_COLORS, NO_VAR, place, PRIO_NAMES, prioColor, quantize, resize, toNumber, toValue, TrendBuffer, type HmiElement, type HmiKind, type HmiPage,
+	elementVars, fraction, KIND_INFO, LED_COLORS, NO_VAR, numberText, place, PRIO_NAMES, prioColor, quantize, resize, toNumber, toValue, TrendBuffer, type HmiElement, type HmiKind, type HmiPage,
 } from "./hmi.ts";
 import { drawSymbol, SAMPLE, symbolDefs, type SymbolState } from "./hmi-symbols.ts";
 import { trendOf } from "./hmi-trends.ts";
@@ -80,9 +80,9 @@ export class HmiView extends LitElement {
 		if (v !== null) {
 			if (el === "BOOL") text = v ? "EIN" : "AUS";
 			else if (el === "TIME") text = formatTime(Number(v)).replace(/^T#/, "");
-			else if (el === "REAL" || el === "LREAL") text = Number(v).toFixed(Math.max(0, Math.min(6, e?.decimals ?? 1)));
+			else if (el === "REAL" || el === "LREAL") text = numberText(Number(v), e?.decimals ?? 1);
 			else if (r.symbol.type.k === "enum") text = formatValue(r.symbol.type, v);
-			else text = e?.decimals ? Number(v).toFixed(Math.min(6, e.decimals)) : String(v);
+			else text = e?.decimals ? numberText(Number(v), e.decimals) : String(v);
 		}
 		return { value: v, ok: true, bool: v === true || (typeof v === "number" && v !== 0) || (typeof v === "bigint" && v !== 0n), text, num: toNumber(v) };
 	}
@@ -435,7 +435,7 @@ export class HmiView extends LitElement {
 			return `M${x0} ${y0} A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x1} ${y1}`;
 		};
 		const [px, py] = pt(a, rad - 12);
-		const text = v === null ? "–" : `${v.toFixed(Math.max(0, Math.min(6, e.decimals ?? 0)))}${e.unit ? ` ${e.unit}` : ""}`;
+		const text = v === null ? "–" : `${numberText(v, e.decimals ?? 0)}${e.unit ? ` ${e.unit}` : ""}`;
 		return svg`${c.t}
 			<g class=${this.canOperate(e) ? "hmi-active hmi-focusable" : ""} tabindex=${this.canOperate(e) ? 0 : -1}
 				@pointerdown=${(ev: PointerEvent) => this.valueDown(ev, e)} @keydown=${(ev: KeyboardEvent) => this.valueKey(ev, e)}
@@ -465,7 +465,7 @@ export class HmiView extends LitElement {
 		const f = v === null ? 0 : fraction(v, min, max);
 		const tx = g.x0 + (g.x1 - g.x0) * f, ty = g.y0 + (g.y1 - g.y0) * f;
 		const col = e.color || "#2f6fde";
-		const text = v === null ? "–" : `${v.toFixed(Math.max(0, Math.min(6, e.decimals ?? 0)))}${e.unit ? ` ${e.unit}` : ""}`;
+		const text = v === null ? "–" : `${numberText(v, e.decimals ?? 0)}${e.unit ? ` ${e.unit}` : ""}`;
 		return svg`${c.t}
 			<g class=${this.canOperate(e) ? "hmi-active hmi-focusable" : ""} tabindex=${this.canOperate(e) ? 0 : -1}
 				@pointerdown=${(ev: PointerEvent) => this.valueDown(ev, e)} @keydown=${(ev: KeyboardEvent) => this.valueKey(ev, e)}
@@ -517,7 +517,7 @@ export class HmiView extends LitElement {
 			if (i % 5 === 0 && rad > 40) {
 				const [lx, ly] = pt(d, rad - 26);
 				const val = min + ((max - min) * i) / 10;
-				ticks.push(svg`<text class="hmi-tick-label" x=${lx} y=${ly} text-anchor="middle" dominant-baseline="central">${Number(val.toFixed(2))}</text>`);
+				ticks.push(svg`<text class="hmi-tick-label" x=${lx} y=${ly} text-anchor="middle" dominant-baseline="central">${numberText(val, 2, true)}</text>`);
 			}
 		}
 		const [nx, ny] = pt(r.num === null ? a0 : ang(r.num), rad - 10);
@@ -585,7 +585,7 @@ export class HmiView extends LitElement {
 		for (let i = 0; i <= 4; i++) {
 			const y = top + (ph * i) / 4;
 			grid.push(svg`<line x1=${left} y1=${y} x2=${left + pw} y2=${y} class="hmi-grid-major" />`);
-			grid.push(svg`<text class="hmi-axis" x=${left - 4} y=${y} text-anchor="end" dominant-baseline="central">${Number((max - ((max - min) * i) / 4).toFixed(2))}</text>`);
+			grid.push(svg`<text class="hmi-axis" x=${left - 4} y=${y} text-anchor="end" dominant-baseline="central">${numberText(max - ((max - min) * i) / 4, 2, true)}</text>`);
 		}
 		for (let i = 0; i <= 4; i++) {
 			const x = left + (pw * i) / 4;

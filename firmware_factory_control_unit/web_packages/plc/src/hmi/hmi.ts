@@ -505,6 +505,17 @@ export function toValue(t: Type, x: number | boolean): Value | null {
 	return Math.min(Number(info.max), Math.max(Number(info.min), Math.round(n)));
 }
 
+const formats = new Map<string, Intl.NumberFormat>();
+/** A number as the operator reads it: with the decimal sign of the browser's language, without thousands
+ *  separators. `digits` 0..6 decimals, `trim` leaves out trailing zeros. */
+export function numberText(v: number | bigint, digits: number, trim = false): string {
+	const max = Math.max(0, Math.min(6, Math.trunc(digits) || 0));
+	const key = `${navigator.language}/${max}/${trim}`;
+	let f = formats.get(key);
+	if (!f) formats.set(key, (f = new Intl.NumberFormat(navigator.language, { minimumFractionDigits: trim ? 0 : max, maximumFractionDigits: max, useGrouping: false })));
+	return f.format(v);
+}
+
 /** A value as a number for displays and trends (BOOL 0/1). */
 export function toNumber(v: Value | null): number | null {
 	if (v === null) return null;

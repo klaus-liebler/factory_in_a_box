@@ -1,11 +1,12 @@
 // The HMI model: placing on the grid, values for writing, the variable list, the alarm list's states, the
 // trend buffer, and pages in a stored project.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { T } from "../compiler/types.ts";
 import { build, exampleProject, parseProject, projectHash } from "../ide/project.ts";
 import {
 	AlarmList, duplicate, examplePages, fraction, hmiProblem, newElement, newPage, pathCompletions, place, quantize, removeElements, reorder, resize, scalarPaths,
 	pipeAlong, pipePoints, PIPE_ROUTES, toValue, TrendBuffer, type HmiPage,
+	numberText,
 } from "./hmi.ts";
 
 describe("pages and elements", () => {
@@ -168,5 +169,13 @@ describe("pathCompletions (the HMI variable fields)", () => {
 		expect(labels("PLC_PRG")).toEqual(["Arr:…", "Ejected:INT", "Pieces:…"]);
 		expect(labels("plc_prg.pieces")).toEqual(["CV:INT", "Q:BOOL"]);
 		expect(labels("Flag1")).toEqual([]);
+	});
+});
+
+describe("numbers in the browser's language", () => {
+	const as = (lang: string, f: () => void) => { vi.stubGlobal("navigator", { language: lang }); try { f(); } finally { vi.unstubAllGlobals(); } };
+	it("uses the decimal sign of the language, no thousands separators", () => {
+		as("de-DE", () => { expect(numberText(12345.678, 1)).toBe("12345,7"); expect(numberText(-2, 2)).toBe("-2,00"); expect(numberText(2.5, 2, true)).toBe("2,5"); });
+		as("en-US", () => { expect(numberText(12345.678, 1)).toBe("12345.7"); expect(numberText(50, 2, true)).toBe("50"); });
 	});
 });

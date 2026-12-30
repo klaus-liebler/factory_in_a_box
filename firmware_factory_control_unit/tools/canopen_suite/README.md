@@ -72,7 +72,8 @@ cd tests/host; cmake --preset host; cmake --build --preset host; cd ../..
 python -m pytest tools/canopen_suite --allow-outputs --iut-exe build/host-tests/canopen_fcu_iut.exe
 ```
 
-Stand 30.12.2026 gegen den PC-Slave: 119 bestanden, 3 übersprungen (nur Hardware, Dauerlauf).
+Stand 30.12.2026 gegen den PC-Slave mit `--soak-minutes 10`: 120 bestanden, 2 übersprungen (B1.06/B1.07
+lesen Zähler und Buszustand des CAN-Controllers aus 6032h, die gibt es nur am Bus).
 Am Bus ist die Suite noch nicht gelaufen.
 
 ## Befunde

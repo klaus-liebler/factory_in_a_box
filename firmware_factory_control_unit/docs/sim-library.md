@@ -118,6 +118,17 @@ Ausgänge: `Pressure` [bar Ü], `OutFlow` [Nl/min], `Relief`, `StoredAir` [Nl ü
 - Sicherheitsventil: ideal, begrenzt hart auf `ReliefPressure`, `Relief` meldet das Abblasen (getestet).
 - Temperaturänderungen beim Füllen/Entleeren sind nicht modelliert (isotherm, also für langsame Vorgänge).
 
+### SIM.VESSEL – Flüssigkeitsbehälter
+
+Eingänge: `In1`, `In2`, `Out1`, `Out2` [m³/h], `Volume` [m³] = 1, `TimeLapse` = 1, `L0` [%], `Reset`.
+Ausgänge: `Level` [%], `Content` [m³], `OutFlow` [m³/h], `InTotal` [m³], `Empty`, `Overflow`.
+
+- Volumenbilanz: `dV/dt = (In1 + In2 − OutFlow)/3600·TimeLapse` (getestet gegen die Rechnung).
+- `TimeLapse` ist ein Zeitraffer für Anschauung und Lehre: Füllvorgänge laufen so viel schneller ab.
+- Ein leerer Behälter gibt höchstens ab, was zuläuft: `OutFlow` ist der tatsächliche Ablauf. Ein voller läuft
+  über (`Overflow`), der Überschuss geht verloren (getestet).
+- Negative Volumenströme zählen als 0. `InTotal` summiert den Zulauf (mit Zeitraffer), auch den übergelaufenen.
+
 ### SIM.VALVE – Stellventil (Wasser)
 
 Eingänge: `Pos` [%], `Kvs` [m³/h] = 2,5, `Dp` [bar] = 0,5, `EqualPercentage` = TRUE, `R` = 50,

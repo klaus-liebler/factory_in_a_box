@@ -8,7 +8,7 @@ TAP adapter "rto5s-tap" from rto5s/emulation/renode/setup-tap.ps1. Stop with Ctr
   python tools/run-renode-fcu.py [--revision 1] [--seconds N] [--quiet] [--new-card] [--plant [PORT]]
 
 The emulated FCU has an SD card: build/renode-sd/rev<N>.img. The first run creates it with the example
-projects of tools/demo-sd (Sortieranlage, Blinki, Building: "Öffnen" on the PLC page); the firmware writes
+projects of tools/demo-sd (Sortieranlage, Blinki, Destillation, Building: "Öffnen" on the PLC page); the firmware writes
 to the image itself, so saved projects and RoArm missions stay for the next run. --new-card makes a fresh
 one with the examples again. The flash of the emulated FCU (the PLC program, the web password) lives only
 as long as this script runs: every start begins with the label's one-time password.

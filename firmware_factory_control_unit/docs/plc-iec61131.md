@@ -770,7 +770,7 @@ The IDE (ribbon "Projekt", group "Datei"):
 - **Neu**: an empty project, its main program `PLC_PRG` in ST, FBD or SFC, and its name.
 - **Öffnen**: a list dialog with the source of the program on the device, the device's projects (with
   size; deletable there) and the examples (`web_packages/plc/src/ide/examples.ts`: Sortieranlage,
-  Blinki in SFC, Building with the VDI 3814 blocks in FBD and an operating page). Opening the program's
+  Blinki in SFC, Destillation with a process picture and its simulated plant, Building with the VDI 3814 blocks in FBD and an operating page). Opening the program's
   source says whether it is the program on the device (project hash).
 - **Speichern** stores the project on the device under its name (the project name is the file name);
   **Speichern unter** asks for a new name (and before replacing another project). Both need the FCU

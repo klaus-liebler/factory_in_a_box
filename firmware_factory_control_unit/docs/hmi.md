@@ -8,7 +8,7 @@ Managementfunktionen). Sie besteht aus
 - der **Laufzeit** als eigene Seite der Web-UI (*Bedienen & Beobachten*, `/hmi`): die Seiten bedienen, mit
   Meldeliste und Linienschreibern, auch im Vollbild auf einem Bedien-PC.
 
-Code: `web_packages/plc/src/hmi/` (`hmi.ts` Modell, `hmi-view.ts` Darstellung, `hmi-editor.ts`,
+Code: `web_packages/plc/src/hmi/` (`hmi.ts` Modell, `hmi-view.ts` Darstellung, `hmi-symbols.ts` Prozesssymbole, `hmi-editor.ts`,
 `hmi-runtime-app.ts`, `hmi-trends.ts`), Tests `hmi.test.ts`, `hmi-view.test.ts`.
 
 ## Speicherung
@@ -63,6 +63,45 @@ Variablen der sichtbaren Elemente und der Linienschreiber).
 | **LED** | BOOL | Rot, Grün, Gelb, Blau, Weiß, Orange; *blinkt wenn an* (1 Hz); *invertiert*. |
 | **Meldung** | BOOL | Text und Meldeklasse (1–8 wie `VDI3814.NC`). Leuchtet in der Farbe der Klasse, solange die Meldung ansteht; blinkt, solange sie nicht quittiert ist. Ein Klick in der Laufzeit quittiert. |
 | **Text** | – | Beschriftung mit Schriftgröße und Farbe. |
+
+### Verfahrenstechnik (Prozessbilder)
+
+Symbole für R&I-Fließbilder und Lüftungsanlagen, Formen nach ISO 10628 / DIN EN ISO 14617, wo es sie gibt.
+Sie zeigen den Zustand der Anlage und schreiben nichts; bedient wird mit den Elementen oben. „Läuft“,
+„offen“ und „strömt“ heißt: BOOL TRUE, oder eine Zahl über 0,5 % des Bereichs (ein abklingender Durchfluss gilt
+damit als aus).
+
+| Element | Variable | Darstellung |
+|---|---|---|
+| **Behälter** | Füllstand | Flüssigkeit in der Farbe des Mediums, stehend oder (breiter als hoch) liegend. Marken und Randfarbe bei *Warnung*/*Alarm*. |
+| **Rührkessel** | Füllstand; *Rührwerk*, *Mantelheizung*, *Störung* | Das Rührwerk dreht, der Mantel färbt sich, der Motor wird bei Störung rot. |
+| **Kolonne** | Stand im Sumpf; *Dampfstrom* | Böden, bei Dampfstrom Temperaturverlauf und aufsteigende Blasen. |
+| **Wärmetauscher** | BOOL/Zahl | Apparat (Kreis), Lufterhitzer (+), Luftkühler (−), Wärmerückgewinnung. |
+| **Pumpe / Ventilator** | BOOL/Drehzahl; *Störung* | Pumpe, Ventilator, Verdichter in vier Richtungen. Grün und drehend: läuft, grau: aus, rot: gestört. |
+| **Ventil / Klappe** | BOOL/Stellung; *Störung* | Absperr-, Regel- (mit Stellung in %), Dreiwegeventil, Klappe (das Blatt dreht mit der Stellung), Brandschutzklappe. |
+| **Filter** | BOOL | orange, wenn verschmutzt. |
+| **Rohrleitung** | BOOL/Durchfluss | Gerade, Ecke, Stufe oder Bogen im Rechteck des Elements. Bei Durchfluss laufen Striche in Strömungsrichtung, in drei Geschwindigkeiten (Anteil am *Maximum*); sonst ist sie blass. |
+| **Messstelle** | jede | Bezeichnung wie im R&I-Fließbild („TIC 101“), Wert, Einheit; auf Wunsch eine Linie zur Messstelle. |
+| **Anlagengrenze** | – | Pfeil mit dem Medium, das hinein- oder hinausgeht. |
+| **Feld** (Gestaltung) | – | Hintergrund für eine Gruppe von Elementen. |
+
+- **Rohre anschließen:** Die Enden liegen auf dem Rand des Elements, sonst läuft das Rohr 10 px innerhalb. Rohre
+  im Raster treffen sich deshalb. Rohre nach hinten legen (⬇): Die Apparate verdecken ihre Enden.
+- **Ohne Variable** zeigt der Editor ein Beispiel (60 %, in Betrieb). In der Laufzeit ist ein Rohr ohne Variable blass,
+  ein Behälter leer mit „–“.
+- **Bewegung** ist CSS im Browser und kostet die FCU nichts. Wer im Betriebssystem „Bewegung reduzieren“ eingestellt
+  hat, sieht die Zustände ohne Bewegung.
+- **Dunkles Farbschema:** Die Seite hat eigene dunkle Farben. Die übrige Oberfläche wird invertiert, Prozessbilder
+  nicht, weil sonst Licht und Schatten der Behälter vertauscht wären.
+- **Neues Symbol:** Zeichenfunktion in `hmi-symbols.ts` (`DRAW`), Eintrag in `HMI_KINDS` (`hmi.ts`).
+
+Das Beispiel **Destillation** (IDE → *Öffnen*) zeigt alles zusammen: zwei Vorlagen, Rührkessel, Kolonne mit
+Verdampfer und Kondensator, zwei Produktbehälter. `PLC_PRG` regelt (Betriebszustände, drei `VDI3814.PID`),
+`FB_Anlage` simuliert die Anlage mit `SIM`-Bausteinen; Füllvorgänge laufen 20-mal schneller. Das Programm benutzt nur
+eigene Variablen, schaltet also auch auf der FCU keine Ausgänge. Der Schalter *Störung P103 üben* löst eine Störung aus:
+Die Pumpe steht, die Dosierung regelt zurück, die Meldung kommt. Nach Ausschalten und Quittieren läuft die Anlage weiter.
+
+### Bedienen
 
 Bedienelemente mit *nur anzeigen* schreiben nicht. Drehpotentiometer und Schieber sind zur Laufzeit per
 Tab erreichbar und dann mit den Pfeiltasten bedienbar.

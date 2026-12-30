@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { Simulator } from "../ide/simulator.ts";
 import { build, type Project } from "../ide/project.ts";
-import { newElement, type HmiElement, type HmiPage } from "./hmi.ts";
+import { readFileSync } from "node:fs";
+import { HMI_KINDS, newElement, type HmiElement, type HmiPage } from "./hmi.ts";
 import type { HmiView } from "./hmi-view.ts";
 import type { HmiEditor } from "./hmi-editor.ts";
 import "./hmi-view.ts";
@@ -94,6 +95,66 @@ describe("hmi-view in run mode", () => {
 		v.querySelector(".hmi-switch g")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 		await new Promise((r) => setTimeout(r));
 		expect(notices[0]).toMatch(/NoSuchVar/);
+		v.remove();
+	});
+});
+
+describe("process symbols", () => {
+	it("a vessel's liquid follows the level; limits colour it", async () => {
+		const { v, sim, rerender } = await setup([el("vessel", { id: "b", label: "B1", var: "Temp", h: 108, warn: 50, alarm: 90, decimals: 1 })]);
+		const y = () => Number(/translateY\(([\d.]+)px\)/.exec(v.querySelector(".sym-level")!.getAttribute("style")!)![1]);
+		expect(v.querySelector(".sym-value")?.textContent).toBe("21.5 %");
+		expect(y()).toBeCloseTo(4 + 100 * (1 - 0.215));
+		sim.write("Temp", 95);
+		await rerender();
+		expect(y()).toBeCloseTo(4 + 100 * 0.05);
+		expect(v.querySelector(".sym-body")?.classList.contains("alarm")).toBe(true);
+		v.remove();
+	});
+	it("pump, pipe and valve: off, running, fault; a decayed flow is off", async () => {
+		const { v, sim, rerender } = await setup([el("pump", { id: "p", var: "Btn", faultVar: "Sw" }), el("pipe", { id: "r", var: "Temp" }), el("valve", { id: "v", var: "Sp", variant: "control" })]);
+		const cls = (s: string) => [...v.querySelector(s)!.classList];
+		expect(cls(".hmi-pump .sym-ring")).toContain("off");
+		expect(v.querySelector(".hmi-pipe .sym-stream")?.getAttribute("opacity")).toBe("1");
+		expect(v.querySelector(".hmi-valve .sym-sub")?.textContent).toBe("10 %");
+		sim.write("Btn", true);
+		sim.write("Temp", 0.01);
+		await rerender();
+		expect(cls(".hmi-pump .sym-ring")).toContain("on");
+		expect(cls(".hmi-pump .sym-glint")).toContain("sym-turn");
+		expect(v.querySelector(".hmi-pipe .sym-stream")?.getAttribute("opacity")).toBe("0");
+		sim.write("Sw", true);
+		await rerender();
+		expect(cls(".hmi-pump .sym-ring")).toContain("fault");
+		expect(cls(".hmi-pump .sym-glint")).not.toContain("sym-turn");
+		v.remove();
+	});
+	it("an unknown variable in a second binding is marked too", async () => {
+		const { v } = await setup([el("reactor", { id: "r", var: "Temp", runVar: "NoSuchVar" })]);
+		expect(v.querySelector(".hmi-missing")).not.toBeNull();
+		v.remove();
+	});
+	it("every kind and form draws without a variable, and two views do not share definitions", async () => {
+		const all = HMI_KINDS.flatMap((k) => (k.props.find((p) => p.key === "variant")?.options ?? [[undefined]]).map(([variant], i) => el(k.kind, { id: `${k.kind}${i}`, ...(variant ? { variant } : {}) })));
+		const a = await setup(all), b = await setup(all);
+		expect(a.v.querySelectorAll(".hmi-el")).toHaveLength(all.length);
+		expect(a.v.innerHTML).not.toMatch(/NaN|undefined/);
+		const ids = [...document.querySelectorAll("linearGradient[id], clipPath[id]")].map((x) => x.id);
+		expect(ids.length).toBeGreaterThan(8);
+		expect(new Set(ids).size).toBe(ids.length);
+		a.v.remove();
+		b.v.remove();
+	});
+	// Regression: the message text and a gauge's value in the alarm range shared the class hmi-alarm-text; the
+	// gauge's rule is red with !important, which beat the message's own colours: its text was red at any time, also on
+	// the lit orange box.
+	it("no !important colour applies to a message's text", async () => {
+		const { v } = await setup([el("alarm", { id: "a", var: "Sw" })]);
+		const css = readFileSync(`${import.meta.dirname}/hmi.css`, "utf8");
+		const forced = [...css.matchAll(/([^{}]+)\{[^}]*fill:[^;}]*!important/g)].map((m) => m[1].replace(/\/\*[^]*?\*\//g, "").trim());
+		expect(forced).toContain(".hmi-alarm-value");
+		const text = [...v.querySelectorAll(".hmi-alarm text")].find((t) => t.textContent === "Störung")!;
+		for (const sel of forced) expect(text.matches(sel), sel).toBe(false);
 		v.remove();
 	});
 });

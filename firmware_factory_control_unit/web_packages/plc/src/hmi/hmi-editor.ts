@@ -10,15 +10,17 @@ import { workspaceUrl } from "@klaus-liebler/ui-shell/shell/router.ts";
 import type { DebugInfo } from "../compiler/compiler.ts";
 import type { PlcDevice } from "../ide/device.ts";
 import {
-	duplicate, GRID, HMI_KINDS, KIND_INFO, LED_COLOR_NAMES, LED_COLORS, MAX_PENS, newElement, newPage, PEN_COLORS, place, PRIO_NAMES, removeElements, reorder,
+	duplicate, elementVars, GRID, HMI_GROUPS, HMI_KINDS, KIND_INFO, LED_COLOR_NAMES, LED_COLORS, MAX_PENS, newElement, newPage, NO_VAR, PEN_COLORS, place, PRIO_NAMES, removeElements, reorder,
 	pathCompletions, scalarPaths, updateElement, type HmiElement, type HmiKind, type HmiPage, type HmiProp,
 } from "./hmi.ts";
 import { HMI_KIND_MIME } from "./hmi-view.ts";
+import { symbolDefs, symbolIcon } from "./hmi-symbols.ts";
 import type { Completion, CompletionContext } from "../ide/st-editor.ts";
 import "../ide/st-input.ts";
 import "./hmi-view.ts";
 
 const UNDO_MAX = 50;
+const iconId = (name: string) => `hmi-icon-${name}`;
 
 /** The runtime's address for a new window: the FCU as device, the page shown (hmi-runtime-app.ts reads both). */
 export function runtimeUrl(pageId?: string): string {
@@ -258,16 +260,16 @@ export class HmiEditor extends LitElement {
 	}
 
 	private renderPalette() {
-		const groups = ["Bedienen", "Anzeigen", "Gestaltung"] as const;
 		return html`
 			<div class="hmi-palette" aria-label="Elemente">
-				${groups.map((g) => html`<h5>${g}</h5>
+				<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${symbolDefs(iconId)}</defs></svg>
+				${HMI_GROUPS.map((g) => html`<h5>${g}</h5>
 					${HMI_KINDS.filter((k) => k.group === g).map((k) => html`
 						<button class="hmi-pal-item" draggable="true" title="${k.name}: ${k.varHint || "ohne Variable"} - auf die Seite ziehen oder klicken"
 							?disabled=${this.live || !this.page}
 							@dragstart=${(e: DragEvent) => { e.dataTransfer?.setData(HMI_KIND_MIME, k.kind); if (e.dataTransfer) e.dataTransfer.effectAllowed = "copy"; }}
 							@click=${() => this.addElement(k.kind)}>
-							<span>${k.icon}</span><span>${k.name}</span>
+							<span class="hmi-pal-icon">${symbolIcon(k.kind, iconId) ?? k.icon}</span><span>${k.name}</span>
 						</button>`)}`)}
 			</div>`;
 	}
@@ -297,7 +299,7 @@ export class HmiEditor extends LitElement {
 		const info = KIND_INFO[e.kind];
 		return html`
 			<div class="hmi-props">
-				<h4>${info.icon} ${info.name}</h4>
+				<h4>${symbolIcon(e.kind, iconId, 18) ?? info.icon} ${info.name}</h4>
 				${info.varHint ? html`<p class="hmi-hint">${info.varHint}</p>` : nothing}
 				${info.props.map((prop) => this.renderProp(e, prop))}
 				${e.kind === "trend" ? this.renderPens(e) : nothing}
@@ -332,6 +334,9 @@ export class HmiEditor extends LitElement {
 					.completions=${this.pathCompletions} @value-change=${(ev: CustomEvent<string>) => set(ev.detail.trim())}></plc-st-input>
 					${problem ? html`<div class="hmi-bad">⚠ ${problem}</div>` : nothing}${hint}`;
 			}
+			case "select":
+				return html`${label}<select @change=${(ev: Event) => set((ev.target as HTMLSelectElement).value)}>
+					${prop.options!.map(([o, name], i) => html`<option value=${o} ?selected=${v === undefined ? i === 0 : o === v}>${name}</option>`)}</select>${hint}`;
 			case "color":
 				return html`${label}<input type="color" .value=${String(v || "#2f6fde")} @input=${(ev: Event) => set((ev.target as HTMLInputElement).value)} />`;
 			case "led":
@@ -366,8 +371,8 @@ export class HmiEditor extends LitElement {
 	}
 
 	private renderPageProps(p: HmiPage) {
-		const unbound = p.elements.filter((e) => e.kind !== "label" && !e.var.trim() && !(e.pens ?? []).some((x) => x.var.trim())).length;
-		const broken = p.elements.filter((e) => [e.var, e.ackVar ?? "", ...(e.pens ?? []).map((x) => x.var)].some((v) => this.varProblem(v))).length;
+		const unbound = p.elements.filter((e) => !NO_VAR.has(e.kind) && elementVars(e).length === 0).length;
+		const broken = p.elements.filter((e) => elementVars(e).some((v) => this.varProblem(v))).length;
 		return html`
 			<div class="hmi-props">
 				<h4>Seite</h4>

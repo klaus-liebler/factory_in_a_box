@@ -1,8 +1,10 @@
 // The example projects (the IDE's "open" dialog, the demo SD card of tools/run-renode-fcu.py --demo):
 //   Sortieranlage  the sorting conveyor in ST, FBD and SFC with an operating page (project.ts exampleProject)
 //   Blinki         the smallest SFC: the WS2812 strip blinks, one second on, one second off
+//   Destillation   a fictitious chemical plant with its process picture (example-distillation.ts)
 //   Building       a small building automation in FBD with the VDI 3814 blocks on the factory's sensors and
 //                  actuators, with an operating page
+import { distillationProject } from "./example-distillation.ts";
 import { exampleProject, type Project } from "./project.ts";
 import { sfcId } from "./sfc.ts";
 import type { FbdNetwork, FbdNode, FbdWire } from "./fbd.ts";
@@ -18,6 +20,7 @@ export interface ExampleInfo {
 export const EXAMPLES: readonly ExampleInfo[] = [
 	{ name: "Sortieranlage", description: "Förderband mit Auswerfer in ST, FUP und AS, mit Bedienseite", make: exampleProject },
 	{ name: "Blinki", description: "Ablaufsprache: der WS2812-Streifen blinkt im Sekundentakt", make: blinkiProject },
+	{ name: "Destillation", description: "Chemieanlage mit Prozessbild: Rührkessel, Kolonne, Pumpen, Ventile – geregelt und simuliert", make: distillationProject },
 	{ name: "Building", description: "Gebäudeautomation mit VDI-3814-Bausteinen in FUP, mit Bedienseite", make: buildingProject },
 ];
 

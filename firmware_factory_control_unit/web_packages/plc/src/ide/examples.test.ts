@@ -4,7 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXAMPLES, blinkiProject, buildingProject } from "./examples.ts";
+import { distillationProject } from "./example-distillation.ts";
 import { build, emptyProject, parseProject } from "./project.ts";
+import { IO_VARS } from "./io-list.ts";
 import { Simulator } from "./simulator.ts";
 
 /** Runs n cycles (50 ms each) of the simulator synchronously. */
@@ -114,5 +116,35 @@ describe("example projects", () => {
 		expect(sim.read("PLC_PRG.Grenzwert.QHigh").value).toBe(true);
 		expect(sim.read("PLC_PRG.Uebertemperatur.Active").value).toBe(true);
 		expect(sim.read("PLC_PRG.Uebertemperatur.Unacked").value).toBe(true);
+	});
+
+	it("Destillation: starts up to production, holds on the pump fault until acknowledged, drains when switched off", () => {
+		const sim = running(distillationProject());
+		const num = (v: string) => Number(sim.read(`PLC_PRG.${v}`).value);
+		const [off, production, held] = [0, 3, 4];  // E_Zustand
+		cycles(sim, 45 * 20);
+		expect(num("Zustand")).toBe(production);
+		expect(num("Anlage.QZulauf")).toBeCloseTo(6, 1);
+		expect(num("Anlage.QDampf")).toBeGreaterThan(3);
+		sim.write("StoerungP103", true);
+		cycles(sim, 8 * 20);
+		expect(num("Zustand")).toBe(held);
+		expect(num("Anlage.QZulauf")).toBeLessThan(0.01);
+		sim.write("StoerungP103", false);
+		cycles(sim, 20);
+		expect(sim.read("PLC_PRG.PumpeGestoert").value).toBe(true);  // latched
+		sim.write("Quittieren", true);
+		cycles(sim, 60);
+		expect(num("Zustand")).toBe(production);
+		expect(num("Anlage.StandR101")).toBeLessThan(80);
+		sim.write("AnlageEin", false);
+		cycles(sim, 75 * 20);
+		expect(num("Zustand")).toBe(off);
+		expect(num("Anlage.QA")).toBeLessThan(0.01);
+	});
+
+	it("Destillation switches no output of the FCU", () => {
+		const text = distillationProject().objects.map((o) => o.decl + o.body).join("\n");
+		for (const v of IO_VARS) expect(new RegExp(`\\b${v.name}\\b`, "i").test(text), v.name).toBe(false);
 	});
 });

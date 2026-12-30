@@ -1,6 +1,6 @@
 // The simulation library ("Realsimulatoren"): function blocks that map physical quantities at their inputs
 // to physical quantities at their outputs with the dynamics of the real equipment - motors, compressors,
-// pressure vessels, lead screws, heating elements, heat transfer. In the namespace SIM (`SIM.MOTOR`, or
+// pressure and liquid vessels, lead screws, heating elements, heat transfer. In the namespace SIM (`SIM.MOTOR`, or
 // `USING SIM;`); they run on the PLC like any block, so a program can simulate its plant in the browser
 // simulator and on the FCU itself (virtual commissioning, teaching without hardware).
 //
@@ -222,6 +222,30 @@ Relief := P - Pamb > ReliefPressure;
 IF Relief THEN P := Pamb + ReliefPressure; END_IF;
 Pressure := P - Pamb;
 StoredAir := Pressure / 1.01325 * Volume;
+END_FUNCTION_BLOCK
+
+FUNCTION_BLOCK VESSEL
+(* Flüssigkeitsbehälter: Füllstand aus zu- und ablaufendem Volumenstrom
+   In1, In2, Out1, Out2 [m3/h]; Volume [m3]; TimeLapse runs the filling so many times faster than real time.
+   An empty vessel gives no more than flows in (OutFlow: what really leaves), a full one overflows. L0 [%]: the
+   start level; a rising edge of Reset sets it again. *)
+VAR_INPUT In1 : REAL; In2 : REAL; Out1 : REAL; Out2 : REAL; Volume : REAL := 1.0; TimeLapse : REAL := 1.0; L0 : REAL; Reset : BOOL; END_VAR
+VAR_OUTPUT Level : REAL; (* [%] *) Content : REAL; (* [m3] *) OutFlow : REAL; (* [m3/h] *) InTotal : LREAL; (* [m3] *) Empty : BOOL; Overflow : BOOL; END_VAR
+VAR T : __Dt; R : R_TRIG; Init : BOOL; Vmax : REAL; H : REAL; Qi : REAL; END_VAR
+T();
+R(CLK := Reset);
+Vmax := MAX(Volume, 1.0E-6);
+IF NOT Init OR R.Q THEN Content := LIMIT(0.0, L0, 100.0) / 100.0 * Vmax; Init := TRUE; END_IF;
+H := T.Dt / 3600.0 * MAX(TimeLapse, 0.0);
+Qi := MAX(In1, 0.0) + MAX(In2, 0.0);
+OutFlow := MAX(Out1, 0.0) + MAX(Out2, 0.0);
+IF H > 0.0 THEN OutFlow := MIN(OutFlow, Qi + Content / H); END_IF;
+InTotal := InTotal + Qi * H;
+Content := MAX(Content + (Qi - OutFlow) * H, 0.0);
+Overflow := Content > Vmax;
+IF Overflow THEN Content := Vmax; END_IF;
+Level := Content / Vmax * 100.0;
+Empty := Level < 0.1;
 END_FUNCTION_BLOCK
 
 FUNCTION_BLOCK VALVE

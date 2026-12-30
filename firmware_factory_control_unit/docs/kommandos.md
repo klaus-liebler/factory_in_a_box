@@ -248,7 +248,7 @@ python tools/run-renode-fcu.py --plant                     # dazu die Anlagen-UI
 ```
 
 Die emulierte FCU hat eine SD-Karte (`build/renode-sd/rev<N>.img`). Der erste Lauf legt sie mit den
-Beispielprojekten aus `tools/demo-sd/` an (Sortieranlage, Blinki, Building: auf der SPS-Seite unter
+Beispielprojekten aus `tools/demo-sd/` an (Sortieranlage, Blinki, Destillation, Building: auf der SPS-Seite unter
 „Öffnen“). Was man speichert, bleibt auf der Karte für den nächsten Lauf. Das Skript zeigt die
 Anmeldedaten (Etikett-Passwort aus dem Board-Archiv). Laden der SPS über das TAP-Netz braucht eine
 Firmware mit `WebAuth:PresenceViaEthernet` (security.md). Die Beispieldateien nach einer Änderung an

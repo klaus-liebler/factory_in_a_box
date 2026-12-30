@@ -171,3 +171,20 @@ describe("heat", () => {
 		expect(d.num("b.Out")).toBe(5);
 	});
 });
+
+describe("liquid vessel", () => {
+	it("VESSEL: volume balance, time lapse, total", () => {
+		const r = new LibRun("b : SIM.VESSEL;", "b(In1 := 6.0, In2 := 3.0, Out1 := 5.0, Volume := 2.0, TimeLapse := 60.0, L0 := 10.0);", 100);
+		r.cycle(1 + 100);  // 10 s at 60 times = 1/6 h: + 4 m3/h / 6 = 0.667 m3 = 33.3 %
+		expect(r.num("b.Level")).toBeCloseTo(10 + 100 / 3, 2);
+		expect(r.num("b.InTotal")).toBeCloseTo(1.5, 3);
+		expect(r.num("b.OutFlow")).toBeCloseTo(5);
+	});
+	it("VESSEL: empty it gives only what flows in, full it overflows", () => {
+		const r = new LibRun("b : SIM.VESSEL;", "b();", 100).set("b.TimeLapse", 600).set("b.In1", 1).set("b.Out1", 5).set("b.L0", 5).run(20_000);
+		expect([r.num("b.Level"), r.get("b.Empty")]).toEqual([0, true]);
+		expect(r.num("b.OutFlow")).toBeCloseTo(1, 2);
+		r.set("b.Out1", 0).set("b.In1", 20).run(60_000);
+		expect([r.num("b.Level"), r.get("b.Overflow")]).toEqual([100, true]);
+	});
+});

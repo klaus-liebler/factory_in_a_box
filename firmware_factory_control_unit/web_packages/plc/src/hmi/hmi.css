@@ -1,5 +1,6 @@
-/* The HMI: pages (hmi-view), editor (hmi-editor), runtime (hmi-runtime-app). Light only: the dark theme is
-   the page-wide inversion in styles.css (own dark colours would be inverted back to light). */
+/* The HMI: pages (hmi-view), editor (hmi-editor), runtime (hmi-runtime-app). The dark theme is the page-wide
+   inversion of ui/base.css; only the page itself (hmi-view) is inverted back and has dark colours of its own (below):
+   an inverted process picture would light its vessels from the wrong side. */
 
 hmi-view { display: block; width: 100%; height: 100%; min-height: 0; }
 .hmi-svg { width: 100%; height: 100%; display: block; user-select: none; touch-action: none; font-family: system-ui, sans-serif; }
@@ -44,13 +45,13 @@ hmi-view { display: block; width: 100%; height: 100%; min-height: 0; }
 .hmi-needle { stroke: #e5383b; stroke-width: 3; stroke-linecap: round; }
 .hmi-needle-hub { fill: var(--ui-color-text-primary); }
 .hmi-warn-text { fill: #d97706 !important; }
-.hmi-alarm-text { fill: #e5383b !important; }
+.hmi-alarm-value { fill: #e5383b !important; }
 
 .hmi-bar-frame { fill: var(--ui-color-bg-surface); stroke: var(--ui-color-border); }
 .hmi-trend-frame { fill: var(--ui-color-bg-surface); stroke: var(--ui-color-border); }
 .hmi-grid-major { stroke: var(--ui-color-grid); stroke-width: 1; }
-.hmi-axis { font-size: 10px; fill: var(--ui-color-text-muted) !important; }
-.hmi-legend { font-size: 11px; }
+.hmi-axis { font-size: 11px; fill: var(--ui-color-text-muted) !important; }
+.hmi-legend { font-size: 12px; font-weight: 600; }
 
 .hmi-led-body { stroke: rgba(0, 0, 0, 0.35); stroke-width: 1.5; }
 .hmi-glow { filter: blur(4px); }
@@ -58,6 +59,107 @@ hmi-view { display: block; width: 100%; height: 100%; min-height: 0; }
 .hmi-alarm-box { fill: var(--ui-color-bg-surface); stroke-width: 2; }
 .hmi-alarm-icon { font-size: 15px; }
 .hmi-alarm-text { font-size: 14px; font-weight: 600; }
+.hmi-el text.hmi-alarm-idle { fill: var(--ui-color-text-muted); font-weight: 500; }
+
+/* ---- process symbols (hmi-symbols.ts) ---- */
+:root {
+	--sym-steel-a: #ffffff; --sym-steel-b: #dfe6ee; --sym-steel-c: #c3cedb;
+	--sym-inner: #f4f7fa; --sym-line: #64748b; --sym-text: #1e293b; --sym-tag: #475569; --sym-halo: rgba(255, 255, 255, 0.82);
+	--sym-card: #ffffff; --sym-card-tag: #e9eef5; --sym-card-line: #cbd5e1;
+	--sym-on: #1fa35c; --sym-off: #94a3b8; --sym-fault: #e02f2f; --sym-warn: #e08a00;
+}
+.sym-shadow { filter: drop-shadow(0 1.5px 2px rgba(15, 30, 50, 0.16)); }
+.sym-body { stroke: var(--sym-line); stroke-width: 2; }
+.sym-body.warn { stroke: var(--sym-warn); stroke-width: 3; }
+.sym-body.alarm { stroke: var(--sym-fault); stroke-width: 3.5; }
+.sym-inner { fill: var(--sym-inner); }
+.hmi-el text.sym-tag { font-size: 13px; font-weight: 600; fill: var(--sym-tag); }
+.hmi-el text.sym-name { font-size: 14px; font-weight: 700; fill: var(--sym-text); paint-order: stroke; stroke: var(--sym-halo); stroke-width: 4px; stroke-linejoin: round; }
+.hmi-el text.sym-value { font-weight: 700; font-variant-numeric: tabular-nums; fill: var(--sym-text); paint-order: stroke; stroke: var(--sym-halo); stroke-width: 4px; stroke-linejoin: round; }
+.hmi-el .sym-card ~ text.sym-value { stroke: none; }
+.hmi-el text.sym-value.sym-small { font-size: 17px; }
+.hmi-el text.sym-value.warn { fill: var(--sym-warn); }
+.hmi-el text.sym-value.alarm { fill: var(--sym-fault); }
+.hmi-el text.sym-sub { font-size: 13px; font-weight: 700; fill: var(--sym-text); font-variant-numeric: tabular-nums; }
+.hmi-el text.sym-title { font-size: 15px; font-weight: 700; fill: var(--sym-tag); }
+.hmi-el text.sym-m { font-size: 13px; font-weight: 700; fill: #fff; }
+.sym-unit { font-size: 13px; font-weight: 600; fill: var(--sym-tag); }
+.sym-level { transition: transform 0.4s linear; }
+.sym-wave { opacity: 0.85; animation: sym-wave 3.2s linear infinite; }
+.sym-wave2 { opacity: 0.4; animation-duration: 2.3s; animation-direction: reverse; }
+.sym-bubble { fill: #fff; opacity: 0; animation: sym-rise 4.4s ease-in infinite; }
+.sym-vapour { fill: #fff; stroke: #6fa8d6; stroke-width: 1; animation-duration: 5.6s; animation-timing-function: linear; }
+.sym-limit { fill: var(--sym-warn); }
+.sym-limit.alarm { fill: var(--sym-fault); }
+.sym-shaft { stroke: var(--sym-line); stroke-width: 5; stroke-linecap: round; }
+.sym-blade { fill: var(--sym-line); }
+.sym-spin { animation: sym-spin 0.9s linear infinite; }
+.sym-jacket { fill: var(--sym-steel-c); stroke: var(--sym-line); stroke-width: 2; transition: fill 0.6s; }
+.sym-jacket.hot { fill: #f2875f; }
+.sym-motor { stroke: none; }
+.sym-tray { fill: none; stroke: var(--sym-line); stroke-width: 2.5; }
+.sym-fade { transition: opacity 0.6s; }
+.sym-coil { fill: none; stroke-width: 4; stroke-linejoin: round; }
+.sym-diag { fill: none; stroke: var(--sym-line); stroke-width: 2.5; stroke-linecap: round; }
+.sym-sign { fill: none; stroke: var(--sym-text); stroke-width: 3; stroke-linecap: round; }
+.sym-ring, .sym-glint { fill: none; stroke-width: 4; }
+.sym-glint { stroke: rgba(255, 255, 255, 0.75); stroke-linecap: round; transform-box: fill-box; transform-origin: center; }
+.sym-hub { fill: var(--sym-line); }
+.sym-ring.on { stroke: var(--sym-on); } .sym-ring.off { stroke: var(--sym-off); } .sym-ring.fault { stroke: var(--sym-fault); }
+.sym-tri.on, .sym-wing.on, .sym-motor.on, .sym-act.on { fill: var(--sym-on); }
+.sym-tri.off, .sym-wing.off, .sym-motor.off, .sym-act.off { fill: var(--sym-off); }
+.sym-tri.fault, .sym-wing.fault, .sym-motor.fault, .sym-act.fault, .sym-valve.fault { fill: var(--sym-fault); }
+.sym-ring.fault, .sym-motor.fault, .sym-act.fault { animation: sym-pulse 1s ease-in-out infinite; }
+.sym-stem { stroke: var(--sym-line); stroke-width: 2.5; }
+.sym-act { stroke: var(--sym-line); stroke-width: 1.5; }
+.sym-valve { stroke: var(--sym-line); stroke-width: 2; stroke-linejoin: round; transition: fill 0.4s; }
+.sym-valve.on { fill: var(--sym-on); } .sym-valve.off { fill: var(--sym-steel-a); }
+.sym-flap { stroke-width: 6; stroke-linecap: round; transition: transform 0.4s linear; }
+.sym-flap.on { stroke: var(--sym-on); } .sym-flap.off { stroke: var(--sym-off); } .sym-flap.fault { stroke: var(--sym-fault); }
+.sym-pleat { fill: none; stroke: var(--sym-line); stroke-width: 2.5; stroke-linejoin: round; }
+.sym-pleat.dirty { stroke: var(--sym-warn); stroke-width: 4; }
+.sym-pipe { fill: none; stroke-linejoin: round; transition: opacity 0.5s; }
+.sym-stream { fill: none; stroke: rgba(255, 255, 255, 0.78); stroke-linejoin: round; stroke-dasharray: 9 15; transition: opacity 0.5s; }
+.sym-coil.sym-flow { stroke-dasharray: 9 3; }
+.sym-flow { animation: sym-flow 1.3s linear infinite; }
+.sym-turn { animation: sym-turn 2.4s linear infinite; }
+.sym-flow.s2 { animation-duration: 0.8s; } .sym-flow.s3 { animation-duration: 0.5s; }
+.sym-turn.s2 { animation-duration: 1.5s; } .sym-turn.s3 { animation-duration: 0.9s; }
+.sym-card { fill: var(--sym-card); stroke: var(--sym-card-line); stroke-width: 1.5; }
+.sym-card.warn { stroke: var(--sym-warn); stroke-width: 3; }
+.sym-card.alarm { stroke: var(--sym-fault); stroke-width: 3; }
+.sym-card-tag { fill: var(--sym-card-tag); }
+.sym-lead { stroke: var(--sym-line); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.sym-dot { fill: var(--sym-line); }
+.sym-port-back { fill: var(--sym-card); }
+.sym-port { fill-opacity: 0.22; stroke-width: 1.5; }
+.sym-panel { fill: var(--sym-card); stroke: var(--sym-card-line); }
+.sym-icon { display: block; overflow: visible; }
+.sym-icon * { animation: none !important; }
+@keyframes sym-wave { to { transform: translateX(40px); } }
+@keyframes sym-rise { 0% { transform: none; opacity: 0; } 12% { opacity: 0.75; } 85% { opacity: 0.6; } 100% { transform: translateY(var(--rise)); opacity: 0; } }
+@keyframes sym-spin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.12); } }
+@keyframes sym-turn { to { transform: rotate(360deg); } }
+@keyframes sym-flow { to { stroke-dashoffset: -24px; } }
+@keyframes sym-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .hmi-svg * { animation: none !important; } }
+
+/* ---- dark theme of the page ---- */
+html[data-theme="dark"] hmi-view {
+	filter: invert(1) hue-rotate(180deg);
+	--ui-color-bg-app: #111a26; --ui-color-bg-surface: #1a2635; --ui-color-border: #34465a; --ui-color-border-input: #41566d;
+	--ui-color-grid: rgba(160, 185, 215, 0.13); --ui-color-text-primary: #f1f6fb; --ui-color-text-muted: #a9b8c9;
+	--ui-btn-neutral-inactive: #24344a; --ui-color-lcd: #080d13; --ui-color-accent: #5b9bff;
+	--sym-steel-a: #56697f; --sym-steel-b: #3a4b60; --sym-steel-c: #27364a;
+	--sym-inner: #1c2a3b; --sym-line: #93a7bd; --sym-text: #ffffff; --sym-tag: #c3d0de; --sym-halo: rgba(12, 20, 31, 0.78);
+	--sym-card: #1a2635; --sym-card-tag: #28394e; --sym-card-line: #3d5168;
+	--sym-on: #2fc777; --sym-off: #6d8096; --sym-fault: #ff5a52; --sym-warn: #ffb02e;
+	color: var(--ui-color-text-primary);
+	background: var(--ui-color-bg-app);
+}
+html[data-theme="dark"] .hmi-rt-page { padding: 0; }
+/* full screen: the top layer lies outside the document's filter */
+html[data-theme="dark"] .hmi-rt:fullscreen { filter: invert(0.93) hue-rotate(180deg); }
 
 /* ---- editor ---- */
 /* The host fills the IDE's center column and may shrink below its content: otherwise the 16:10 page at full
@@ -72,6 +174,8 @@ hmi-editor { display: block; flex: 1 1 0; min-height: 0; overflow: hidden; }
 .hmi-palette { border-right: 1px solid var(--ui-color-border); overflow-y: auto; padding: 6px; background: var(--ui-color-bg-surface); }
 .hmi-palette h5 { margin: 8px 2px 4px; font-size: 11px; text-transform: uppercase; color: var(--ui-color-text-muted); letter-spacing: 0.04em; }
 .hmi-pal-item { display: flex; gap: 8px; align-items: center; width: 100%; padding: 6px 8px; margin-bottom: 3px; border: 1px solid var(--ui-color-border); border-radius: 6px; background: var(--ui-btn-neutral-inactive); color: var(--ui-color-text-primary); cursor: grab; text-align: left; font: inherit; }
+.hmi-pal-icon { flex: 0 0 26px; display: grid; place-items: center; }
+.hmi-props h4 .sym-icon { display: inline-block; vertical-align: -3px; }
 .hmi-pal-item:hover { border-color: var(--ui-color-accent); }
 .hmi-canvas { overflow: auto; padding: 10px; background: var(--ui-color-bg-app); min-width: 0; min-height: 0; }
 .hmi-canvas hmi-view { height: auto; aspect-ratio: var(--hmi-aspect, 16 / 10); max-height: 100%; }

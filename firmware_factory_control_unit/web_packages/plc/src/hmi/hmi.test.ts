@@ -5,7 +5,7 @@ import { T } from "../compiler/types.ts";
 import { build, exampleProject, parseProject, projectHash } from "../ide/project.ts";
 import {
 	AlarmList, duplicate, examplePages, fraction, hmiProblem, newElement, newPage, pathCompletions, place, quantize, removeElements, reorder, resize, scalarPaths,
-	toValue, TrendBuffer, type HmiPage,
+	pipeAlong, pipePoints, PIPE_ROUTES, toValue, TrendBuffer, type HmiPage,
 } from "./hmi.ts";
 
 describe("pages and elements", () => {
@@ -26,6 +26,31 @@ describe("pages and elements", () => {
 		p = reorder(d.page, new Set([a.id]), true);
 		expect(p.elements[2].id).toBe(a.id);
 		expect(removeElements(p, new Set([b.id])).elements.map((e) => e.id)).not.toContain(b.id);
+	});
+});
+
+describe("pipes", () => {
+	it("ends lie on the box's edge, runs on the 10 px grid, horizontal and vertical in turn", () => {
+		for (const [route] of PIPE_ROUTES) {
+			const e = { w: 120, h: 80, route, split: 40 };
+			const p = pipePoints(e);
+			for (const [x, y] of [p[0], p[p.length - 1]]) expect(x === 0 || y === 0 || x === e.w || y === e.h, route).toBe(true);
+			for (let i = 1; i < p.length; i++) expect((p[i][0] === p[i - 1][0]) !== (p[i][1] === p[i - 1][1]), route).toBe(true);
+			for (const [x, y] of p) expect([x % 10, y % 10], route).toEqual([0, 0]);
+			expect(pipePoints({ ...e, reverse: true })).toEqual([...p].reverse());
+		}
+		expect(pipePoints({ w: 100, h: 20, route: "unknown" })).toEqual([[0, 10], [100, 10]]);
+	});
+	it("a pipe along points on the page runs through them", () => {
+		const courses: [number, number][][] = [
+			[[100, 90], [100, 160]], [[1120, 170], [1120, 110]], [[320, 460], [490, 460], [490, 120], [540, 120]],
+			[[980, 400], [980, 510], [1120, 510], [1120, 400]], [[1210, 90], [1210, 230], [1020, 230]], [[100, 310], [100, 460], [320, 460]],
+		];
+		for (const c of courses) {
+			const e = pipeAlong(c);
+			expect(pipePoints(e).map(([x, y]) => [x + e.x, y + e.y])).toEqual(c);
+		}
+		expect(() => pipeAlong([[0, 0], [50, 50]])).toThrow();
 	});
 });
 

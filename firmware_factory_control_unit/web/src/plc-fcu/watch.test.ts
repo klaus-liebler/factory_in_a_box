@@ -1,6 +1,10 @@
 // Watch subscriptions (docs/plc-iec61131.md 10.3): the variables the IDE shows become few ranges of the
 // data segment within the device's limits (128 ranges, 1024 bytes).
 import { describe, expect, it } from "vitest";
+import { sizeOf } from "@fiab/plc/compiler/types.ts";
+import { elementVars } from "@fiab/plc/hmi/hmi.ts";
+import { EXAMPLES } from "@fiab/plc/ide/examples.ts";
+import { build } from "@fiab/plc/ide/project.ts";
 import { WATCH_MAX_BYTES, WATCH_MAX_RANGES, watchRanges } from "./fcu-device.ts";
 
 describe("watch ranges", () => {
@@ -36,5 +40,17 @@ describe("watch ranges", () => {
 		const a = watchRanges(new Map([[10, 2], [40, 4]]))!;
 		const b = watchRanges(new Map([[40, 4], [10, 2]]))!;
 		expect(a.key).toBe(b.key);
+	});
+
+	it("every operating page of the examples fits into one subscription", () => {
+		for (const ex of EXAMPLES) {
+			const p = ex.make();
+			const debug = build(p).result.debug!;
+			for (const page of p.hmi ?? []) {
+				const vars = new Map(page.elements.flatMap(elementVars).map((v) => debug.resolve(v)!).map((x) => [x.addr, sizeOf(x.type)]));
+				const r = watchRanges(vars)!;
+				for (const [a, n] of vars) expect(r.addresses.some((b, i) => a >= b && a + n <= b + r.lengths[i]), `${ex.name}: ${a}`).toBe(true);
+			}
+		}
 	});
 });

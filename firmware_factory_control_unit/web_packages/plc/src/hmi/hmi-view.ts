@@ -8,8 +8,9 @@ import { elemOf } from "../compiler/types.ts";
 import type { PlcDevice } from "../ide/device.ts";
 import { formatTime, formatValue, type Value } from "../ide/values.ts";
 import {
-	fraction, KIND_INFO, LED_COLORS, place, PRIO_NAMES, prioColor, quantize, resize, toNumber, toValue, TrendBuffer, type HmiElement, type HmiKind, type HmiPage,
+	elementVars, fraction, KIND_INFO, LED_COLORS, NO_VAR, place, PRIO_NAMES, prioColor, quantize, resize, toNumber, toValue, TrendBuffer, type HmiElement, type HmiKind, type HmiPage,
 } from "./hmi.ts";
+import { drawSymbol, SAMPLE, symbolDefs, type SymbolState } from "./hmi-symbols.ts";
 import { trendOf } from "./hmi-trends.ts";
 import { COLORS } from "@klaus-liebler/ui-shell/ui/colors.ts";
 import "./hmi.css";
@@ -21,6 +22,8 @@ const LED_RGB: Record<string, [string, string]> = {
 	red: ["#ff3b30", "#4a1512"], green: ["#30d158", "#123a1d"], yellow: ["#ffd60a", "#453b0b"],
 	blue: ["#0a84ff", "#0d2a4a"], white: ["#f5f5f7", "#3a3a3c"], orange: ["#ff9f0a", "#4a2e08"],
 };
+
+let views = 0;
 
 interface Read {
 	value: Value | null;
@@ -53,6 +56,10 @@ export class HmiView extends LitElement {
 	@state() private drag: Drag | null = null;
 	/** A knob/slider being operated: its value shown until the device has it. */
 	@state() private operating: { id: string; value: number; until: number } | null = null;
+	/** Names of gradients and clip paths, unique in the document (the IDE and the runtime may show the same page; those
+	 *  of a hidden view do not work). */
+	private readonly uid = `hv${++views}`;
+	private readonly defId = (name: string) => `${this.uid}-${name}`;
 	private pressed = new Set<string>();
 	private lastWrite = 0;
 	@query("svg") private svgEl?: SVGSVGElement;
@@ -312,6 +319,7 @@ export class HmiView extends LitElement {
 				<defs>
 					<pattern id="hmi-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" class="hmi-grid-line" /></pattern>
 					<radialGradient id="hmi-led-shine" cx="35%" cy="30%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity="0.85" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
+					${symbolDefs(this.defId)}
 				</defs>
 				<rect class="hmi-page" x="0" y="0" width=${page.width} height=${page.height} @pointerdown=${(e: PointerEvent) => this.onBackgroundDown(e)} />
 				${edit ? svg`<rect x="0" y="0" width=${page.width} height=${page.height} fill="url(#hmi-grid)" pointer-events="none" />` : nothing}
@@ -322,15 +330,15 @@ export class HmiView extends LitElement {
 
 	private renderElement(e: HmiElement, edit: boolean): TemplateResult {
 		const sel = edit && this.selected.has(e.id);
-		const vars = e.kind === "trend" ? (e.pens ?? []).map((p) => p.var) : e.kind === "label" ? [] : [e.var];
-		const missing = !edit && this.device?.debug && vars.some((v) => v.trim() && !this.device!.read(v.trim()).symbol);
-		const unbound = e.kind !== "label" && vars.every((v) => !v.trim());
+		const vars = NO_VAR.has(e.kind) ? [] : elementVars(e);
+		const missing = !edit && this.device?.debug && vars.some((v) => !this.device!.read(v).symbol);
+		const unbound = !NO_VAR.has(e.kind) && vars.length === 0;
 		return svg`
 			<g class="hmi-el hmi-${e.kind} ${sel ? "hmi-selected" : ""}" transform="translate(${e.x} ${e.y})"
 				@pointerdown=${(ev: PointerEvent) => this.onElementDown(ev, e)}>
 				${this.body(e)}
 				${missing ? svg`<rect class="hmi-missing" x="1" y="1" width=${e.w - 2} height=${e.h - 2}><title>Variable fehlt im Programm auf dem Gerät: ${vars.join(", ")}</title></rect>` : nothing}
-				${edit ? svg`<rect class="hmi-hit" x="0" y="0" width=${e.w} height=${e.h}><title>${KIND_INFO[e.kind].name}${vars[0] ? `: ${vars.join(", ")}` : ""}</title></rect>` : nothing}
+				${edit ? svg`<rect class="hmi-hit" x="0" y="0" width=${e.w} height=${e.h}><title>${KIND_INFO[e.kind].name}${vars.length ? `: ${vars.join(", ")}` : ""}</title></rect>` : nothing}
 				${edit && unbound ? svg`<text class="hmi-unbound" x=${e.w - 3} y="11" text-anchor="end">⚠<title>ohne Variable</title></text>` : nothing}
 				${sel ? svg`<rect class="hmi-sel" x="-2" y="-2" width=${e.w + 4} height=${e.h + 4} />
 					${this.selected.size === 1 ? svg`<rect class="hmi-handle" x=${e.w - 6} y=${e.h - 6} width="12" height="12"
@@ -357,9 +365,25 @@ export class HmiView extends LitElement {
 			case "trend": return this.trend(e);
 			case "led": return this.led(e);
 			case "alarm": return this.alarm(e);
+			default: return drawSymbol(e, this.symbolState(e), this.defId);
 			case "label": return svg`<text class="hmi-label" x="4" y=${e.h / 2} dominant-baseline="central"
 				style="font-size:${e.fontSize ?? 20}px;${e.color ? `fill:${e.color}` : ""}">${e.text ?? ""}</text>`;
 		}
+	}
+
+	/** What a process symbol shows. Without a variable the editor shows a sample; in the runtime a pipe without one is
+	 *  a plain line, everything else has no value. */
+	private symbolState(e: HmiElement): SymbolState {
+		if (this.mode === "edit" && elementVars(e).length === 0) return { ...SAMPLE, text: e.kind === "sensor" ? "0" : SAMPLE.text };
+		const r = this.read(e.var, e);
+		const bool = (path?: string) => !!path && this.read(path).bool;
+		const isBool = typeof r.value === "boolean";
+		const f = r.num === null ? null : isBool ? r.num : fraction(r.num, e.min ?? 0, e.max ?? 100);
+		const over = (limit?: number | null) => r.num !== null && limit !== undefined && limit !== null && r.num >= limit;
+		return {
+			f, text: r.text, on: (f !== null && f > 0.005) !== !!e.invert, run: bool(e.runVar), heat: bool(e.heatVar), fault: bool(e.faultVar),
+			level: over(e.alarm) ? "alarm" : over(e.warn) ? "warn" : "",
+		};
 	}
 
 	private button(e: HmiElement): TemplateResult {
@@ -497,7 +521,7 @@ export class HmiView extends LitElement {
 			}
 		}
 		const [nx, ny] = pt(r.num === null ? a0 : ang(r.num), rad - 10);
-		const level = r.num === null ? "" : hasAlarm && r.num >= e.alarm! ? "hmi-alarm-text" : hasWarn && r.num >= e.warn! ? "hmi-warn-text" : "";
+		const level = r.num === null ? "" : hasAlarm && r.num >= e.alarm! ? "hmi-alarm-value" : hasWarn && r.num >= e.warn! ? "hmi-warn-text" : "";
 		return svg`${c.t}
 			<path d=${arc(a0, a0 + sweep, rad)} class="hmi-gauge-face" />
 			${zones}${ticks}
@@ -530,7 +554,7 @@ export class HmiView extends LitElement {
 		const buf: TrendBuffer | null = this.device ? trendOf(this.device, this.page?.id ?? "", e) : null;
 		const { min, max } = this.range(e);
 		const span = Math.max(1, e.span ?? 60) * 1000;
-		const left = 46, right = 8, top = c.h + 22, bottom = 18;
+		const left = 46, right = 14, top = c.h + 28, bottom = 22;
 		const pw = e.w - left - right, ph = e.h - top - bottom;
 		const now = Date.now();
 		const isBool = pens.map((p) => (this.device?.read(p.var.trim()).symbol ? elemOf(this.device.read(p.var.trim()).symbol!.type) === "BOOL" : false));
@@ -555,7 +579,7 @@ export class HmiView extends LitElement {
 				seg += ` ${x.toFixed(1)},${yOf(v, isBool[i]).toFixed(1)}`;
 			}
 			if (seg) pts.push(seg);
-			return pts.map((s) => svg`<polyline points=${s} fill="none" stroke=${p.color} stroke-width="2" />`);
+			return pts.map((s) => svg`<polyline points=${s} fill="none" stroke=${p.color} stroke-width="2.5" stroke-linejoin="round" />`);
 		});
 		const grid: TemplateResult[] = [];
 		for (let i = 0; i <= 4; i++) {
@@ -566,18 +590,18 @@ export class HmiView extends LitElement {
 		for (let i = 0; i <= 4; i++) {
 			const x = left + (pw * i) / 4;
 			grid.push(svg`<line x1=${x} y1=${top} x2=${x} y2=${top + ph} class="hmi-grid-major" />`);
-			grid.push(svg`<text class="hmi-axis" x=${x} y=${top + ph + 12} text-anchor="middle">${i === 4 ? "jetzt" : `−${Math.round(((4 - i) * span) / 4000)} s`}</text>`);
+			grid.push(svg`<text class="hmi-axis" x=${x} y=${top + ph + 15} text-anchor=${i === 0 ? "start" : i === 4 ? "end" : "middle"}>${i === 4 ? "jetzt" : `−${Math.round(((4 - i) * span) / 4000)} s`}</text>`);
 		}
 		let lx = left;
 		const legend = pens.map((p) => {
 			const r = this.read(p.var, e);
 			const t = `${p.label || p.var}: ${r.ok ? r.text : "?"}`;
-			const g = svg`<rect x=${lx} y=${c.h + 6} width="10" height="10" fill=${p.color} /><text class="hmi-legend" x=${lx + 14} y=${c.h + 15}>${t}</text>`;
-			lx += 22 + t.length * 6.2;
+			const g = svg`<rect x=${lx} y=${c.h + 9} width="10" height="10" rx="2" fill=${p.color} /><text class="hmi-legend" x=${lx + 14} y=${c.h + 18}>${t}</text>`;
+			lx += 24 + t.length * 6.6;
 			return g;
 		});
 		return svg`${c.t}
-			<rect x="0" y=${c.h} width=${e.w} height=${e.h - c.h} rx="4" class="hmi-trend-frame" />
+			<rect x="0" y=${c.h} width=${e.w} height=${e.h - c.h} rx="10" class="hmi-trend-frame" />
 			${grid}
 			<svg x=${left} y=${top} width=${pw} height=${ph} viewBox="${left} ${top} ${pw} ${ph}" overflow="hidden">${lines}</svg>
 			${legend}
@@ -613,8 +637,8 @@ export class HmiView extends LitElement {
 				if (this.mode === "run" && unacked) this.dispatchEvent(new CustomEvent("ack", { detail: e, bubbles: true, composed: true }));
 			}}>
 				<rect x="0" y="0" width=${e.w} height=${e.h} rx="6" class="hmi-alarm-box" style=${lit ? `fill:${col};stroke:${col}` : `stroke:${active || unacked ? col : "var(--ui-color-border)"}`} />
-				<text class="hmi-alarm-icon" x="10" y=${e.h / 2} dominant-baseline="central" style=${lit ? "fill:#fff" : ""}>${active ? "▲" : unacked ? "△" : "●"}</text>
-				<text class="hmi-alarm-text" x="32" y=${e.h / 2} dominant-baseline="central" style=${lit ? "fill:#fff" : ""}>${e.text ?? ""}</text>
+				<text class="hmi-alarm-icon ${active || unacked ? "" : "hmi-alarm-idle"}" x="10" y=${e.h / 2} dominant-baseline="central" style=${lit ? "fill:#fff" : ""}>${active ? "▲" : unacked ? "△" : "●"}</text>
+				<text class="hmi-alarm-text ${active || unacked ? "" : "hmi-alarm-idle"}" x="32" y=${e.h / 2} dominant-baseline="central" style=${lit ? "fill:#fff" : ""}>${e.text ?? ""}</text>
 				<title>${PRIO_NAMES[prio] ?? ""}${unacked ? " - klicken zum Quittieren" : ""}</title>
 			</g>`;
 	}

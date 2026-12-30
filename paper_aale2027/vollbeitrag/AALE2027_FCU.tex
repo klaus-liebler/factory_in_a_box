@@ -47,10 +47,7 @@ Kapitel~\ref{sec:fiab} und~\ref{sec:hw} fassen Anlage und Hardware knapp zusamme
 
 \section{Factory-in-a-Box in der aktuellen Version}\label{sec:fiab}
 
-Das Konzept Factory-in-a-Box (FiaB) wurde in~\cite{liebler2025} erstmals vorgestellt und seither in allen Bereichen weiterentwickelt, dank KI-Unterstützung vor allem in der Software. FiaB ist eine kompakte, mobile und kostengünstige Open-Source-Modellfabrik. Sie ist Teil des Vorhabens X-in-a-boX~\cite{xinabox2025}, das Lehraufbauten im Format von Kleinladungsträgern mit einem Zielbudget von unter 1.000\,€ entwickelt.
-
-In einem Kreislaufprozess fertigt FiaB aus farbigen Holzklötzen kundenindividuelle Türme (Ziffern in Bild~\ref{fig:fiab}). Ein Knickarmroboter (1, RoArm-M3) entnimmt die Klötze einem Durchlaufregal (2) und setzt sie auf einer Montageplattform (3) zu Türmen zusammen. Eine Wägezelle prüft dort zur Qualitätssicherung das Gewicht des Turms und erkennt seine Entnahme. Wird ein Turm nach einer festgelegten Wartezeit nicht entnommen, fördert ihn eine Hubachse (4) zur pneumatischen Auflage (5) des Förderbands (6). Eine Kamera zur Klotz- und Farberkennung (nicht sichtbar) und ein von ihr gesteuertes Sortierportal (7) schließen den Kreislauf. Der mechanische Aufbau folgt weitgehend~\cite{liebler2025}. Das neue Pneumatiksystem bildet zugleich eine Druckregelstrecke aus Kompressor (8), Druckbehälter (9), einem realen Verbraucher (Doppelkolbenzylinder), drei zuschaltbaren simulierten Verbrauchern (Ventile mit Drossel, 10) und einem Drucksensor (11). Ein Vakuumsauger (12) ersetzt den Greifer des Roboters und macht den Prozess robust. Ein RGB-LED-Streifen (13) dient als Störmeldeleuchte oder zeigt Prozessgrößen unmittelbar an.
-
+Das Konzept Factory-in-a-Box (FiaB) wurde in~\cite{liebler2025} erstmals vorgestellt und seither in allen Bereichen weiterentwickelt, dank KI-Unterstützung vor allem in der Software. FiaB ist eine kompakte, mobile und kostengünstige Open-Source-Modellfabrik. Sie ist Teil des Vorhabens X-in-a-boX~\cite{xinabox2025}, das Lehraufbauten im Format von Kleinladungsträgern mit einem Zielbudget von unter 1.000\,€ entwickelt. In einem Kreislaufprozess fertigt FiaB aus farbigen Holzklötzen kundenindividuelle Türme (Ziffern in Bild~\ref{fig:fiab}). Ein Knickarmroboter (1, RoArm-M3) entnimmt die Klötze einem Durchlaufregal (2) und setzt sie auf einer Montageplattform (3) zu Türmen zusammen. Eine Wägezelle prüft dort zur Qualitätssicherung das Gewicht des Turms und erkennt seine Entnahme. Wird ein Turm nach einer festgelegten Wartezeit nicht entnommen, fördert ihn eine Hubachse (4) zur Auflage mit einem pneumatischen Doppelzylinder (5) des Förderbands (6). Eine Kamera zur Klotz- und Farberkennung (nicht sichtbar) und ein von ihr gesteuertes Sortierportal (7) schließen den Kreislauf. Der mechanische Aufbau folgt weitgehend~\cite{liebler2025}. Das neue Pneumatiksystem bildet zugleich eine Druckregelstrecke aus Kompressor (8), Druckbehälter (9), einem realen Verbraucher (Doppelkolbenzylinder), drei zuschaltbaren simulierten Verbrauchern (Ventile mit Drossel, 10) und einem Drucksensor (11). Ein Vakuumsauger (12) ersetzt den Greifer des Roboters und macht den Prozess robust. Ein RGB-LED-Streifen (13) dient als Störmeldeleuchte oder zeigt Prozessgrößen unmittelbar an.
 \begin{figure}[htbp]
   \centering
   % Ziffern über dem Foto: \fiabmarke{Nr.}{Ziffer x,y}{Spitze x,y}
@@ -60,16 +57,16 @@ In einem Kreislaufprozess fertigt FiaB aus farbigen Holzklötzen kundenindividue
     \node[anchor=south west, inner sep=0] (fiab) {\includegraphics[width=0.8\textwidth]{bilder/fig_fiab.jpg}};
     \begin{scope}[x={(fiab.south east)}, y={(fiab.north west)}]
       \fiabmarke{1}{0.42,0.42}{} % Knickarmroboter
-      \fiabmarke{2}{0.82,0.585}{} % Durchlaufregal
-      \fiabmarke{3}{0.30,0.33}{0.253,0.305} % Montageplattform
+      \fiabmarke{2}{0.682,0.52}{} % Durchlaufregal
+      \fiabmarke{3}{0.272,0.343}{0.253,0.305} % Montageplattform
       \fiabmarke{4}{0.23,0.60}{} % Hubachse
-      \fiabmarke{5}{0.21,0.875}{} % pneumatische Auflage
+      \fiabmarke{5}{0.233,0.877}{} % pneumatische Auflage
       \fiabmarke{6}{0.50,0.78}{} % Förderband
       \fiabmarke{7}{0.75,0.86}{} % Sortierportal
       \fiabmarke{8}{0.74,0.215}{} % Kompressor
       \fiabmarke{9}{0.82,0.43}{} % Druckbehälter
       \fiabmarke{10}{0.565,0.17}{0.612,0.15} % Ventile mit Drossel
-      \fiabmarke{11}{0.745,0.35}{0.782,0.272} % Drucksensor
+      \fiabmarke{11}{0.842,0.245}{0.782,0.272} % Drucksensor
       \fiabmarke{12}{0.565,0.50}{0.60,0.555} % Vakuumsauger
       \fiabmarke{13}{0.192,0.45}{} % RGB-LED-Streifen
     \end{scope}

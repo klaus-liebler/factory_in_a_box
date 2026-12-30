@@ -1,0 +1,15 @@
+% Rendert eine der TikZ-Grafiken fig_fcu_*.tex einzeln, auf den Inhalt beschnitten, mit der Schrift des Papers.
+% Dateiname der Grafik in \fcudatei (Voreinstellung: Signalfluss); Ergebnis: eine PDF-Seite in Grafikgröße.
+\documentclass[]{article}
+\usepackage{aale}
+\usepackage{tikz}
+\usetikzlibrary{calc,arrows.meta}
+\providecommand{\fcudatei}{fig_fcu_signalfluss}
+\begin{document}
+\newsavebox{\fcubox}
+\sbox{\fcubox}{\input{\fcudatei}}
+\pdfhorigin=0pt \pdfvorigin=0pt \hoffset=0pt \voffset=0pt
+\pdfpagewidth=\dimexpr\wd\fcubox+2pt\relax
+\pdfpageheight=\dimexpr\ht\fcubox+\dp\fcubox+2pt\relax
+\shipout\vbox{\kern1pt\hbox{\kern1pt\usebox{\fcubox}}}
+\end{document}

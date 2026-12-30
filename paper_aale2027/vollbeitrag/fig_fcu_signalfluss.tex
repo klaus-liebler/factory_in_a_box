@@ -1,0 +1,42 @@
+% Blockschaltbild der FCU (Rev. 3), Signalfluss. Quelle: KiCad-Projekt pcb_factory_control_unit
+% (Netzliste) und firmware_factory_control_unit/src/hal/rev3.
+% Gerendert mit fig_fcu_standalone.tex nach bilder/fig_fcu_signalfluss.pdf/.png, die das Paper einbindet.
+% Breite = Satzspiegel (170 mm). Je Block eine Zeile in den \foreach-Listen: y-Position, (Stil,) Text, Bus/Signal, Pfeilrichtung.
+\definecolor{kommblau}{HTML}{DBE8F6}\definecolor{aktororange}{HTML}{F3D9A8}\definecolor{sensorgruen}{HTML}{D9EFD9}\definecolor{mcublau}{HTML}{1F4E79}
+\begin{tikzpicture}[x=1cm, y=1cm, font=\sffamily\fontsize{7}{8.2}\selectfont, >={Latex[length=1.3mm]},
+  blk/.style={draw=black!60, rounded corners=2pt, align=center, minimum height=0.48cm, inner sep=1.5pt},
+  links/.style={blk, fill=kommblau, text width=4.3cm},
+  aktor/.style={blk, fill=aktororange, text width=4.95cm},
+  sensor/.style={blk, fill=sensorgruen, text width=4.95cm},
+  sig/.style={draw=black!75, line width=0.5pt},
+  lab/.style={font=\sffamily\fontsize{6.5}{7.5}\selectfont, inner sep=0.6pt, text=black!85}]
+  % Mikrocontroller
+  \node[draw=mcublau, fill=mcublau, text=white, rounded corners=3pt, minimum width=2.2cm, minimum height=6.15cm, align=center,
+        font=\sffamily\fontsize{7.5}{9}\selectfont] (mcu) at (7.95,2.79) {\textbf{\fontsize{9}{11}\selectfont STM32H743}\\[3pt]Cortex-M7\\400\,MHz\\2\,MiB Flash\\1\,MiB RAM};
+  % links: Kommunikation und System (y von oben nach unten)
+  \foreach \y/\t/\s/\a in {
+      5.58/{Ethernet-PHY LAN8742A $\rightarrow$ RJ45}/{RMII, MDIO}/<->,
+      4.78/{EtherCAT-Slave LAN9253 $\rightarrow$ 2$\times$ RJ45}/{SPI, SYNC0/1, IRQ}/<->,
+      3.99/{CAN-Transceiver SIT3051, Abschluss schaltbar}/{FDCAN1}/<->,
+      3.19/{USB-C (Device), ESD-Schutz USBLC6}/{USB FS}/<->,
+      2.39/{microSD-Karte}/{SDMMC1, 1 Bit}/<->,
+      1.59/{UEXT: Display, Erweiterungsmodule}/{SPI4, I$^2$C4}/<->,
+      0.80/{Versorgung: INA226, CH224Q, eFuse}/{I$^2$C3, ALERT, PGOOD}/<->,
+      0.00/{Debug (STDC14)}/{SWD, SWO, UART}/<->}
+    {\node[links] (l) at (2.25,\y) {\t};
+     \draw[sig, \a] (l.east) -- (l.east -| mcu.west) node[lab, midway, above] {\s};}
+  % rechts: Aktorik (orange) und Sensorik (grün)
+  \foreach \y/\st/\t/\s/\a in {
+      5.58/aktor/{2$\times$ TMC2209 $\rightarrow$ Sortierportal, Hubachse}/{STEP/DIR, UART5, DIAG}/<->,
+      4.96/aktor/{Servobus $\rightarrow$ Knickarmroboter RoArm-M3}/{USART1, 1\,Mbit/s}/<->,
+      4.34/aktor/{optionaler SCARA-Roboter}/{USART6}/<->,
+      3.72/aktor/{MOSFETs $\rightarrow$ Band, Kompressor, Ventile}/{PWM (TIM4), GPIO}/->,
+      3.10/aktor/{Pegelwandler $\rightarrow$ LEDs, Vakuumpumpe}/{WS2812 (TIM15), GPIO}/->,
+      2.48/sensor/{Wägezellenwandler HX711 $\leftarrow$ Wägezelle}/{DOUT, PD\_SCK}/<->,
+      1.86/sensor/{Drucksensor über Spannungsteiler}/{ADC1}/<-,
+      1.24/sensor/{2 Lichtschranken}/{GPIO (EXTI)}/<-,
+      0.62/sensor/{2 isolierte Eingänge: Not-Aus, Taster}/{GPIO}/<-,
+      0.00/sensor/{Farb- und Abstandssensoren}/{I$^2$C1, IRQ}/<->}
+    {\node[\st] (r) at (14.42,\y) {\t};
+     \draw[sig, \a] (r.west -| mcu.east) -- (r.west) node[lab, midway, above] {\s};}
+\end{tikzpicture}

@@ -5258,8 +5258,8 @@
 			(on_board yes)
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "U6"
-				(at 1.27 8.89 0)
+			(property "Reference" "U"
+				(at -12.7 11.43 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -5270,7 +5270,7 @@
 				)
 			)
 			(property "Value" "SIT3051TK"
-				(at 1.27 6.35 0)
+				(at -12.7 8.89 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -5326,8 +5326,8 @@
 			)
 			(symbol "SIT3051TK_0_1"
 				(rectangle
-					(start -7.62 5.08)
-					(end 7.62 -7.62)
+					(start -12.7 5.08)
+					(end 12.7 -7.62)
 					(stroke
 						(width 0.254)
 						(type default)
@@ -5339,7 +5339,7 @@
 			)
 			(symbol "SIT3051TK_1_1"
 				(pin input line
-					(at -10.16 2.54 0)
+					(at -15.24 2.54 0)
 					(length 2.54)
 					(name "D"
 						(effects
@@ -5393,7 +5393,7 @@
 					)
 				)
 				(pin output line
-					(at -10.16 0 0)
+					(at -15.24 0 0)
 					(length 2.54)
 					(name "R"
 						(effects
@@ -5411,7 +5411,7 @@
 					)
 				)
 				(pin input line
-					(at -10.16 -2.54 0)
+					(at -15.24 -2.54 0)
 					(length 2.54)
 					(name "SHDN(PD)"
 						(effects
@@ -5429,7 +5429,7 @@
 					)
 				)
 				(pin bidirectional line
-					(at 10.16 -2.54 180)
+					(at 15.24 0 180)
 					(length 2.54)
 					(name "CANL"
 						(effects
@@ -5447,7 +5447,7 @@
 					)
 				)
 				(pin bidirectional line
-					(at 10.16 0 180)
+					(at 15.24 2.54 180)
 					(length 2.54)
 					(name "CANH"
 						(effects
@@ -5465,7 +5465,7 @@
 					)
 				)
 				(pin input line
-					(at -10.16 -5.08 0)
+					(at -15.24 -5.08 0)
 					(length 2.54)
 					(name "Rs"
 						(effects
@@ -5483,9 +5483,8 @@
 					)
 				)
 				(pin power_in line
-					(at 0 -10.16 90)
+					(at 2.54 -10.16 90)
 					(length 2.54)
-					(hide yes)
 					(name "PAD"
 						(effects
 							(font
@@ -6617,7 +6616,7 @@
 		(uuid "276ec4aa-4808-4824-a86c-da8ed2c57394")
 	)
 	(junction
-		(at 217.17 20.32)
+		(at 217.17 12.7)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "34154c48-7af0-4589-8389-a6e75e07f9c5")
@@ -6933,16 +6932,6 @@
 			(type default)
 		)
 		(uuid "2426e958-13be-47e5-ab94-35f857f64a68")
-	)
-	(wire
-		(pts
-			(xy 217.17 20.32) (xy 217.17 22.86)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "25909d17-4102-40d5-b235-7938f8a39d4c")
 	)
 	(wire
 		(pts
@@ -7606,7 +7595,7 @@
 	)
 	(wire
 		(pts
-			(xy 217.17 20.32) (xy 228.6 20.32)
+			(xy 217.17 12.7) (xy 228.6 12.7)
 		)
 		(stroke
 			(width 0)
@@ -7643,6 +7632,22 @@
 			(type default)
 		)
 		(uuid "fcd04483-9809-4d7f-9bd5-54afca732636")
+	)
+	(wire
+		(pts
+			(xy 222.25 40.64) (xy 224.79 40.64)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "48cb7f94-c629-407c-93fb-4dec1b333fda")
+	)
+	(junction
+		(at 222.25 40.64)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "431dd4f9-4c45-4bd9-ba0d-631150b6c141")
 	)
 	(global_label "UEXT_CS"
 		(shape bidirectional)
@@ -7777,30 +7782,6 @@
 		(uuid "10767c3b-9e90-4137-89af-7c49e85d42e7")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 158.6736 154.94 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
-	(global_label "CANH"
-		(shape bidirectional)
-		(at 227.33 30.48 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "128f660d-6043-4443-99ab-b47c00f35d5c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 236.4461 30.48 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8833,30 +8814,6 @@
 		(uuid "71852618-c73c-48b7-b1a4-e7bfdc62b80c")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 166.6337 147.32 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
-	(global_label "CANL"
-		(shape bidirectional)
-		(at 227.33 33.02 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "73ac5f3a-51d1-41d1-97e5-82959dec508c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 236.1437 33.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10332,6 +10289,54 @@
 			)
 		)
 	)
+	(global_label "CANH"
+		(shape bidirectional)
+		(at 237.49 27.94 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "20ebce54-e493-455a-a008-13a673620ab3")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 237.49 27.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
+	(global_label "CANL"
+		(shape bidirectional)
+		(at 237.49 30.48 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "5dcae07d-2cd9-48a2-b6f5-a794c67aa153")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 237.49 30.48 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+	)
 	(symbol
 		(lib_id "Device:C")
 		(at 46.99 66.04 0)
@@ -10757,7 +10762,7 @@
 				)
 			)
 		)
-		(property "Footprint" "liebler_MECH:microSD push"
+		(property "Footprint" "liebler_MECH:microSD_Push"
 			(at 288.29 105.41 0)
 			(hide yes)
 			(show_name no)
@@ -12868,7 +12873,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 201.93 44.45 0)
 			(hide yes)
 			(show_name no)
@@ -12921,7 +12926,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 228.6 27.94 90)
+		(at 228.6 20.32 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -12931,7 +12936,7 @@
 		(dnp no)
 		(uuid "4de0e47b-6a3b-488b-b14d-cbe29d3d8818")
 		(property "Reference" "#PWR032"
-			(at 234.95 27.94 0)
+			(at 234.95 20.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12942,7 +12947,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 231.14 27.94 90)
+			(at 231.14 20.32 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12953,7 +12958,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 228.6 27.94 0)
+			(at 228.6 20.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12964,7 +12969,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 228.6 27.94 0)
+			(at 228.6 20.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12975,7 +12980,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 228.6 27.94 0)
+			(at 228.6 20.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13964,7 +13969,7 @@
 	)
 	(symbol
 		(lib_id "liebler_SEMICONDUCTORS:SIT3051TK")
-		(at 217.17 30.48 0)
+		(at 222.25 30.48 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -13974,7 +13979,7 @@
 		(dnp no)
 		(uuid "65afd4a3-5787-4323-a295-3cecf3e85646")
 		(property "Reference" "U2"
-			(at 219.71 39.37 0)
+			(at 209.55 21.59 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13985,7 +13990,7 @@
 			)
 		)
 		(property "Value" "SIT3051TK"
-			(at 219.71 41.91 0)
+			(at 209.55 24.13 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13996,7 +14001,7 @@
 			)
 		)
 		(property "Footprint" "Package_DFN_QFN:DFN-8-1EP_3x3mm_P0.65mm_EP1.55x2.4mm"
-			(at 217.17 43.18 0)
+			(at 222.25 43.18 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14007,7 +14012,7 @@
 			)
 		)
 		(property "Datasheet" "https://v1.cecdn.yun300.cn/100001_2009295029/SIT3051-datasheet-V1.0-en.pdf"
-			(at 214.63 20.32 0)
+			(at 219.71 20.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14018,7 +14023,7 @@
 			)
 		)
 		(property "Description" "CAN Bus Transceivers, 3.3V, 1Mbps, Low-Power capabilities, DFN-8"
-			(at 217.17 30.48 0)
+			(at 222.25 30.48 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14029,7 +14034,7 @@
 			)
 		)
 		(property "LCSC" "C601078"
-			(at 217.17 30.48 0)
+			(at 222.25 30.48 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14108,7 +14113,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "liebler_MECH:SW_SPST_TL3342_smaller"
+		(property "Footprint" "liebler_MECH:SW_SPST_TL3342_SmallCrtYd"
 			(at 11.43 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -14935,7 +14940,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 228.6 24.13 0)
+		(at 228.6 16.51 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -14945,7 +14950,7 @@
 		(dnp no)
 		(uuid "950da873-3f46-4142-9a63-01aafde86002")
 		(property "Reference" "C17"
-			(at 228.6 22.098 0)
+			(at 228.6 14.478 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14956,7 +14961,7 @@
 			)
 		)
 		(property "Value" "u1"
-			(at 226.06 26.162 0)
+			(at 226.06 18.542 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14967,7 +14972,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
-			(at 229.5652 27.94 0)
+			(at 229.565 20.32 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14978,7 +14983,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 228.6 24.13 0)
+			(at 228.6 16.51 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14989,7 +14994,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 228.6 24.13 0)
+			(at 228.6 16.51 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15000,7 +15005,7 @@
 			)
 		)
 		(property "MPN" "CL05B104KO5NNNC"
-			(at 228.6 24.13 0)
+			(at 228.6 16.51 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15011,7 +15016,7 @@
 			)
 		)
 		(property "Manufacturer" "Samsung Electro-Mechanics"
-			(at 228.6 24.13 0)
+			(at 228.6 16.51 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15022,7 +15027,7 @@
 			)
 		)
 		(property "LCSC" "C1525"
-			(at 228.6 24.13 0)
+			(at 228.6 16.51 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15581,7 +15586,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 217.17 20.32 90)
+		(at 217.17 12.7 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -15592,7 +15597,7 @@
 		(fields_autoplaced yes)
 		(uuid "aa03d0e3-ab33-49f7-a219-ec21560b382a")
 		(property "Reference" "#PWR030"
-			(at 220.98 20.32 0)
+			(at 220.98 12.7 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15603,7 +15608,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 213.36 20.3199 90)
+			(at 213.36 12.7 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -15614,7 +15619,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 217.17 20.32 0)
+			(at 217.17 12.7 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15625,7 +15630,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 217.17 20.32 0)
+			(at 217.17 12.7 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15636,7 +15641,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 217.17 20.32 0)
+			(at 217.17 12.7 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16426,7 +16431,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "liebler_MECH:SW_SPST_TL3342_smaller"
+		(property "Footprint" "liebler_MECH:SW_SPST_TL3342_SmallCrtYd"
 			(at 11.43 27.94 0)
 			(hide yes)
 			(show_name no)
@@ -18666,6 +18671,162 @@
 			(project "pcb_factory_control_unit"
 				(path "/9c57264a-0988-4c94-95c0-340e4ca73bd5"
 					(reference "R1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 222.25 40.64 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "bd568f4d-9d2d-4cac-92e2-552c2bd11635")
+		(property "Reference" "#PWR94001"
+			(at 222.25 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 222.25 45.72 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 222.25 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 222.25 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 222.25 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "1d83a271-a754-4646-aad7-3b50909d00b6")
+		)
+		(instances
+			(project "pcb_factory_control_unit"
+				(path "/9c57264a-0988-4c94-95c0-340e4ca73bd5"
+					(reference "#PWR94001")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 222.25 22.86 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "caf08561-5ef3-402c-80a3-f49354f9c562")
+		(property "Reference" "#PWR94002"
+			(at 226.06 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 222.25 19.05 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 222.25 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 222.25 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 222.25 22.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "df17f70f-e778-4a88-85c7-accecd432be8")
+		)
+		(instances
+			(project "pcb_factory_control_unit"
+				(path "/9c57264a-0988-4c94-95c0-340e4ca73bd5"
+					(reference "#PWR94002")
 					(unit 1)
 				)
 			)

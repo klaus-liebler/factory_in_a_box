@@ -5009,7 +5009,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 			(at 119.38 55.88 0)
 			(hide yes)
 			(show_name no)

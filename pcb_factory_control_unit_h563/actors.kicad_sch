@@ -9738,7 +9738,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 			(at 71.12 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -9847,7 +9847,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 151.13 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -12410,7 +12410,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 			(at 213.36 30.48 0)
 			(hide yes)
 			(show_name no)
@@ -12598,7 +12598,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+		(property "Footprint" "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 			(at 217.17 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -14635,7 +14635,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+		(property "Footprint" "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 			(at 219.71 113.03 0)
 			(hide yes)
 			(show_name no)
@@ -14717,7 +14717,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 			(at 71.12 124.46 0)
 			(hide yes)
 			(show_name no)

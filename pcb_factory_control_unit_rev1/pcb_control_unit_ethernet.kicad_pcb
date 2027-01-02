@@ -2208,7 +2208,7 @@
 			)
 		)
 	)
-	(footprint "liebler_MECH:microSD push"
+	(footprint "liebler_MECH:microSD_Push"
 		(layer "F.Cu")
 		(uuid "04278b6a-2044-41c8-9137-41a7e4183d3f")
 		(at 129.676542 118.525)
@@ -17395,7 +17395,7 @@
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "Net-(U13A-CLK_25{slash}CLK_25_EN{slash}XTAL_MODE)")
+			(net "Net-(U13A-CLK_25{slash}CLK_25_EN)")
 			(pintype "passive")
 			(uuid "ebae96d4-abb6-4174-a8d8-0ca15292b270")
 		)
@@ -20742,7 +20742,7 @@
 			(size 0.875 0.25)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "Net-(U13A-CLK_25{slash}CLK_25_EN{slash}XTAL_MODE)")
+			(net "Net-(U13A-CLK_25{slash}CLK_25_EN)")
 			(pinfunction "CLK_25/CLK_25_EN/XTAL_MODE_8")
 			(pintype "bidirectional")
 			(uuid "d10b0bec-ee5b-4b83-8557-d1c84daef99c")
@@ -21232,7 +21232,7 @@
 			(size 0.25 0.875)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "Net-(U13A-RBIAS)")
+			(net "Net-(U13A-R_BIAS)")
 			(pinfunction "RBIAS_57")
 			(pintype "input")
 			(uuid "59862352-a5c5-4678-957d-e1b27c4e2807")
@@ -28503,7 +28503,7 @@
 			(size 0.54 0.64)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "Net-(U13A-RBIAS)")
+			(net "Net-(U13A-R_BIAS)")
 			(pintype "passive")
 			(uuid "a91bfd04-ac62-4bac-a626-76b734757480")
 		)
@@ -33061,7 +33061,7 @@
 			)
 		)
 	)
-	(footprint "liebler_MECH:SW_SPST_TL3342_smaller"
+	(footprint "liebler_MECH:SW_SPST_TL3342_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "98042764-be88-44ef-9440-366ee4b72495")
 		(at 108.57 102.475 -90)
@@ -41391,7 +41391,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_smaller"
+	(footprint "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "c022a83f-205d-408d-bee3-c6f47cbf3c30")
 		(at 98 118.6)
@@ -42976,7 +42976,7 @@
 			)
 		)
 	)
-	(footprint "liebler_SEMICONDUCTORS:SOT-23_smaller"
+	(footprint "liebler_SEMICONDUCTORS:SOT-23_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "c86dfde2-c534-4923-9358-47886dd868d9")
 		(at 160.91 78.275 180)
@@ -43357,7 +43357,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_smaller"
+	(footprint "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "c9ebc940-eacf-44e4-975c-ee90277ce723")
 		(at 121.5 118.6)
@@ -44459,7 +44459,7 @@
 			)
 		)
 	)
-	(footprint "liebler_MECH:SW_SPST_TL3342_smaller"
+	(footprint "liebler_MECH:SW_SPST_TL3342_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "d1af8855-1dcc-41bd-b041-289d2eb5ed40")
 		(at 128.1 98.425 180)
@@ -53548,7 +53548,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "05387614-d81e-4a5f-9fca-f21ea7a063a7")
 		(at 127.3 60 180)
@@ -54549,7 +54549,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "0cd8333f-113c-4d33-8b23-37ce5fc1506d")
 		(at 117.7 106.175 180)
@@ -54967,7 +54967,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "1dbbea0c-59ce-484a-9b54-ed50fcc1c315")
 		(at 179.9 61.1)
@@ -55407,7 +55407,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "24783f62-b682-4fe5-af9a-d90cc954a28b")
 		(at 109.5 67.25)
@@ -55847,7 +55847,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "2ed69e6c-2c53-4cb8-a986-9562fb016118")
 		(at 179.9 67.25)
@@ -56287,7 +56287,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "37042e2b-e757-4934-8030-84d1e73c4dc3")
 		(at 79.5 114.4 180)
@@ -56467,7 +56467,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "3d0f6090-b0a1-4d5a-b036-b94cd52e3454")
 		(at 97.55 65.555)
@@ -56646,7 +56646,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "3de73bfe-d71e-482c-9b16-5eb9f3d22a2d")
 		(at 152.876542 117 180)
@@ -57449,7 +57449,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "43d0520f-51e4-44d5-85e0-5f3b729fe498")
 		(at 155.6 61.1)
@@ -57878,7 +57878,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "54ad18f3-c84c-41d2-b37d-c79cad49e3e7")
 		(at 155.6 67.25)
@@ -58425,7 +58425,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "5a5ef0be-7d5f-4e3d-9044-62fe00056d84")
 		(at 88 114.395 180)
@@ -59034,7 +59034,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "6b88f5c3-dc72-4941-9e70-53e67c8b7c7d")
 		(at 124.8 67.25)
@@ -59900,7 +59900,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "98e67b62-736d-4519-ba18-75d67560ca5a")
 		(at 122.3 73.443232)
@@ -60319,7 +60319,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "9e9177f7-a0d3-4c23-af3c-df896124f042")
 		(at 167.1 67.25)
@@ -61701,7 +61701,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "b4a62e7d-c0ef-4b97-8615-a1809dfd37e0")
 		(at 167.1 61.1)
@@ -62119,7 +62119,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "d52f58b5-e9f8-43a6-8f5d-7cab816ce6c0")
 		(at 89 65.555)
@@ -62634,7 +62634,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "e5a2c6c2-5d48-4bdf-802d-86c8170c20bb")
 		(at 165.676542 117 180)
@@ -63092,7 +63092,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "e76be461-afec-475b-a422-2606253f31f5")
 		(at 117.1 60 180)
@@ -63627,7 +63627,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "fa5471da-52b8-4d56-8020-616c7a2d59fc")
 		(at 106.9 60 180)
@@ -64045,7 +64045,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "ff89bdd9-7563-4bba-8446-46c4fae0c79c")
 		(at 80.5 65.555)
@@ -91697,7 +91697,7 @@
 		(end 195.600095 89.085)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "Net-(U13A-CLK_25{slash}CLK_25_EN{slash}XTAL_MODE)")
+		(net "Net-(U13A-CLK_25{slash}CLK_25_EN)")
 		(uuid "255009c0-cae6-4105-a288-c031119395bc")
 	)
 	(segment
@@ -91705,7 +91705,7 @@
 		(end 196.115095 89.6)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "Net-(U13A-CLK_25{slash}CLK_25_EN{slash}XTAL_MODE)")
+		(net "Net-(U13A-CLK_25{slash}CLK_25_EN)")
 		(uuid "44f4323d-3d51-4ac5-8800-4d19eb303a97")
 	)
 	(segment
@@ -91713,7 +91713,7 @@
 		(end 198.500095 88.9)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "Net-(U13A-CLK_25{slash}CLK_25_EN{slash}XTAL_MODE)")
+		(net "Net-(U13A-CLK_25{slash}CLK_25_EN)")
 		(uuid "4a703d9f-7325-4caa-99da-f5dae02099fa")
 	)
 	(segment
@@ -91721,7 +91721,7 @@
 		(end 197.800095 89.6)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "Net-(U13A-CLK_25{slash}CLK_25_EN{slash}XTAL_MODE)")
+		(net "Net-(U13A-CLK_25{slash}CLK_25_EN)")
 		(uuid "8169fadd-d528-49ae-9aca-347da001117e")
 	)
 	(segment
@@ -92505,7 +92505,7 @@
 		(end 203.250095 84.7125)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "06d96e00-4be4-4675-85a5-af54ec5458b9")
 	)
 	(segment
@@ -92513,7 +92513,7 @@
 		(end 203.8 79.85)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "358df6ce-6c2c-4510-b15e-4b8311cadb13")
 	)
 	(segment
@@ -92521,7 +92521,7 @@
 		(end 203.599342 85.629086)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "39865da1-062a-452e-b037-ebbbf37a840d")
 	)
 	(segment
@@ -92529,7 +92529,7 @@
 		(end 203.8 79.41)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "e4754990-2abb-412d-a363-9f2e3fcd5ec6")
 	)
 	(segment
@@ -92537,7 +92537,7 @@
 		(end 203.250095 85.279839)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "ea532f42-db60-4f2d-a68a-3194bc490ab6")
 	)
 	(via
@@ -92545,7 +92545,7 @@
 		(size 0.6)
 		(drill 0.3)
 		(layers "F.Cu" "B.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "7da0ff3a-0089-47de-85a9-e1846867753d")
 	)
 	(via
@@ -92553,7 +92553,7 @@
 		(size 0.6)
 		(drill 0.3)
 		(layers "F.Cu" "B.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "f9239e7d-37dc-491c-bef7-111c8904f0fb")
 	)
 	(segment
@@ -92561,7 +92561,7 @@
 		(end 203.325 84.802259)
 		(width 0.25)
 		(layer "B.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "35616248-0205-4e6a-9212-abd13dfc2305")
 	)
 	(segment
@@ -92569,7 +92569,7 @@
 		(end 204.151827 85.629086)
 		(width 0.25)
 		(layer "B.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "6d0c0094-f46c-40f9-b4a0-1b54e188eb9e")
 	)
 	(segment
@@ -92577,7 +92577,7 @@
 		(end 203.325 80.375)
 		(width 0.25)
 		(layer "B.Cu")
-		(net "Net-(U13A-RBIAS)")
+		(net "Net-(U13A-R_BIAS)")
 		(uuid "ee06d6ad-defc-4121-a5db-ab0ed96b5b74")
 	)
 	(segment

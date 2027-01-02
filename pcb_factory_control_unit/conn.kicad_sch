@@ -5529,7 +5529,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 			(at 123.19 21.59 0)
 			(hide yes)
 			(show_name no)
@@ -5910,7 +5910,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 81.28 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -6373,7 +6373,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 81.28 88.9 0)
 			(hide yes)
 			(show_name no)
@@ -6748,7 +6748,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 			(at 81.28 35.56 0)
 			(hide yes)
 			(show_name no)
@@ -7050,7 +7050,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 			(at 81.28 48.26 0)
 			(hide yes)
 			(show_name no)
@@ -8158,7 +8158,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 156.21 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -9525,7 +9525,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 148.59 101.6 0)
 			(hide yes)
 			(show_name no)
@@ -9739,7 +9739,7 @@
 				)
 			)
 		)
-		(property "Footprint" "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_smaller"
+		(property "Footprint" "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_SmallCrtYd"
 			(at 29.21 36.83 0)
 			(hide yes)
 			(show_name no)
@@ -10513,7 +10513,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 			(at 81.28 22.86 0)
 			(hide yes)
 			(show_name no)
@@ -10736,7 +10736,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 148.59 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -12224,7 +12224,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 156.21 132.08 0)
 			(hide yes)
 			(show_name no)
@@ -13248,7 +13248,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 			(at 85.09 128.27 0)
 			(hide yes)
 			(show_name no)
@@ -14119,7 +14119,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+		(property "Footprint" "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 			(at 81.28 60.96 0)
 			(hide yes)
 			(show_name no)

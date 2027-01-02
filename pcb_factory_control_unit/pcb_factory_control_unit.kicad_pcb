@@ -2835,7 +2835,7 @@
 			)
 		)
 	)
-	(footprint "liebler_MECH:microSD push"
+	(footprint "liebler_MECH:microSD_Push"
 		(layer "F.Cu")
 		(uuid "04278b6a-2044-41c8-9137-41a7e4183d3f")
 		(at 162.85 143.5)
@@ -74780,7 +74780,7 @@
 			)
 		)
 	)
-	(footprint "liebler_MECH:SW_SPST_TL3342_smaller"
+	(footprint "liebler_MECH:SW_SPST_TL3342_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "98042764-be88-44ef-9440-366ee4b72495")
 		(at 185.05 128.8)
@@ -95838,7 +95838,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_smaller"
+	(footprint "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "c022a83f-205d-408d-bee3-c6f47cbf3c30")
 		(at 88.37 143.613956)
@@ -99011,7 +99011,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_smaller"
+	(footprint "liebler_CONN:USB_C_Receptacle_HRO_TYPE-C-31-M-12_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "c9ebc940-eacf-44e4-975c-ee90277ce723")
 		(at 154.445176 143.595406)
@@ -102318,7 +102318,7 @@
 			)
 		)
 	)
-	(footprint "liebler_MECH:SW_SPST_TL3342_smaller"
+	(footprint "liebler_MECH:SW_SPST_TL3342_SmallCrtYd"
 		(layer "F.Cu")
 		(uuid "d1af8855-1dcc-41bd-b041-289d2eb5ed40")
 		(at 176.55 128.8)
@@ -123489,7 +123489,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "1b9c6d8c-d440-4bdf-9be5-4d0d145436a1")
 		(at 202.5 77.2)
@@ -124077,7 +124077,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "1dbbea0c-59ce-484a-9b54-ed50fcc1c315")
 		(at 206.5 145)
@@ -125139,7 +125139,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "21574a2f-87a3-437b-9656-206101414513")
 		(at 202.5 71.1)
@@ -125726,7 +125726,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "24783f62-b682-4fe5-af9a-d90cc954a28b")
 		(at 138 71.1)
@@ -126336,7 +126336,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "2ed69e6c-2c53-4cb8-a986-9562fb016118")
 		(at 206.5 138.8)
@@ -126946,7 +126946,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "3d0f6090-b0a1-4d5a-b036-b94cd52e3454")
 		(at 98.9 75.5)
@@ -127295,7 +127295,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "3de73bfe-d71e-482c-9b16-5eb9f3d22a2d")
 		(at 99.3 141.6 180)
@@ -128436,7 +128436,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "43d0520f-51e4-44d5-85e0-5f3b729fe498")
 		(at 135.7 138.65)
@@ -129487,7 +129487,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "54ad18f3-c84c-41d2-b37d-c79cad49e3e7")
 		(at 213.9 71.15)
@@ -130970,7 +130970,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "6b88f5c3-dc72-4941-9e70-53e67c8b7c7d")
 		(at 138 77.2)
@@ -133269,7 +133269,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "98e67b62-736d-4519-ba18-75d67560ca5a")
 		(at 219.25 145)
@@ -133857,7 +133857,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "9e9177f7-a0d3-4c23-af3c-df896124f042")
 		(at 193.75 145)
@@ -136087,7 +136087,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "b4a62e7d-c0ef-4b97-8615-a1809dfd37e0")
 		(at 193.75 138.8)
@@ -136675,7 +136675,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "bedfe8fc-9eb3-4c84-b667-a41698bbe116")
 		(at 136.9 144.85)
@@ -137715,7 +137715,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "d2c15822-4f09-4783-ae00-27be8be93827")
 		(at 125.4 144.85)
@@ -138341,7 +138341,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_smallerCourtyard"
+	(footprint "liebler_CONN:PhoenixContact_MC_1,5_2-G-3.5_1x02_P3.50mm_Horizontal_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "d52f58b5-e9f8-43a6-8f5d-7cab816ce6c0")
 		(at 90.4 75.5)
@@ -138690,7 +138690,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "e5a2c6c2-5d48-4bdf-802d-86c8170c20bb")
 		(at 111.9 141.6 180)
@@ -139316,7 +139316,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "e76be461-afec-475b-a422-2606253f31f5")
 		(at 81.02147 71.099999)
@@ -140969,7 +140969,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "fa5471da-52b8-4d56-8020-616c7a2d59fc")
 		(at 81.02147 77.249999)
@@ -141557,7 +141557,7 @@
 			)
 		)
 	)
-	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_smaller"
+	(footprint "liebler_CONN:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical_SmallCrtYd"
 		(layer "B.Cu")
 		(uuid "fc048791-adfe-49ce-ae22-8337f9938d86")
 		(at 183.45 138.8)
